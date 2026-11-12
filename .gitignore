@@ -54,3 +54,11 @@ logs/
 
 # Logs
 *.log
+
+# Test artifacts
+test_analyze.py
+test_py.bat
+test_*.wav
+test_*.mid
+test_*.musicxml
+test_*.json

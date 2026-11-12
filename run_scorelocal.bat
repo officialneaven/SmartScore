@@ -22,7 +22,7 @@ echo [LAUNCHER] Starting at %date% %time% > "%LOGFILE%"
 echo [LAUNCHER] Working dir: %cd% >> "%LOGFILE%"
 
 echo ====================================================
-echo  ScoreLocal V5.2 - Windows local accuracy engine
+echo  ScoreLocal V5.3 - Windows local accuracy engine
 echo ====================================================
 echo.
 

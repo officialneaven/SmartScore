@@ -462,8 +462,9 @@ async def analyze_midi(midi: UploadFile = File(...)):
         raise http_error(ErrorCode.UNSUPPORTED_FORMAT,
                          f'Expected .mid or .midi, got {safe_name}', 415)
     inp = job / safe_name
-    inp.write_bytes(await midi.read())
-    sha = hashlib.sha256(inp.read_bytes()).hexdigest()
+    data = await midi.read()
+    inp.write_bytes(data)
+    sha = hashlib.sha256(data).hexdigest()
     try:
         notes, pipeline, quality = parse_midi(inp)
     except FileNotFoundError as e:
