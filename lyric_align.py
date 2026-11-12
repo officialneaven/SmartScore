@@ -14,8 +14,9 @@ lyrics he gave). So alignment is **sequential and explicitly a DRAFT**:
    (An earlier duration-proportional version spread a 7-syllable phrase
    over all 160 notes of an 80 s fixture — plainly wrong for a fragment.)
 3. Melisma: only an explicit ``_`` in the lyric text marks a hold; the
-   following notes stay empty. A syllable never silently claims notes
-   the text did not mark.
+   note after a held syllable stays empty and the next syllable shifts
+   one note further down (one skipped note per ``_``). A syllable never
+   silently claims notes the text did not mark.
 4. More notes than syllables -> the extra notes stay empty (melisma tail).
    More syllables than notes -> the leftover syllables are reported in
    ``unassigned`` and on the response — never silently dropped.
@@ -84,34 +85,37 @@ def align_syllables_to_notes(
     n_syl = len(syllables)
     n_notes = len(ordered)
 
-    # Sequential 1:1 in time order: syllable k -> note k.
+    # Sequential 1:1 in time order: syllable k -> next free note.
     # (Duration-proportional spreading was tried first and REJECTED:
     # a 7-syllable phrase over 160 notes landed one syllable per ~23
     # notes across the whole song — wrong for any pasted fragment.)
-    assigned_note_idx: list[int] = list(range(min(n_syl, n_notes)))
+    # F-03 fix: a syllable with extend=True (explicit '_' melisma)
+    # CONSUMES one extra note — the note after it stays empty, and the
+    # next syllable moves one note further down. Before this fix the
+    # pointer never skipped, so 'là_ b c' put 'b' on the held note
+    # while MusicXML claimed note 0 had <extend/> — self-contradictory.
+    idx = 0  # next free note index
+    for k, syl in enumerate(syllables):
+        if idx >= n_notes:
+            syl.unassigned = True
+            result.unassigned.append(syl)
+            continue
+        note = ordered[idx]
+        note.lyric = syl.text
+        syl.note_id = note.id
+        idx += 1
+        if syl.extend:
+            idx += 1  # melisma hold: following note stays empty
 
-    if n_syl > n_notes:
-        # First n_notes syllables take the notes 1:1 in order; the rest
-        # are unassigned and reported (never silently dropped).
-        for s in syllables[n_notes:]:
-            s.unassigned = True
-            result.unassigned.append(s)
+    if result.unassigned:
         result.warnings.append(
             f"{len(result.unassigned)} syllable(s) have no note left "
             f"({n_syl} syllables, {n_notes} notes) — review by hand"
         )
 
-    for k, idx in enumerate(assigned_note_idx):
-        syl = syllables[k]
-        note = ordered[idx]
-        note.lyric = syl.text
-        syl.note_id = note.id
-        # Melisma only comes from an explicit '_' in the text (set by
-        # lyric_normalize); sequential assignment never invents a hold.
-
-    if n_syl < n_notes:
+    if idx < n_notes and not result.unassigned:
         result.warnings.append(
-            f"{n_notes - n_syl} note(s) carry no syllable "
+            f"{n_notes - idx} note(s) carry no syllable "
             f"(lyrics end at syllable {n_syl}; the rest stay empty)"
         )
     result.syllables = list(syllables)

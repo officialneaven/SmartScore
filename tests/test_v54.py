@@ -115,6 +115,41 @@ class TestNormalize:
         assert p.syllables[1].needs_review is True
         assert p.syllables[1].align_text == "2026"
 
+    # --- F-06 / F-07 / F-12 / F-13 (audit vòng 1): assert nội dung thật ---
+    def test_em_dash_alone_is_not_a_sung_syllable(self):
+        # F-06: '—' đứng một mình không được hát (CYCLE §4).
+        p = parse_lyric_text("Lần — đầu")
+        assert [s.align_text for s in p.syllables] == ["Lần", "đầu"]
+        # Dấu vẫn gắn vào âm tiết trước để hiển thị.
+        assert p.syllables[0].text == "Lần—"
+        p2 = parse_lyric_text("Lần – đầu")
+        assert [s.align_text for s in p2.syllables] == ["Lần", "đầu"]
+
+    def test_inline_section_marker_is_not_a_lyric(self):
+        # F-07: marker ở bất cứ vị trí nào trong dòng cũng là section.
+        p = parse_lyric_text("Lần đầu [Chorus] gặp nhau")
+        assert [s.align_text for s in p.syllables] == ["Lần", "đầu", "gặp", "nhau"]
+        assert p.sections == ["Chorus"]
+        p2 = parse_lyric_text("[Verse] Lần đầu")
+        assert [s.align_text for s in p2.syllables] == ["Lần", "đầu"]
+        assert p2.sections == ["Verse"]
+
+    def test_elision_syllabic_is_single_not_begin_end(self):
+        # F-12: '+' / '‿' là elision, không phải hyphen nối từ.
+        p = parse_lyric_text("a‿b rock+roll")
+        assert [s.align_text for s in p.syllables] == ["a", "b", "rock", "roll"]
+        assert [s.syllabic for s in p.syllables] == ["single"] * 4
+        assert [s.elision for s in p.syllables] == [True, False, True, False]
+
+    def test_standalone_ampersand_dropped_not_a_syllable(self):
+        # F-13: '&' đứng một mình không phải lời hát; '<' '>' cũng bị
+        # drop có log; '&' trong từ (R&B) thì giữ và escape khi export.
+        p = parse_lyric_text('a & <b> "c"')
+        assert [s.align_text for s in p.syllables] == ["a", "b", "c"]
+        assert "<" in p.dropped_chars and ">" in p.dropped_chars
+        p2 = parse_lyric_text("R&B")
+        assert p2.syllables[0].align_text == "R&B"
+
     def test_original_preserved(self):
         raw = "[Verse]\nLần đầu, gặp nhau!"
         p = parse_lyric_text(raw)
@@ -140,6 +175,21 @@ class TestAlign:
         r = align_lyrics(notes, "là _", SR)
         assert [n.lyric for n in notes] == ["là", "", ""]
         assert r.syllables[0].extend is True
+
+    def test_melisma_skips_next_note_for_following_syllables(self):
+        # F-03 REGRESSION: 'là_ b c' — note giữ 'là' xong, note sau
+        # phải TRỐNG, 'b' sang note thứ 3, 'c' note thứ 4.
+        notes = [_note(i, i + 1) for i in range(5)]
+        r = align_lyrics(notes, "là_ b c", SR)
+        assert [n.lyric for n in notes] == ["là", "", "b", "c", ""]
+        assert r.syllables[0].extend is True
+        assert [s.note_id for s in r.syllables] == [
+            notes[0].id, notes[2].id, notes[3].id]
+        # Melisma ở cuối: không còn note thì âm tiết sau thành unassigned.
+        notes2 = [_note(0, 1), _note(1, 2)]
+        r2 = align_lyrics(notes2, "a_ b", SR)
+        assert [n.lyric for n in notes2] == ["a", ""]
+        assert [s.text for s in r2.unassigned] == ["b"]
 
     def test_fragment_does_not_spread_over_long_song(self):
         # REGRESSION (found by screenshot, run5): 7 syllables over 160
@@ -216,6 +266,11 @@ class TestExports:
         assert len(lyrics) == 2
         assert lyrics[0].find("extend") is not None  # 'a_' held (melisma)
         assert lyrics[0].findtext("text") == "a"
+        # F-03 REGRESSION (audit vòng 1): 'b' phải ở lyric thứ 2, tức
+        # là note thứ 3 (note thứ 2 trống vì melisma), không phải note 2.
+        assert [n.lyric for n in notes] == ["a", "", "b", ""]
+        assert lyrics[1].findtext("text") == "b"
+        assert lyrics[1].find("extend") is None
         # Elision: '+' joins two syllables.
         notes2 = [_note(0, 0.5, 67), _note(0.5, 1.0, 69)]
         r2 = align_lyrics(notes2, "a+b", SR)
@@ -243,6 +298,26 @@ class TestExports:
         assert key_to_fifths("C") == 0
         assert key_to_fifths(None) == 0
 
+    def test_key_to_fifths_enharmonic_keys(self):
+        # F-04: key lạ sau transpose không được rơi về C major (0).
+        # G# major (8 sharps, chỉ tồn tại trên lý thuyết) viết thành
+        # Ab major = -4 flats; tương tự D# -> Eb, A# -> Bb, E# -> F,
+        # B# -> C, Fb -> E. Minor thật giữ nguyên (G#m = 5, D#m = 6);
+        # minor lý thuyết về enharmonic (A#m -> Bbm = -5, Abm = -7).
+        assert key_to_fifths("G#") == -4
+        assert key_to_fifths("D#") == -3
+        assert key_to_fifths("A#") == -2
+        assert key_to_fifths("E#") == -1
+        assert key_to_fifths("B#") == 0
+        assert key_to_fifths("Fb") == 4
+        assert key_to_fifths("G#m") == 5
+        assert key_to_fifths("D#m") == 6
+        assert key_to_fifths("A#m") == -5
+        assert key_to_fifths("Abm") == -7
+        assert key_to_fifths("Dbm") == 4  # enharmonic C#m
+        assert key_to_fifths("G# major") == -4
+        assert key_to_fifths("G# minor") == 5
+
     def test_midi_roundtrip_with_lyrics(self):
         pytest.importorskip("mido")
         import mido
@@ -258,7 +333,58 @@ class TestExports:
                     if m.type == "note_on" and m.velocity > 0]
         assert len(note_ons) == 4
 
-    def test_ssot_one_edit_reaches_all_views(self):
+    def test_midi_lyric_bytes_are_utf8_with_marker(self):
+        # F-11: lyric bytes phải là UTF-8 thật (không phải latin-1), và
+        # file mang marker text 'Lyrics: UTF-8' vì SMF không có field
+        # khai báo charset. Đọc bằng mido mặc định (latin-1) vẫn sẽ
+        # mojibake — đó là giới hạn của reader, không phải của file.
+        resp, _ = self._resp_with_lyrics()
+        data = build_midi(resp)
+        assert "Lần".encode("utf-8") in data
+        assert b"Lyrics: UTF-8" in data
+
+    def test_midi_key_signature_gsharp_is_ab(self):
+        # F-04 (MIDI): key G# -> key-sig meta fifths=-4 (0xFC), mode 0.
+        resp, _ = self._resp_with_lyrics()
+        resp.project.key = "G#"
+        data = build_midi(resp)
+        assert b"\xff\x59\x02\xfc\x00" in data
+        resp.project.key = "Am"
+        data2 = build_midi(resp)
+        assert b"\xff\x59\x02\x00\x01" in data2  # Am: 0 fifths, mode minor
+
+    def test_export_after_user_edit_still_200(self):
+        # F-01 REGRESSION: sửa note (pitch/start/end/kéo/split/merge/
+        # duplicate/add) rồi export MIDI + MusicXML phải 200. Mọi sửa
+        # note trong UI gán source='USER_EDIT' — giá trị duy nhất hợp lệ
+        # cho sửa tay trong NoteEvent.source Literal.
+        from fastapi.testclient import TestClient
+        import server
+        resp, notes = self._resp_with_lyrics()
+        # Mô phỏng từng kiểu sửa note trong UI, export sau mỗi kiểu.
+        edits = [
+            ("inspector pitch", lambda: (setattr(notes[0], "midi", 72),
+                                          setattr(notes[0], "source", "USER_EDIT"))),
+            ("inspector start/end", lambda: (setattr(notes[1], "startSample", 22050),
+                                              setattr(notes[1], "endSample", 44100),
+                                              setattr(notes[1], "source", "USER_EDIT"))),
+            ("drag note", lambda: setattr(notes[2], "source", "USER_EDIT")),
+            ("split/merge/duplicate/add", lambda: setattr(notes[3], "source", "USER_EDIT")),
+        ]
+        with TestClient(server.app) as client:
+            for label, edit in edits:
+                edit()
+                body = resp.model_dump(mode="json")
+                r1 = client.post("/api/export/midi", json=body)
+                r2 = client.post("/api/export/musicxml", json=body)
+                assert r1.status_code == 200, (label, r1.text)
+                assert r2.status_code == 200, (label, r2.text)
+            # Giá trị cũ 'HUMAN_EDITED' không nằm trong Literal -> 422
+            # (hợp đồng này là lý do UI phải dùng 'USER_EDIT').
+            body = resp.model_dump(mode="json")
+            body["notes"][0]["source"] = "HUMAN_EDITED"
+            assert client.post("/api/export/midi", json=body).status_code == 422
+            assert client.post("/api/export/musicxml", json=body).status_code == 422
         # TEST-SSOT-1: change one note's lyric -> MusicXML AND MIDI both change.
         resp, notes = self._resp_with_lyrics()
         notes[0].lyric = "ĐỔI"

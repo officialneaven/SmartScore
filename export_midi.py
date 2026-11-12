@@ -18,10 +18,30 @@ from typing import Any
 
 TPQ = 480
 
-_MAJOR_KEY_SIG = {
-    "C": 0, "G": 1, "D": 2, "A": 3, "E": 4, "B": 5, "F#": 6, "C#": 7,
-    "F": -1, "Bb": -2, "Eb": -3, "Ab": -4, "Db": -5, "Gb": -6, "Cb": -7,
-}
+# F-04 fix: key signature shares key_to_fifths() with the MusicXML export
+# (single source of truth — enharmonic keys like G# map to Ab = -4).
+# SMF has no charset field (F-11): lyric meta events are UTF-8 bytes;
+# readers that default to latin-1 (mido's default) show mojibake, so a
+# "Lyrics: UTF-8" text meta event is written at tick 0 as a hint and the
+# bytes stay UTF-8. There is no standard-compliant way to declare the
+# charset inside an SMF — this marker + UTF-8 bytes is the best available.
+try:
+    from export_musicxml import key_to_fifths as _key_to_fifths
+except Exception:  # pragma: no cover - standalone use without the module
+    _key_to_fifths = None
+
+
+def _key_sig_bytes(key: str | None) -> int:
+    if _key_to_fifths is not None:
+        return _key_to_fifths(key)
+    return 0
+
+
+def _key_sig_is_minor(key: str | None) -> bool:
+    if not key:
+        return False
+    k = str(key).strip()
+    return k.endswith("m") or "minor" in k or "thứ" in k
 
 
 def _vlq(value: int) -> bytes:
@@ -40,20 +60,6 @@ def _meta(delta: int, mtype: int, payload: bytes) -> bytes:
 
 def _midi_event(delta: int, status: int, data: bytes) -> bytes:
     return _vlq(delta) + bytes([status]) + data
-
-
-def _key_sig_bytes(key: str | None) -> int:
-    if not key:
-        return 0
-    k = str(key).strip().replace(" major", "").replace(" trưởng", "")
-    k = {"Sol": "G", "Fa": "F", "Do": "C", "Re": "D", "Mi": "E",
-         "La": "A", "Si": "B"}.get(k, k)
-    if k.endswith("m") and k[:-1] in _MAJOR_KEY_SIG:
-        # minor -> relative major (Am -> C)
-        rel = {"Am": "C", "Em": "G", "Bm": "D", "F#m": "A", "C#m": "E",
-               "Dm": "F", "Gm": "Bb", "Cm": "Eb", "Fm": "Ab"}
-        k = rel.get(k, "C")
-    return _MAJOR_KEY_SIG.get(k, 0)
 
 
 def build_midi(analysis: Any) -> bytes:
@@ -88,11 +94,16 @@ def build_midi(analysis: Any) -> bytes:
         d //= 2
         den_pow += 1
     t0 += _meta(0, 0x58, bytes([num, den_pow, 24, 8]))                # time sig
-    t0 += _meta(0, 0x59, bytes([_key_sig_bytes(key) & 0xFF, 0]))      # key sig
+    # Key sig: fifths byte + mode byte (0 major / 1 minor). G# -> -4 (Ab).
+    t0 += _meta(0, 0x59, bytes([_key_sig_bytes(key) & 0xFF,
+                                1 if _key_sig_is_minor(key) else 0]))
     t0 += _meta(0, 0x2F, b"")                                         # end of track
 
     # ---- Track 1: notes + lyric meta ----
     events: list[tuple[int, int, bytes]] = []  # (tick, order, bytes-with-delta-0)
+    # F-11: UTF-8 hint (see header comment — SMF has no charset field).
+    events.append((0, -1, b"\xff\x01" + _vlq(len(b"Lyrics: UTF-8"))
+                   + b"Lyrics: UTF-8"))
     for n in notes:
         on = tick_of(n.startSample)
         off = tick_of(n.endSample)

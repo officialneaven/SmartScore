@@ -55,8 +55,13 @@ _ZERO_WIDTH = ("​", "‌", "‍", "﻿", "⁠")
 _NBSP = " "
 
 # Punctuation that is not sung. Kept on the display form, dropped for align.
-_TRAILING_PUNCT = ".,!?:;…\"»«“”‘’()[]{}"
-_LEADING_PUNCT = ".,!?:;…\"»«“”‘’([{"
+# F-06/F-13 fix: em-dash '—', en-dash '–', '&' and '-' as standalone
+# tokens are not sung either (CYCLE §4 lists '—' among non-sung
+# punctuation). '&' inside a word (e.g. 'R&B') survives because strip
+# only trims leading/trailing punctuation; a lone '&' normalises to ''
+# and lands on the previous syllable's display form, never as a syllable.
+_TRAILING_PUNCT = ".,!?:;…—–&-\"»«“”‘’()[]{}"
+_LEADING_PUNCT = ".,!?:;…—–&-\"»«“”‘’([{"
 
 
 def _is_emoji(ch: str) -> bool:
@@ -222,6 +227,18 @@ def parse_lyric_text(raw: str) -> ParsedLyrics:
                         f"syllable — ignored"
                     )
                 continue
+            # F-07 fix: section marker ANYWHERE in a line, not just a
+            # whole line on its own — "[Chorus]" mid-line is a section,
+            # never a lyric. Trailing punctuation (e.g. "[Chorus],")
+            # is stripped before matching.
+            _sec = re.match(r"^\[([^\]]+)\]$", token.strip(".,!?:;"))
+            if _sec:
+                _new_section(_sec.group(1))
+                out.warnings.append(
+                    f"line {line_no}: inline section marker "
+                    f"{token!r} treated as section, not a lyric"
+                )
+                continue
             # "(x2)" / "{repeat}" inline -> not a lyric.
             if _REPEAT_RE.match(token):
                 out.warnings.append(
@@ -244,6 +261,10 @@ def parse_lyric_text(raw: str) -> ParsedLyrics:
                 continue
 
             # Elision: "a+b" or "a‿b" -> two syllables, first flagged elision.
+            # F-12 fix: elision parts are NOT a hyphenated word — each
+            # part is syllabic 'single' (with <elision/> on the join),
+            # never begin/end. Hyphen splits INSIDE one elision part
+            # still get begin/middle/end within that part only.
             elision_parts: list[str] | None = None
             if "+" in token:
                 elision_parts = [p for p in token.split("+") if p]
@@ -254,51 +275,69 @@ def parse_lyric_text(raw: str) -> ParsedLyrics:
             extend = token.endswith("_")
             core = token.rstrip("_")
 
-            sub_tokens: list[str] = []
+            # Groups of hyphen-split sub-tokens: one group per elision
+            # part, or a single group for a plain/hyphenated token.
             if elision_parts:
-                for part in elision_parts:
-                    sub_tokens.extend(_split_token_on_hyphen(part))
+                groups: list[list[str]] = [
+                    _split_token_on_hyphen(part) for part in elision_parts
+                ]
             else:
-                sub_tokens = _split_token_on_hyphen(core)
+                groups = [_split_token_on_hyphen(core)]
+            total_subs = sum(len(g) for g in groups)
 
-            # Hyphen group -> syllabic begin/middle/end; single -> single.
-            n = len(sub_tokens)
-            for i, sub in enumerate(sub_tokens):
-                if n == 1:
-                    syllabic = "single"
-                elif i == 0:
-                    syllabic = "begin"
-                elif i == n - 1:
-                    syllabic = "end"
-                else:
-                    syllabic = "middle"
-                align = _normalise_align_text(sub)
-                if not align:
-                    # Token was pure punctuation (e.g. "...") — keep on the
-                    # previous syllable's display form, do not create one.
-                    if out.syllables:
-                        out.syllables[-1].text += sub
+            for gi, group in enumerate(groups):
+                n = len(group)
+                for i, sub in enumerate(group):
+                    global_i = sum(len(g) for g in groups[:gi]) + i
+                    if len(groups) == 1:
+                        # Plain or hyphenated token: syllabic by position.
+                        if n == 1:
+                            syllabic = "single"
+                        elif i == 0:
+                            syllabic = "begin"
+                        elif i == n - 1:
+                            syllabic = "end"
+                        else:
+                            syllabic = "middle"
                     else:
-                        out.warnings.append(
-                            f"line {line_no}: punctuation-only token "
-                            f"{sub!r} dropped (nothing to attach to)"
-                        )
-                    continue
-                is_elision = bool(elision_parts) and i < n - 1
-                needs_review = bool(_NUMBER_OR_ABBR_RE.search(sub)) or bool(
-                    _ABBR_RE.match(sub)
-                )
-                out.syllables.append(Syllable(
-                    text=sub,
-                    align_text=align,
-                    order=order,
-                    section=current_section,
-                    syllabic=syllabic,
-                    elision=is_elision,
-                    extend=extend and i == n - 1,
-                    needs_review=needs_review,
-                ))
-                order += 1
+                        # Elision part: 'single' unless the part itself
+                        # is hyphenated (then begin/middle/end in-part).
+                        if n == 1:
+                            syllabic = "single"
+                        elif i == 0:
+                            syllabic = "begin"
+                        elif i == n - 1:
+                            syllabic = "end"
+                        else:
+                            syllabic = "middle"
+                    align = _normalise_align_text(sub)
+                    if not align:
+                        # Token was pure punctuation (e.g. "...", "—",
+                        # "&") — keep on the previous syllable's display
+                        # form, do not create one.
+                        if out.syllables:
+                            out.syllables[-1].text += sub
+                        else:
+                            out.warnings.append(
+                                f"line {line_no}: punctuation-only token "
+                                f"{sub!r} dropped (nothing to attach to)"
+                            )
+                        continue
+                    is_elision = bool(elision_parts) and global_i < total_subs - 1
+                    needs_review = bool(_NUMBER_OR_ABBR_RE.search(sub)) or bool(
+                        _ABBR_RE.match(sub)
+                    )
+                    out.syllables.append(Syllable(
+                        text=sub,
+                        align_text=align,
+                        order=order,
+                        section=current_section,
+                        syllabic=syllabic,
+                        elision=is_elision,
+                        extend=extend and gi == len(groups) - 1 and i == n - 1,
+                        needs_review=needs_review,
+                    ))
+                    order += 1
 
     if not out.sections and out.syllables:
         out.sections = [""]
