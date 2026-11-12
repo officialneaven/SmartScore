@@ -175,6 +175,16 @@
     "detail": "0 overlapping pairs"
   },
   {
+    "name": "popup reopens after print (F-22)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "page label restored after print (F-22)",
+    "ok": true,
+    "detail": "Trang 1/2 vs before Trang 1/2"
+  },
+  {
     "name": "PDF paginates to >1 A4 page (F-02)",
     "ok": true,
     "detail": "2 pages"
@@ -188,6 +198,16 @@
     "name": "mobile 390px: no horizontal overflow (F-10)",
     "ok": true,
     "detail": "{\"body\":390,\"doc\":390,\"inner\":390}"
+  },
+  {
+    "name": "mobile 390px: sidebar sections do not overlap (F-21)",
+    "ok": true,
+    "detail": "0 overlapping pairs; aside heights=[1472,340]"
+  },
+  {
+    "name": "mobile 390px: sidebars keep full content height (F-21)",
+    "ok": true,
+    "detail": "[1472,340]"
   },
   {
     "name": "no page errors",

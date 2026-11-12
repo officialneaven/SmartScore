@@ -213,11 +213,14 @@ const lyricOverlap = await page.evaluate(() => {
 check('lyrics do not overlap horizontally (F-19)', lyricOverlap === 0, `${lyricOverlap} overlapping pairs`);
 
 // ---- F-02: real PDF — >1 A4 page, and an open popup must NOT print ----
+const labelBeforePrint = await page.locator('#pageLabel').textContent();
 await page.click('#transposeBtn');
 await page.waitForSelector('#editPopup', { state: 'visible', timeout: 5000 });
 const pdfBuf = await page.pdf({ format: 'A4' });
 const pdfPath = path.join(OUT, 'v54-print.pdf');
 fs.writeFileSync(pdfPath, pdfBuf);
+check('popup reopens after print (F-22)', (await page.evaluate(() => getComputedStyle(document.querySelector('#editPopup')).display)) === 'block');
+check('page label restored after print (F-22)', (await page.locator('#pageLabel').textContent()) === labelBeforePrint, `${await page.locator('#pageLabel').textContent()} vs before ${labelBeforePrint}`);
 await page.keyboard.press('Escape');
 let pdfPages = 0; let pdfText = '';
 try { pdfPages = +(execSync(`pdfinfo ${pdfPath}`).toString().match(/Pages:\s*(\d+)/)?.[1] || 0); } catch { pdfPages = (pdfBuf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length; }
@@ -231,6 +234,18 @@ await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(400);
 const sw = await page.evaluate(() => ({ body: document.body.scrollWidth, doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
 check('mobile 390px: no horizontal overflow (F-10)', sw.body <= 390 && sw.doc <= 390, JSON.stringify(sw));
+// ---- F-21: sidebar sections must not overlap at 390px (loaded state) ----
+// scrollWidth alone cannot catch this (F-10 passed while sidebars overlapped),
+// so measure .section bounding boxes pairwise, like the QC2 probe.
+const side = await page.evaluate(() => {
+  const asides = [...document.querySelectorAll('aside.sidebar')].map((a) => Math.round(a.getBoundingClientRect().height));
+  const secs = [...document.querySelectorAll('aside.sidebar .section')].map((s) => { const r = s.getBoundingClientRect(); return { top: r.top + scrollY, bottom: r.bottom + scrollY }; });
+  let bad = 0;
+  for (let i = 0; i < secs.length; i++) for (let j = i + 1; j < secs.length; j++) if (secs[i].top < secs[j].bottom && secs[j].top < secs[i].bottom) bad++;
+  return { asides, bad };
+});
+check('mobile 390px: sidebar sections do not overlap (F-21)', side.bad === 0, `${side.bad} overlapping pairs; aside heights=${JSON.stringify(side.asides)}`);
+check('mobile 390px: sidebars keep full content height (F-21)', side.asides.every((h) => h > 100), JSON.stringify(side.asides));
 await page.screenshot({ path: path.join(OUT, 'v54-mobile-390.png') });
 
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));

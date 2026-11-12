@@ -35,7 +35,7 @@
  .ribbon{overflow-x:auto;flex-wrap:nowrap}
  .workspace{display:flex;flex-direction:column;overflow:auto;min-height:0}
  .score-shell{order:-1;padding:10px 8px 40px;overflow:visible}
- .sidebar,.sidebar.right{border:0;border-bottom:1px solid var(--line);overflow:visible}
+ .sidebar,.sidebar.right{border:0;border-bottom:1px solid var(--line);overflow:visible;flex:0 0 auto;min-height:auto} /* F-21: aside phải cao bằng nội dung — min-height:0 ở desktop làm flex item co còn 41px, section tràn ra đè nhau */
  .paper{padding:22px 14px 40px;min-height:0}
  .pager{flex-wrap:wrap;position:static}
  .piano-roll{margin:10px auto 0}
@@ -1022,8 +1022,11 @@ $('#songCredits').addEventListener('dblclick',e=>{
 function closeEditPopup(){const el=$('#editPopup');if(el)el.style.display='none'}
 window.addEventListener('beforeprint',()=>{
   if(!state.project)return;
+  // F-22: ghi lại popup đang mở TRƯỚC khi đóng — afterprint mở lại đúng popup đó
+  const _popupEl=document.querySelector('#editPopup');
+  const _popupWasOpen=_popupEl&&getComputedStyle(_popupEl).display!=='none';
   closeEditPopup();closePiano(); // F-02: popup đang mở không được in theo
-  state._printRestore={viewMode:state.viewMode,page:state.page};
+  state._printRestore={viewMode:state.viewMode,page:state.page,popupOpen:_popupWasOpen};
   // F-02: phân trang thật theo hệ — mỗi trang in = 1 .paper riêng, tối
   // đa 5 hệ/trang thì vừa 1 trang A4 (không dồn 10 hệ vào 1 trang).
   const totalSystems=Math.ceil(buildMeasures(state.project).length/scoreLayout().mPerSystem);
@@ -1052,6 +1055,8 @@ window.addEventListener('afterprint',()=>{
   state.viewMode=state._printRestore?.viewMode||'pages';
   state.page=state._printRestore?.page||0;
   renderScore();renderPageFoot();
+  // F-22: mở lại popup đang sửa dở trước khi in (beforeprint đã đóng nó để khỏi in theo)
+  if(state._printRestore?.popupOpen){const el=document.querySelector('#editPopup');if(el)el.style.display='block';}
 });
 /* Test hook (F-18): expose state + SSOT export builder so Playwright can
    assert real content (piano-roll blocks, export-after-edit, syllable
