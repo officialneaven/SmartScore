@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 const require = createRequire('/home/hatch/tools/pw/package.json');
 const { chromium } = require('playwright');
 import fs from 'node:fs';
+import { execSync } from 'node:child_process';
 import path from 'node:path';
 
 const BASE = 'http://127.0.0.1:8766/';
@@ -77,11 +78,9 @@ await page.waitForTimeout(300);
 check('double-click title edit', (await page.locator('#songTitle').textContent()) === 'Acoustic Test');
 
 // ---- R4: double-click lyric -> lyric editor, Space moves to next ----
-const firstLyric = page.locator('text.lyric').first();
-// Dense fixture: adjacent lyric texts overlap, so a real pointer hit-test
-// lands on the neighbour. Dispatch directly on the element (tests the
-// dblclick handler wiring); the overlap itself is logged as a gap.
-await firstLyric.dispatchEvent('dblclick', { clientX: 700, clientY: 300 });
+const firstLyricBox = await page.locator('text.lyric').first().boundingBox();
+// F-18: real pointer dblclick (dispatchEvent hid the drop-target problem).
+await page.mouse.dblclick(firstLyricBox.x + firstLyricBox.width / 2, firstLyricBox.y + firstLyricBox.height / 2);
 await page.waitForSelector('#editPopup', { state: 'visible', timeout: 5000 });
 check('lyric editor popup opens', true);
 check('lyric editor shows chips', (await page.locator('.lyric-chip').count()) >= 7);
@@ -98,6 +97,8 @@ await page.getByRole('button', { name: '+ 1 bán cung' }).click();
 await page.waitForTimeout(300);
 check('transpose G -> G#', (await page.locator('#keyBadge').textContent()) === 'G#');
 await page.keyboard.press('Escape');
+await page.waitForTimeout(200);
+check('Esc closes transpose popup (F-14)', (await page.evaluate(() => getComputedStyle(document.querySelector('#editPopup')).display)) === 'none');
 
 // ---- R4: add chord ----
 await page.click('#addChordBtn');
@@ -110,6 +111,42 @@ await page.keyboard.press('Enter');
 await page.waitForTimeout(300);
 check('chord edit Am7', (await page.locator('.chord-text').textContent()) === 'Am7');
 
+// ---- F-05: drag lyric onto an occupied note -> SWAP, nothing lost ----
+const lyricsBeforeDrag = await page.locator('text.lyric').allTextContents();
+const dragBoxes = await page.evaluate(() => [...document.querySelectorAll('text.lyric')].slice(0, 2).map((e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }));
+await page.mouse.move(dragBoxes[0].x, dragBoxes[0].y);
+await page.mouse.down();
+await page.mouse.move(dragBoxes[1].x, dragBoxes[1].y, { steps: 12 });
+await page.mouse.up();
+await page.waitForTimeout(300);
+const lyricsAfterDrag = await page.locator('text.lyric').allTextContents();
+check('drag lyric onto occupied note swaps, no syllable lost (F-05)',
+  [...lyricsAfterDrag].sort().join('|') === [...lyricsBeforeDrag].sort().join('|'),
+  lyricsBeforeDrag.slice(0, 3).join('/') + ' -> ' + lyricsAfterDrag.slice(0, 3).join('/'));
+const sylSync = await page.evaluate(() => {
+  const pr = window.__ss.project;
+  const ids = pr.syllables.map((x) => x.note_id).filter(Boolean);
+  const unique = new Set(ids).size === ids.length;
+  const match = pr.notes.filter((n) => n.lyric).every((n) => { const x = pr.syllables.find((s) => s.note_id === n.id); return !x || x.text === n.lyric; });
+  return unique && match;
+});
+check('syllables[] stays in sync with note.lyric after drag (F-05)', sylSync);
+
+// ---- F-08: subtitle / credits addable from empty state ----
+await page.dblclick('#songSubtitle');
+await page.waitForSelector('#editPopup', { state: 'visible', timeout: 5000 });
+await page.fill('#editPopup input', 'Phụ đề test');
+await page.keyboard.press('Enter');
+await page.waitForTimeout(300);
+check('subtitle addable from empty placeholder (F-08)', (await page.locator('#songSubtitle').textContent()) === 'Phụ đề test');
+await page.dblclick('#songCredits');
+await page.waitForSelector('#editPopup', { state: 'visible', timeout: 5000 });
+await page.locator('#editPopup input').nth(0).fill('ANHTUtran');
+await page.locator('#editPopup input').nth(1).fill('ANHTUtran');
+await page.keyboard.press('Enter');
+await page.waitForTimeout(300);
+check('credits addable from empty placeholder (F-08)', (await page.locator('#songCredits').textContent()).includes('ANHTUtran'));
+
 // ---- R6: MusicXML export via server ----
 const downloadPromise = page.waitForEvent('download', { timeout: 10000 });
 await page.click('#exportXmlBtn');
@@ -119,7 +156,7 @@ await download.saveAs(dlPath);
 const xml = fs.readFileSync(dlPath, 'utf-8');
 check('MusicXML download parses', xml.includes('<score-partwise') && xml.includes('<lyric>'));
 check('MusicXML has syllabic', xml.includes('<syllabic>single</syllabic>'));
-check('MusicXML fifths = 1 (G# -> 1? G major was transposed to G#)', xml.includes('<fifths>'));
+check('MusicXML fifths = -4 (G# -> Ab, F-04)', xml.includes('<fifths>-4</fifths>'));
 
 // ---- R6: MIDI export via server ----
 const dl2 = page.waitForEvent('download', { timeout: 10000 });
@@ -130,17 +167,70 @@ await download2.saveAs(midiPath);
 const midiBuf = fs.readFileSync(midiPath);
 check('MIDI download is SMF', midiBuf.subarray(0, 4).toString() === 'MThd', `${midiBuf.length} bytes`);
 
-// ---- SSOT: piano roll shows same notes as score ----
-const prBlocks = await page.evaluate(() => {
-  const cv = document.querySelector('#pianoRoll');
-  return cv ? 'canvas-present' : 'missing';
+// ---- F-01: Inspector pitch edit -> server export must still be 200 ----
+const firstNoteId = await page.evaluate(() => window.__ss.project.notes[0].id);
+const midiOrig = await page.evaluate((id) => window.__ss.project.notes.find((n) => n.id === id).midi, firstNoteId);
+await page.locator('g.note ellipse.head').first().click();
+await page.waitForSelector('#ipPitch', { timeout: 5000 });
+await page.evaluate(() => { const el = document.querySelector('#ipPitch'); el.value = '72'; el.dispatchEvent(new Event('change', { bubbles: true })); el.blur(); });
+await page.waitForTimeout(300);
+check('Inspector pitch edit applied', (await page.evaluate((id) => window.__ss.project.notes.find((n) => n.id === id).midi, firstNoteId)) === 72);
+const expAfterEdit = await page.evaluate(async () => {
+  const body = window.__ss.projectToAnalysisResponse();
+  const post = (u) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.status);
+  return [await post('/api/export/midi'), await post('/api/export/musicxml')];
 });
-check('piano roll canvas present', prBlocks === 'canvas-present');
+check('export MIDI+MusicXML 200 after note edit (F-01)', expAfterEdit[0] === 200 && expAfterEdit[1] === 200, expAfterEdit.join('/'));
+
+// ---- F-20: Undo/Redo has an automated test now ----
+await page.keyboard.press('Control+z');
+await page.waitForTimeout(300);
+check('Ctrl+Z undoes pitch edit (F-20)', (await page.evaluate((id) => window.__ss.project.notes.find((n) => n.id === id).midi, firstNoteId)) === midiOrig);
+await page.keyboard.press('Control+y');
+await page.waitForTimeout(300);
+check('Ctrl+Y redoes pitch edit (F-20)', (await page.evaluate((id) => window.__ss.project.notes.find((n) => n.id === id).midi, firstNoteId)) === 72);
+await page.keyboard.press('Control+z');
+await page.waitForTimeout(300);
+
+// ---- SSOT: piano roll shows same notes as score ----
+const pr = await page.evaluate(() => {
+  const st = window.__ss.state;
+  const blocks = st._prBlocks || [];
+  return { blocks: blocks.length, notes: window.__ss.project.notes.length,
+    increasing: blocks.every((b, i, a) => i === 0 || b.x >= a[i - 1].x) };
+});
+check('piano roll blocks match SSOT notes, x increasing (F-18)', pr.blocks === pr.notes && pr.blocks > 0 && pr.increasing, `${pr.blocks} blocks / ${pr.notes} notes`);
+
+// ---- F-19: lyrics must not overlap horizontally on the same staff row ----
+const lyricOverlap = await page.evaluate(() => {
+  const boxes = [...document.querySelectorAll('text.lyric')].map((e) => { const r = e.getBoundingClientRect(); return { x0: r.left, x1: r.right, y: Math.round(r.top) }; });
+  const rows = {};
+  for (const b of boxes) (rows[b.y] = rows[b.y] || []).push(b);
+  let bad = 0;
+  for (const k in rows) { const arr = rows[k].sort((a, b) => a.x0 - b.x0); for (let i = 1; i < arr.length; i++) if (arr[i].x0 < arr[i - 1].x1 - 1) bad++; }
+  return bad;
+});
+check('lyrics do not overlap horizontally (F-19)', lyricOverlap === 0, `${lyricOverlap} overlapping pairs`);
+
+// ---- F-02: real PDF — >1 A4 page, and an open popup must NOT print ----
+await page.click('#transposeBtn');
+await page.waitForSelector('#editPopup', { state: 'visible', timeout: 5000 });
+const pdfBuf = await page.pdf({ format: 'A4' });
+const pdfPath = path.join(OUT, 'v54-print.pdf');
+fs.writeFileSync(pdfPath, pdfBuf);
+await page.keyboard.press('Escape');
+let pdfPages = 0; let pdfText = '';
+try { pdfPages = +(execSync(`pdfinfo ${pdfPath}`).toString().match(/Pages:\s*(\d+)/)?.[1] || 0); } catch { pdfPages = (pdfBuf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length; }
+try { pdfText = execSync(`pdftotext ${pdfPath} -`).toString(); } catch { pdfText = ''; }
+check('PDF paginates to >1 A4 page (F-02)', pdfPages > 1, `${pdfPages} pages`);
+check('open popup is not printed in PDF (F-02)', !pdfText.includes('Giọng và cao độ'), pdfText ? 'popup text absent from PDF text' : 'pdftotext unavailable, skipped text check');
 
 // ---- screenshots ----
 await page.screenshot({ path: path.join(OUT, 'v54-desktop.png') });
 await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(400);
+const sw = await page.evaluate(() => ({ body: document.body.scrollWidth, doc: document.documentElement.scrollWidth, inner: window.innerWidth }));
+check('mobile 390px: no horizontal overflow (F-10)', sw.body <= 390 && sw.doc <= 390, JSON.stringify(sw));
 await page.screenshot({ path: path.join(OUT, 'v54-mobile-390.png') });
 
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));

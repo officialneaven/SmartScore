@@ -90,12 +90,37 @@
     "detail": ""
   },
   {
+    "name": "Esc closes transpose popup (F-14)",
+    "ok": true,
+    "detail": ""
+  },
+  {
     "name": "chord added and rendered",
     "ok": true,
     "detail": ""
   },
   {
     "name": "chord edit Am7",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "drag lyric onto occupied note swaps, no syllable lost (F-05)",
+    "ok": true,
+    "detail": "Lần-đầu/đầu/gặp -> đầu/Lần-đầu/gặp"
+  },
+  {
+    "name": "syllables[] stays in sync with note.lyric after drag (F-05)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "subtitle addable from empty placeholder (F-08)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "credits addable from empty placeholder (F-08)",
     "ok": true,
     "detail": ""
   },
@@ -110,19 +135,59 @@
     "detail": ""
   },
   {
-    "name": "MusicXML fifths = 1 (G# -> 1? G major was transposed to G#)",
+    "name": "MusicXML fifths = -4 (G# -> Ab, F-04)",
     "ok": true,
     "detail": ""
   },
   {
     "name": "MIDI download is SMF",
     "ok": true,
-    "detail": "1752 bytes"
+    "detail": "1769 bytes"
   },
   {
-    "name": "piano roll canvas present",
+    "name": "Inspector pitch edit applied",
     "ok": true,
     "detail": ""
+  },
+  {
+    "name": "export MIDI+MusicXML 200 after note edit (F-01)",
+    "ok": true,
+    "detail": "200/200"
+  },
+  {
+    "name": "Ctrl+Z undoes pitch edit (F-20)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Ctrl+Y redoes pitch edit (F-20)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "piano roll blocks match SSOT notes, x increasing (F-18)",
+    "ok": true,
+    "detail": "160 blocks / 160 notes"
+  },
+  {
+    "name": "lyrics do not overlap horizontally (F-19)",
+    "ok": true,
+    "detail": "0 overlapping pairs"
+  },
+  {
+    "name": "PDF paginates to >1 A4 page (F-02)",
+    "ok": true,
+    "detail": "2 pages"
+  },
+  {
+    "name": "open popup is not printed in PDF (F-02)",
+    "ok": true,
+    "detail": "popup text absent from PDF text"
+  },
+  {
+    "name": "mobile 390px: no horizontal overflow (F-10)",
+    "ok": true,
+    "detail": "{\"body\":390,\"doc\":390,\"inner\":390}"
   },
   {
     "name": "no page errors",
