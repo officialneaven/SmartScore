@@ -109,16 +109,59 @@ class TempoChange(BaseModel):
     updatedAt: int = Field(default_factory=lambda: int(__import__('time').time() * 1000))
 
 
+class LyricSyllable(BaseModel):
+    """One singable syllable (V5.4, R2/R3). SSOT for lyrics everywhere.
+
+    ``text`` = display form (original spelling, punctuation kept);
+    ``align_text`` = normalised form used for matching/export.
+    ``note_id`` links to the NoteEvent carrying it; ``None`` = unassigned
+    (reported in AnalysisResponse.unassigned_syllables, never dropped).
+    """
+    model_config = ConfigDict(extra='ignore')
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    text: str = Field(default='', description="Display form (original)")
+    align_text: str = Field(default='', description="Normalised form for matching")
+    order: int = Field(default=0, ge=0)
+    section: str = Field(default='', description="Section label, e.g. 'Verse'")
+    syllabic: str = Field(default='single', description="MusicXML syllabic: single|begin|middle|end")
+    elision: bool = Field(default=False, description="Joined to next syllable (+ / ‿)")
+    extend: bool = Field(default=False, description="Melisma: held over following notes")
+    vocalise: bool = Field(default=False, description="(ah)/(oh)/la — sung sound, not a word")
+    needs_review: bool = Field(default=False, description="Number/abbreviation — check by hand")
+    note_id: Optional[str] = Field(default=None, description="NoteEvent.id carrying this syllable")
+    unassigned: bool = Field(default=False, description="True when no note was left for it")
+
+
+class ChordSymbol(BaseModel):
+    """Chord above the staff (V5.4, R4). Positioned by sample, like a note."""
+    model_config = ConfigDict(extra='ignore')
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    startSample: int = Field(ge=0, description="Position in samples @ project SR")
+    symbol: str = Field(default='', description="e.g. 'Am7', 'Gmaj7', 'F'")
+
+
+class DynamicMark(BaseModel):
+    """Dynamics marking (V5.4, R4): mp, f, cresc. etc., positioned by sample."""
+    model_config = ConfigDict(extra='ignore')
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    startSample: int = Field(ge=0, description="Position in samples @ project SR")
+    marking: str = Field(default='mp', description="e.g. 'pp','p','mp','mf','f','ff'")
+
+
 class ProjectMeta(BaseModel):
     """Thông tin dự án — SSOT cho metadata bài hát."""
     model_config = ConfigDict(extra='ignore')
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     title: str = Field(default='Untitled', description="Tên bài hát")
+    subtitle: str = Field(default='', description="Tiêu đề phụ (V5.4)")
     composer: str = Field(default='', description="Tác giả / nghệ sĩ")
+    lyricist: str = Field(default='', description="Người viết lời (V5.4)")
     tags: list[str] = Field(default_factory=list, description="Tags phân loại (ví dụ: pop, ballad, V-pop)")
     meter: str = Field(default='4/4', description="Chỉ meters time signature, e.g. '4/4', '3/4'")
     key: Optional[str] = Field(default=None, description="Khóa nhạc, e.g. 'C', 'Em'")
     tempoMap: list[TempoChange] = Field(default_factory=list, description="Bản đồ tempo thay đổi theo thời gian")
+    chords: list[ChordSymbol] = Field(default_factory=list, description="Hợp âm trên khuông nhạc (V5.4)")
+    dynamics: list[DynamicMark] = Field(default_factory=list, description="Dấu dynamics (V5.4)")
     createdAt: int = Field(default_factory=lambda: int(__import__('time').time() * 1000))
     updatedAt: int = Field(default_factory=lambda: int(__import__('time').time() * 1000))
 
@@ -129,14 +172,18 @@ class ProjectMeta(BaseModel):
 
 class AnalysisResponse(BaseModel):
     model_config = ConfigDict(extra='ignore')
-    schema_version: int = Field(default=1, description="Bump when response shape changes")
+    schema_version: int = Field(default=2, description="Bump when response shape changes (v2: V5.4 lyrics/chords/dynamics)")
     source: AudioMeta
     project: Optional[ProjectMeta] = None
     pipeline: PipelineInfo
     notes: list[NoteEvent]
     quality: QualityMetrics
+    syllables: list[LyricSyllable] = Field(default_factory=list, description="V5.4: aligned syllables (SSOT, same data as NoteEvent.lyric)")
+    lyric_warnings: list[str] = Field(default_factory=list, description="V5.4: normalise/align warnings (dropped chars, repeats, melisma tail)")
+    unassigned_syllables: list[str] = Field(default_factory=list, description="V5.4: syllable texts with no note left — review by hand, never dropped silently")
+    lyric_method: Optional[str] = Field(default=None, description="V5.4: how lyrics were aligned (DRAFT time-based, no forced-aligner ML)")
     request_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    server_version: str = '5.3.0'
+    server_version: str = '5.4.0'
 
 
 # ---------------------------------------------------------------------------
@@ -164,7 +211,7 @@ class ErrorResponse(BaseModel):
     message: str
     detail: Optional[str] = None
     request_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    server_version: str = '5.3.0'
+    server_version: str = '5.4.0'
 
 
 # ---------------------------------------------------------------------------
@@ -193,5 +240,5 @@ class HealthResponse(BaseModel):
     ready: bool
     issues: list[str] = Field(default_factory=list)
     checks: HealthChecks
-    engine: str = 'ScoreLocal V5.3 local'
-    server_version: str = '5.3.0'
+    engine: str = 'ScoreLocal V5.4 local'
+    server_version: str = '5.4.0'
