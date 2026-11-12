@@ -1,0 +1,18 @@
+ScoreLocal V5.2 Windows
+
+Prerequisites:
+  1. Python 3.10-3.12: https://www.python.org/downloads/
+     - Check "Add Python to PATH" during install
+  2. FFmpeg: winget install Gyan.FFmpeg
+     - Or download from https://www.gyan.dev/ffmpeg/builds/ and add bin/ to PATH
+
+Start:
+  1. Double-click run_scorelocal.bat
+  2. Or open Command Prompt, cd into this folder, run: run_scorelocal.bat
+
+The launcher checks FFmpeg, Python packages, ONNX/Torch and model files before the UI is used.
+If it fails, open logs\launcher.log and logs\engine_diagnostic.json.
+
+Diagnostics:
+  Double-click diagnose.bat
+  Or run: diagnose.bat

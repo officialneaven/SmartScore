@@ -1,0 +1,11 @@
+ScoreLocal V5.2 macOS
+
+1) Open Terminal.
+2) cd into this folder.
+3) Run:
+   xattr -dr com.apple.quarantine .
+   chmod +x run_scorelocal_mac.sh diagnose_mac.sh
+   ./run_scorelocal_mac.sh
+
+The launcher now checks FFmpeg, Python packages, ONNX/Torch and model files before the UI is used.
+If it fails, open logs/launcher.log and logs/engine_diagnostic.json.
