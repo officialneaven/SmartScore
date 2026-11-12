@@ -467,3 +467,33 @@ class TestLyricsWiring:
             r2 = client.post("/api/export/midi", json=resp.model_dump(mode="json"))
             assert r2.status_code == 200, r2.text
             assert r2.content[:4] == b"MThd"
+
+
+class TestSeparatorCli:
+    """F-09-mix: /api/analyze (mix fallback) must find the audio-separator CLI.
+
+    Root cause (QC vòng 2): have('audio-separator') only checked PATH
+    (shutil.which), but the server runs as .venv/bin/python -m uvicorn from
+    a shell whose PATH has no .venv/bin — so the mix endpoint always 503'd
+    even though .venv/bin/audio-separator exists and torch imports fine.
+    separator_cmd() must resolve the CLI from PATH or from the venv next
+    to sys.executable. (Full /api/analyze E2E is verified by hand with curl
+    — BS-RoFormer takes minutes — not in this fast suite.)
+    """
+
+    def test_separator_cmd_resolves_in_this_venv(self):
+        import server
+        cmd = server.separator_cmd()
+        assert cmd, "separator_cmd() found no audio-separator CLI"
+        assert Path(cmd[0]).is_file(), f"CLI path does not exist: {cmd[0]}"
+        assert server.have_separator() is True
+
+    def test_health_reports_separator_present(self):
+        from fastapi.testclient import TestClient
+        import server
+        with TestClient(server.app) as client:
+            r = client.get("/api/health")
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["checks"]["audio_separator"] is True
+        assert "audio-separator missing" not in body["issues"]

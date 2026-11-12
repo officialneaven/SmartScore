@@ -67,6 +67,36 @@ def have(cmd: str) -> bool:
     return shutil.which(cmd) is not None
 
 
+def separator_cmd() -> list[str] | None:
+    """Locate the audio-separator CLI for the mix fallback (/api/analyze).
+
+    Root cause (F-09-mix, QC vòng 2): have('audio-separator') only checks
+    PATH (shutil.which), but the server is usually launched as
+    .venv/bin/python -m uvicorn from a shell whose PATH has no .venv/bin —
+    so the check fails even though .venv/bin/audio-separator exists and
+    torch imports fine. Check PATH first, then the console script next to
+    sys.executable (the venv that runs this server).
+    NOTE: `python -m audio_separator` is NOT a fallback — the package ships
+    no __main__.py (verified 2026-11-12: site-packages/audio_separator/
+    has no __main__.py).
+    """
+    exe = shutil.which('audio-separator')
+    if exe:
+        return [exe]
+    # NOTE: do NOT .resolve() sys.executable — .venv/bin/python is a symlink
+    # chain to /usr/bin/python3, so the resolved parent is /usr/bin (no
+    # audio-separator there). Check the unresolved parent first.
+    for d in (Path(sys.executable).parent, Path(sys.executable).resolve().parent):
+        venv_exe = d / 'audio-separator'
+        if venv_exe.is_file():
+            return [str(venv_exe)]
+    return None
+
+
+def have_separator() -> bool:
+    return separator_cmd() is not None
+
+
 def _win_path(p: Path) -> str:
     return str(p).replace('\\', '/') if _IS_WIN else str(p)
 
@@ -114,12 +144,13 @@ def separate_vocals(inp: Path, job: Path) -> tuple[Path, dict]:
     """Use BS-RoFormer through audio-separator. Never falls back silently."""
     if not have('ffmpeg'):
         raise RuntimeError('FFmpeg is missing. Install: winget install Gyan.FFmpeg or https://www.gyan.dev/ffmpeg/builds/')
-    if not have('audio-separator'):
+    sep = separator_cmd()
+    if not sep:
         raise RuntimeError('audio-separator is not installed; rerun run_scorelocal.bat')
     out = job / 'stems'
     out.mkdir(exist_ok=True)
-    cmd = [
-        'audio-separator', _win_path(inp),
+    cmd = sep + [
+        _win_path(inp),
         '--model_filename', BS_MODEL,
         '--model_file_dir', _win_path(MODELS / 'separator'),
         '--output_dir', _win_path(out),
@@ -398,7 +429,7 @@ def health():
     checks = HealthChecks(
         ffmpeg=have('ffmpeg'),
         ffprobe=have('ffprobe'),
-        audio_separator=have('audio-separator'),
+        audio_separator=have_separator(),
         rmvpe=importlib.util.find_spec('rmvpe_onnx') is not None,
         python=sys.version.split()[0],
         platform=platform.platform(),
