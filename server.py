@@ -546,8 +546,8 @@ async def analyze_midi(
         title='Untitled',
         composer='',
         tags=[],
-        meter='4/4',
-        key=None,
+        meter=pipeline.meter,
+        key=pipeline.key,
         tempoMap=[TempoChange(startSample=0, bpm=pipeline.bpm)],
     )
     # V5.4: align optional lyrics onto the MIDI notes (DRAFT, time-based).

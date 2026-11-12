@@ -1,0 +1,132 @@
+[
+  {
+    "name": "page loads",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "notes render (page 1 of long fixture)",
+    "ok": true,
+    "detail": "80 note groups on page 1"
+  },
+  {
+    "name": "per-system layout: notes spread across the row",
+    "ok": true,
+    "detail": "spread=782px (was ~80px pre-fix)"
+  },
+  {
+    "name": "server lyrics on notes",
+    "ok": true,
+    "detail": "Lần/đầu/gặp/nhau/vào/cuối/thu"
+  },
+  {
+    "name": "key badge from MIDI key sig",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "paging label page 1/2 (5 systems/page)",
+    "ok": true,
+    "detail": "Trang 1/2"
+  },
+  {
+    "name": "measure range on page 1",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "paging next -> page 2/2",
+    "ok": true,
+    "detail": "Trang 2/2"
+  },
+  {
+    "name": "measure range on page 2",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "page size 3 -> 4 pages",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "view all shows all systems",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "back to pages",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "zoom 125% applied",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "double-click title edit",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "lyric editor popup opens",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "lyric editor shows chips",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "lyric edit applied to note",
+    "ok": true,
+    "detail": "Lần-đầu/đầu/gặp"
+  },
+  {
+    "name": "transpose G -> G#",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "chord added and rendered",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "chord edit Am7",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "MusicXML download parses",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "MusicXML has syllabic",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "MusicXML fifths = 1 (G# -> 1? G major was transposed to G#)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "MIDI download is SMF",
+    "ok": true,
+    "detail": "1752 bytes"
+  },
+  {
+    "name": "piano roll canvas present",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "no page errors",
+    "ok": true,
+    "detail": ""
+  }
+]

@@ -4,16 +4,18 @@ SmartScore V5.4 — Time-based lyric alignment (R2)
 
 No forced-aligner ML model is available on this machine (no MMS/SOFA,
 no Whisper lyric pipeline — Danny pastes the lyrics, we align to the
-lyrics he gave). So alignment is **time-based and explicitly a DRAFT**:
+lyrics he gave). So alignment is **sequential and explicitly a DRAFT**:
 
 1. Notes and syllables are both walked in time order.
-2. Syllable boundaries are placed proportionally to *note duration*:
-   syllable *k* of *N* starts when the cumulative sung duration reaches
-   ``k * total_duration / N``. A syllable therefore lands on the note
-   that is sounding at its proportional time, not by guessing phonemes.
-3. Melisma: a syllable that spans more than one note keeps its text on
-   the FIRST note; the following notes get ``lyric == ''`` and the
-   syllable is flagged ``extend=True`` (MusicXML ``<extend/>``).
+2. Syllable *k* attaches to note *k* (1:1 from the first note). This is
+   the least-wrong default: pasted lyrics are a phrase that starts at
+   the beginning of the audio, and for full-song lyrics the syllable
+   count is close to the note count, so sequential ≈ any smarter split.
+   (An earlier duration-proportional version spread a 7-syllable phrase
+   over all 160 notes of an 80 s fixture — plainly wrong for a fragment.)
+3. Melisma: only an explicit ``_`` in the lyric text marks a hold; the
+   following notes stay empty. A syllable never silently claims notes
+   the text did not mark.
 4. More notes than syllables -> the extra notes stay empty (melisma tail).
    More syllables than notes -> the leftover syllables are reported in
    ``unassigned`` and on the response — never silently dropped.
@@ -78,41 +80,19 @@ def align_syllables_to_notes(
         for n in ordered
     ]
     total = sum(durations)
-    if total <= 0:
-        total = float(len(ordered))
-        durations = [1.0] * len(ordered)
 
     n_syl = len(syllables)
     n_notes = len(ordered)
 
-    # Cumulative duration at the END of each note.
-    cum: list[float] = []
-    acc = 0.0
-    for d in durations:
-        acc += d
-        cum.append(acc)
-
-    # Syllable k starts at proportional time k * total / n_syl.
-    # It lands on the first note whose cumulative end passes that time.
-    assigned_note_idx: list[int] = []
-    for k in range(n_syl):
-        if k >= n_notes and n_syl > n_notes:
-            # More syllables than notes: handled below as unassigned.
-            break
-        boundary = (k * total) / n_syl
-        idx = 0
-        while idx < n_notes - 1 and cum[idx] <= boundary:
-            idx += 1
-        # Never assign two syllables to the same note when notes remain:
-        # if the slot is taken, move to the next free note.
-        while idx in assigned_note_idx and idx < n_notes - 1:
-            idx += 1
-        assigned_note_idx.append(idx)
+    # Sequential 1:1 in time order: syllable k -> note k.
+    # (Duration-proportional spreading was tried first and REJECTED:
+    # a 7-syllable phrase over 160 notes landed one syllable per ~23
+    # notes across the whole song — wrong for any pasted fragment.)
+    assigned_note_idx: list[int] = list(range(min(n_syl, n_notes)))
 
     if n_syl > n_notes:
         # First n_notes syllables take the notes 1:1 in order; the rest
         # are unassigned and reported (never silently dropped).
-        assigned_note_idx = list(range(n_notes))
         for s in syllables[n_notes:]:
             s.unassigned = True
             result.unassigned.append(s)
@@ -126,18 +106,13 @@ def align_syllables_to_notes(
         note = ordered[idx]
         note.lyric = syl.text
         syl.note_id = note.id
-        # Melisma: syllable spans until the next syllable's note.
-        next_idx = assigned_note_idx[k + 1] if k + 1 < len(assigned_note_idx) else None
-        if next_idx is not None and next_idx > idx + 1:
-            syl.extend = True
-        elif next_idx is None and idx < n_notes - 1 and n_syl <= n_notes:
-            # Last syllable held over trailing notes.
-            syl.extend = True
+        # Melisma only comes from an explicit '_' in the text (set by
+        # lyric_normalize); sequential assignment never invents a hold.
 
     if n_syl < n_notes:
         result.warnings.append(
             f"{n_notes - n_syl} note(s) carry no syllable "
-            f"(melisma tail — empty lyric, first note holds the text)"
+            f"(lyrics end at syllable {n_syl}; the rest stay empty)"
         )
     result.syllables = list(syllables)
     return result

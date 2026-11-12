@@ -415,3 +415,25 @@ pm test)
 ---
 
 *Generated for ScoreLocal V5.2 — Single Source of Truth for all implementation decisions.*
+
+---
+
+## V5.4 Addendum (2026-11-12, cycle-smartscore-v54-2026-11-12)
+
+One vocal stem + pasted lyrics → editable score like Songscription (ref: 4 screenshots, Acoustic [0m00s-4m43s], ANHTUtran, G major, ♩=91→79).
+
+| Feature | Status (V5.4) | Notes |
+|---------|---------------|-------|
+| Vocal-stem input (`/api/analyze/stem` primary, no separation) | ✅ Done | `/api/analyze` kept as fallback for mixes (R1) |
+| Lyrics match per note | ✅ Done (DRAFT) | Sequential 1:1 in time order; melisma only via explicit `_`; excess syllables reported, never dropped (R2). NO forced-aligner ML (no MMS/SOFA) — draft needs hand review |
+| Special-char handling (NFC, hyphen/elision/extend, markers, emoji dropped+logged, XML escape, display+align forms) | ✅ Done | `lyric_normalize.py` (R3); frontend renders with `textContent` |
+| CRUD + drag-to-fix + double-click edit everything on preview | ✅ Done | Title/subtitle/credits, tempo per segment, key + transpose by semitone, chords, lyric syllables (editor popup + shortcuts Space/-/_/Alt+Space/Alt+-/Ctrl+V/Enter/Esc), notes (drag time + pitch), dynamics; Inspector kept as secondary channel (R4) |
+| Paged score view | ✅ Done | 3/5/8 systems per page, page + measure-range labels, zoom 50–150%, view-all toggle; per-system x layout (R5) |
+| Export PDF (print CSS @page A4) + MusicXML + MIDI | ✅ Done | Server `POST /api/export/musicxml` (syllabic/elision/extend, fifths from key) + `POST /api/export/midi` (SMF Type 1, lyric meta 0x05); client MusicXML fallback upgraded the same way (R6) |
+| SSOT | ✅ Done | `schemas.py` v2: `LyricSyllable`, `ChordSymbol`, `DynamicMark`, `ProjectMeta.subtitle/lyricist/chords/dynamics`; all views + exports project from one `AnalysisResponse` (R7) |
+| MusicXML Export | ✅ Done | Was ❌ Missing in §6 |
+| MIDI Export | ✅ Done | Was 🟡 Partial (missing meta); now includes lyric meta |
+| Project Save/Load | ❌ Still missing | IndexedDB autosave exists (V5.3); no file save/load UI in V5.4 scope |
+| Undo/Redo | ✅ Present (Ctrl+Z/Y + buttons) | Was ❌ Missing in §6; drag operations now push proper pre-drag snapshots |
+
+**Known gaps (open, for QC/next round):** `/api/analyze` + `/api/analyze/stem` need RMVPE/BS-RoFormer — honestly 503 on this VM (no models); no vocal stem + lyric fixture from Danny yet (synth/MIDI fixtures only); lyrics overlap when notes are dense; mobile 390px overflows (workspace min 640px, pre-existing); Impeccable exit 2 with 59 findings, all pre-existing V5.3 debt (undersized 9–10.5px text, muted-text contrast) — V5.4 added 0 new findings.

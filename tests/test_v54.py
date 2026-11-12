@@ -129,11 +129,28 @@ class TestAlign:
         assert [n.lyric for n in notes] == ["Lần", "đầu", "gặp", "nhau"]
         assert r.unassigned == []
 
-    def test_melisma_first_note_carries_rest_empty(self):
+    def test_fragment_attaches_to_first_notes(self):
+        # A pasted phrase starts at the first note; the rest stay empty.
         notes = [_note(0, 1), _note(1, 2), _note(2, 3), _note(3, 4)]
         r = align_lyrics(notes, "Lần đầu", SR)
-        assert [n.lyric for n in notes] == ["Lần", "", "đầu", ""]
+        assert [n.lyric for n in notes] == ["Lần", "đầu", "", ""]
+
+    def test_explicit_underscore_marks_melisma(self):
+        notes = [_note(0, 1), _note(1, 2), _note(2, 3)]
+        r = align_lyrics(notes, "là _", SR)
+        assert [n.lyric for n in notes] == ["là", "", ""]
         assert r.syllables[0].extend is True
+
+    def test_fragment_does_not_spread_over_long_song(self):
+        # REGRESSION (found by screenshot, run5): 7 syllables over 160
+        # notes must land on notes 0..6 — NOT one per ~23 notes across
+        # the whole song (the old duration-proportional method did that).
+        notes = [_note(i * 0.5, i * 0.5 + 0.25) for i in range(160)]
+        r = align_lyrics(notes, "Lần đầu gặp nhau vào cuối thu", SR)
+        assert [n.lyric for n in notes[:7]] == [
+            "Lần", "đầu", "gặp", "nhau", "vào", "cuối", "thu"]
+        assert all(n.lyric == "" for n in notes[7:])
+        assert r.unassigned == []
 
     def test_more_syllables_than_notes_reported_not_dropped(self):
         notes = [_note(0, 1), _note(1, 2)]
@@ -142,9 +159,9 @@ class TestAlign:
         assert [s.text for s in r.unassigned] == ["gặp", "nhau"]
         assert any("no note left" in w for w in r.warnings)
 
-    def test_proportional_by_duration(self):
-        # Long first note (3s) vs short rest: syllable 2 must land on the
-        # long note's successor only after its duration share passes.
+    def test_sequential_ignores_note_duration(self):
+        # Sequential 1:1 in time order — a long first note does NOT push
+        # the next syllable further down the line.
         notes = [_note(0, 3), _note(3, 3.5), _note(3.5, 4)]
         r = align_lyrics(notes, "a b c", SR)
         assert [n.lyric for n in notes] == ["a", "b", "c"]
@@ -187,7 +204,7 @@ class TestExports:
     def test_musicxml_melisma_extend_and_elision(self):
         notes = [_note(0, 0.5, 67), _note(0.5, 1.0, 67),
                  _note(1.0, 1.5, 69), _note(1.5, 2.0, 69)]
-        r = align_lyrics(notes, "a+b", SR)
+        r = align_lyrics(notes, "a_ b", SR)
         from schemas import LyricSyllable
         syls = [LyricSyllable(text=s.text, align_text=s.align_text,
                                order=s.order, syllabic=s.syllabic,
@@ -197,9 +214,19 @@ class TestExports:
         root = ET.fromstring(build_musicxml(resp))
         lyrics = root.findall(".//lyric")
         assert len(lyrics) == 2
-        assert lyrics[0].find("elision") is not None
-        assert lyrics[0].find("extend") is not None  # 'a' held over note 2
+        assert lyrics[0].find("extend") is not None  # 'a_' held (melisma)
         assert lyrics[0].findtext("text") == "a"
+        # Elision: '+' joins two syllables.
+        notes2 = [_note(0, 0.5, 67), _note(0.5, 1.0, 69)]
+        r2 = align_lyrics(notes2, "a+b", SR)
+        syls2 = [LyricSyllable(text=s.text, align_text=s.align_text,
+                                order=s.order, syllabic=s.syllabic,
+                                elision=s.elision, extend=s.extend,
+                                note_id=s.note_id) for s in r2.syllables]
+        resp2 = _response(notes2, syls2)
+        root2 = ET.fromstring(build_musicxml(resp2))
+        lyrics2 = root2.findall(".//lyric")
+        assert lyrics2[0].find("elision") is not None
 
     def test_musicxml_escapes_special_chars(self):
         notes = [_note(0, 0.5, 67)]

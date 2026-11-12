@@ -42,10 +42,12 @@ __all__ = [
 ]
 
 LYRIC_METHOD_NOTE = (
-    "DRAFT time-based alignment (no forced-aligner ML): syllables are "
-    "distributed over notes in time order, proportionally to note duration. "
-    "Melisma = first note carries the syllable, following notes stay empty. "
-    "Review by hand before trusting it — this is not exact."
+    "DRAFT sequential alignment (no forced-aligner ML): syllables attach "
+    "to notes in time order, one syllable per note starting from the first "
+    "note. Extra notes stay empty (melisma tail — first note holds the "
+    "text only when '_' marks it). More syllables than notes -> the "
+    "leftovers are reported unassigned, never dropped. Review by hand "
+    "before trusting it — this is not exact."
 )
 
 # Characters removed before tokenising (invisible / formatting junk).
