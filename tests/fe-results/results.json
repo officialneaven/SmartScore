@@ -1,0 +1,217 @@
+[
+  {
+    "name": "page loads",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "notes render (page 1 of long fixture)",
+    "ok": true,
+    "detail": "80 note groups on page 1"
+  },
+  {
+    "name": "per-system layout: notes spread across the row",
+    "ok": true,
+    "detail": "spread=782px (was ~80px pre-fix)"
+  },
+  {
+    "name": "server lyrics on notes",
+    "ok": true,
+    "detail": "Lần/đầu/gặp/nhau/vào/cuối/thu"
+  },
+  {
+    "name": "key badge from MIDI key sig",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "paging label page 1/2 (5 systems/page)",
+    "ok": true,
+    "detail": "Trang 1/2"
+  },
+  {
+    "name": "measure range on page 1",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "paging next -> page 2/2",
+    "ok": true,
+    "detail": "Trang 2/2"
+  },
+  {
+    "name": "measure range on page 2",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "page size 3 -> 4 pages",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "view all shows all systems",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "back to pages",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "zoom 125% applied",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "double-click title edit",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "lyric editor popup opens",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "lyric editor shows chips",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "lyric edit applied to note",
+    "ok": true,
+    "detail": "Lần-đầu/đầu/gặp"
+  },
+  {
+    "name": "transpose G -> G#",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Esc closes transpose popup (F-14)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "chord added and rendered",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "chord edit Am7",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "drag lyric onto occupied note swaps, no syllable lost (F-05)",
+    "ok": true,
+    "detail": "Lần-đầu/đầu/gặp -> đầu/Lần-đầu/gặp"
+  },
+  {
+    "name": "syllables[] stays in sync with note.lyric after drag (F-05)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "subtitle addable from empty placeholder (F-08)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "credits addable from empty placeholder (F-08)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "MusicXML download parses",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "MusicXML has syllabic",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "MusicXML fifths = -4 (G# -> Ab, F-04)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "MIDI download is SMF",
+    "ok": true,
+    "detail": "1769 bytes"
+  },
+  {
+    "name": "Inspector pitch edit applied",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "export MIDI+MusicXML 200 after note edit (F-01)",
+    "ok": true,
+    "detail": "200/200"
+  },
+  {
+    "name": "Ctrl+Z undoes pitch edit (F-20)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Ctrl+Y redoes pitch edit (F-20)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "piano roll blocks match SSOT notes, x increasing (F-18)",
+    "ok": true,
+    "detail": "160 blocks / 160 notes"
+  },
+  {
+    "name": "lyrics do not overlap horizontally (F-19)",
+    "ok": true,
+    "detail": "0 overlapping pairs"
+  },
+  {
+    "name": "popup reopens after print (F-22)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "page label restored after print (F-22)",
+    "ok": true,
+    "detail": "Trang 1/2 vs before Trang 1/2"
+  },
+  {
+    "name": "PDF paginates to >1 A4 page (F-02)",
+    "ok": true,
+    "detail": "2 pages"
+  },
+  {
+    "name": "open popup is not printed in PDF (F-02)",
+    "ok": true,
+    "detail": "popup text absent from PDF text"
+  },
+  {
+    "name": "mobile 390px: no horizontal overflow (F-10)",
+    "ok": true,
+    "detail": "{\"body\":390,\"doc\":390,\"inner\":390}"
+  },
+  {
+    "name": "mobile 390px: sidebar sections do not overlap (F-21)",
+    "ok": true,
+    "detail": "0 overlapping pairs; aside heights=[1472,340]"
+  },
+  {
+    "name": "mobile 390px: sidebars keep full content height (F-21)",
+    "ok": true,
+    "detail": "[1472,340]"
+  },
+  {
+    "name": "no page errors",
+    "ok": true,
+    "detail": ""
+  }
+]

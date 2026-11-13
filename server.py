@@ -27,17 +27,21 @@ from pathlib import Path
 from typing import Optional
 
 import numpy as np
-import librosa
+# NOTE (V5.4): librosa is imported lazily inside rmvpe_track()/robust_bpm()
+# so the MIDI + export endpoints work on machines without librosa installed.
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from schemas import (
     NoteEvent, AudioMeta, PipelineInfo, QualityMetrics,
     AnalysisResponse, ErrorResponse, HealthResponse, HealthChecks, ErrorCode,
-    ProjectMeta, TempoChange,
+    ProjectMeta, TempoChange, LyricSyllable,
 )
 from midi_parser import parse_midi
+from lyric_align import align_lyrics
+from export_musicxml import build_musicxml
+from export_midi import build_midi
 
 ROOT = Path(__file__).resolve().parent
 WORK = ROOT / 'local_data'
@@ -45,8 +49,8 @@ MODELS = ROOT / 'models'
 WORK.mkdir(exist_ok=True)
 MODELS.mkdir(exist_ok=True)
 app = FastAPI(
-    title='ScoreLocal V5.3 Multi-format Engine',
-    version='5.3.0',
+    title='ScoreLocal V5.4 Multi-format Engine',
+    version='5.4.0',
     description='Local-first vocal transcription & sheet music workstation. WAV/MP3/MIDI → score.',
 )
 
@@ -61,6 +65,36 @@ DEFAULT_SR = 44100
 
 def have(cmd: str) -> bool:
     return shutil.which(cmd) is not None
+
+
+def separator_cmd() -> list[str] | None:
+    """Locate the audio-separator CLI for the mix fallback (/api/analyze).
+
+    Root cause (F-09-mix, QC vòng 2): have('audio-separator') only checks
+    PATH (shutil.which), but the server is usually launched as
+    .venv/bin/python -m uvicorn from a shell whose PATH has no .venv/bin —
+    so the check fails even though .venv/bin/audio-separator exists and
+    torch imports fine. Check PATH first, then the console script next to
+    sys.executable (the venv that runs this server).
+    NOTE: `python -m audio_separator` is NOT a fallback — the package ships
+    no __main__.py (verified 2026-11-12: site-packages/audio_separator/
+    has no __main__.py).
+    """
+    exe = shutil.which('audio-separator')
+    if exe:
+        return [exe]
+    # NOTE: do NOT .resolve() sys.executable — .venv/bin/python is a symlink
+    # chain to /usr/bin/python3, so the resolved parent is /usr/bin (no
+    # audio-separator there). Check the unresolved parent first.
+    for d in (Path(sys.executable).parent, Path(sys.executable).resolve().parent):
+        venv_exe = d / 'audio-separator'
+        if venv_exe.is_file():
+            return [str(venv_exe)]
+    return None
+
+
+def have_separator() -> bool:
+    return separator_cmd() is not None
 
 
 def _win_path(p: Path) -> str:
@@ -110,12 +144,13 @@ def separate_vocals(inp: Path, job: Path) -> tuple[Path, dict]:
     """Use BS-RoFormer through audio-separator. Never falls back silently."""
     if not have('ffmpeg'):
         raise RuntimeError('FFmpeg is missing. Install: winget install Gyan.FFmpeg or https://www.gyan.dev/ffmpeg/builds/')
-    if not have('audio-separator'):
+    sep = separator_cmd()
+    if not sep:
         raise RuntimeError('audio-separator is not installed; rerun run_scorelocal.bat')
     out = job / 'stems'
     out.mkdir(exist_ok=True)
-    cmd = [
-        'audio-separator', _win_path(inp),
+    cmd = sep + [
+        _win_path(inp),
         '--model_filename', BS_MODEL,
         '--model_file_dir', _win_path(MODELS / 'separator'),
         '--output_dir', _win_path(out),
@@ -136,6 +171,10 @@ def separate_vocals(inp: Path, job: Path) -> tuple[Path, dict]:
 
 def rmvpe_track(vocal_path: Path):
     try:
+        import librosa
+    except Exception as e:
+        raise RuntimeError('librosa is not installed; install requirements.txt') from e
+    try:
         from rmvpe_onnx import RMVPE
     except Exception as e:
         raise RuntimeError('rmvpe-onnx is not installed; rerun run_scorelocal.bat') from e
@@ -151,6 +190,10 @@ def rmvpe_track(vocal_path: Path):
 
 
 def robust_bpm(path: Path) -> tuple[float, float]:
+    try:
+        import librosa
+    except Exception as e:
+        raise RuntimeError('librosa is not installed; install requirements.txt') from e
     y, sr = librosa.load(path, sr=22050, mono=True)
     y_harm, y_perc = librosa.effects.hpss(y)
     onset = librosa.onset.onset_strength(y=y_perc, sr=sr)
@@ -272,8 +315,17 @@ def segment_notes(times, freq, conf, duration, sr_out, bpm) -> list[NoteEvent]:
 # Pipeline orchestration
 # ---------------------------------------------------------------------------
 
-def audio_pipeline(inp: Path, job: Path, skip_separation: bool = False) -> AnalysisResponse:
-    """Full pipeline: separate (optional) → BPM → pitch → notes → AnalysisResponse."""
+def audio_pipeline(inp: Path, job: Path, skip_separation: bool = False,
+                    lyrics: str = '') -> AnalysisResponse:
+    """Full pipeline: separate (optional) → BPM → pitch → notes → lyrics.
+
+    V5.4 (BUG-1 fix): ``lyrics`` is NO LONGER silently dropped. When the
+    caller pastes lyrics they are normalised (R3) and time-aligned onto
+    the notes (R2, DRAFT method — see lyric_align.py); the result lands in
+    NoteEvent.lyric AND in AnalysisResponse.syllables (SSOT, R7).
+    When lyrics == '' nothing lyric-related is filled and no warning is
+    raised — the field is simply empty.
+    """
     meta_raw = ffprobe(inp)
     duration = float(meta_raw.get('duration') or 0)
     sr_out = int(meta_raw.get('sampleRate') or DEFAULT_SR)
@@ -290,6 +342,25 @@ def audio_pipeline(inp: Path, job: Path, skip_separation: bool = False) -> Analy
     if not duration:
         duration = float(len(y16) / sr16)
     notes = segment_notes(t, f, c, duration, sr_out, bpm)
+
+    # --- V5.4 lyrics (R2/R3): normalise + time-align onto the notes ---
+    syllables_out: list[LyricSyllable] = []
+    lyric_warnings: list[str] = []
+    unassigned_texts: list[str] = []
+    lyric_method = None
+    if (lyrics or '').strip():
+        result = align_lyrics(notes, lyrics, sr_out)
+        lyric_warnings = result.warnings
+        lyric_method = result.method
+        unassigned_texts = [s.text for s in result.unassigned]
+        for s in result.syllables:
+            syllables_out.append(LyricSyllable(
+                text=s.text, align_text=s.align_text, order=s.order,
+                section=s.section, syllabic=s.syllabic, elision=s.elision,
+                extend=s.extend, vocalise=s.vocalise,
+                needs_review=s.needs_review, note_id=s.note_id,
+                unassigned=s.unassigned,
+            ))
 
     # Quality gate
     confs = [n.confidence for n in notes]
@@ -339,7 +410,13 @@ def audio_pipeline(inp: Path, job: Path, skip_separation: bool = False) -> Analy
         key=None,
         tempoMap=[TempoChange(startSample=0, bpm=bpm)],
     )
-    return AnalysisResponse(source=source, project=project, pipeline=pipeline, notes=notes, quality=quality)
+    return AnalysisResponse(
+        source=source, project=project, pipeline=pipeline, notes=notes,
+        quality=quality, syllables=syllables_out,
+        lyric_warnings=lyric_warnings,
+        unassigned_syllables=unassigned_texts,
+        lyric_method=lyric_method,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -352,7 +429,7 @@ def health():
     checks = HealthChecks(
         ffmpeg=have('ffmpeg'),
         ffprobe=have('ffprobe'),
-        audio_separator=have('audio-separator'),
+        audio_separator=have_separator(),
         rmvpe=importlib.util.find_spec('rmvpe_onnx') is not None,
         python=sys.version.split()[0],
         platform=platform.platform(),
@@ -400,7 +477,7 @@ async def analyze(
     inp = job / safe_name
     inp.write_bytes(await audio.read())
     try:
-        resp = audio_pipeline(inp, job, skip_separation=False)
+        resp = audio_pipeline(inp, job, skip_separation=False, lyrics=lyrics)
         # Override meter from form if provided
         if meter and meter != '4/4':
             resp.pipeline.meter = meter
@@ -438,7 +515,7 @@ async def analyze_stem(
     inp = job / safe_name
     inp.write_bytes(await audio.read())
     try:
-        resp = audio_pipeline(inp, job, skip_separation=True)
+        resp = audio_pipeline(inp, job, skip_separation=True, lyrics=lyrics)
         if meter and meter != '4/4':
             resp.pipeline.meter = meter
         return resp
@@ -450,10 +527,15 @@ async def analyze_stem(
 
 
 @app.post('/api/analyze/midi', response_model=AnalysisResponse)
-async def analyze_midi(midi: UploadFile = File(...)):
+async def analyze_midi(
+    midi: UploadFile = File(...),
+    lyrics: str = Form(''),
+):
     """MIDI file → notes directly. No ML inference needed.
 
     Tolerates malformed MIDI files including SUNO's invalid key=16 sharps.
+    V5.4: optional ``lyrics`` form field is time-aligned onto the MIDI
+    notes (same DRAFT method as the audio endpoints).
     """
     job = WORK / str(uuid.uuid4())
     job.mkdir(parents=True)
@@ -495,16 +577,76 @@ async def analyze_midi(midi: UploadFile = File(...)):
         title='Untitled',
         composer='',
         tags=[],
-        meter='4/4',
-        key=None,
+        meter=pipeline.meter,
+        key=pipeline.key,
         tempoMap=[TempoChange(startSample=0, bpm=pipeline.bpm)],
     )
+    # V5.4: align optional lyrics onto the MIDI notes (DRAFT, time-based).
+    syllables_out: list[LyricSyllable] = []
+    lyric_warnings: list[str] = []
+    unassigned_texts: list[str] = []
+    lyric_method = None
+    if (lyrics or '').strip():
+        result = align_lyrics(notes, lyrics, DEFAULT_SR)
+        lyric_warnings = result.warnings
+        lyric_method = result.method
+        unassigned_texts = [s.text for s in result.unassigned]
+        for s in result.syllables:
+            syllables_out.append(LyricSyllable(
+                text=s.text, align_text=s.align_text, order=s.order,
+                section=s.section, syllabic=s.syllabic, elision=s.elision,
+                extend=s.extend, vocalise=s.vocalise,
+                needs_review=s.needs_review, note_id=s.note_id,
+                unassigned=s.unassigned,
+            ))
     return AnalysisResponse(
         source=source,
         project=project,
         pipeline=pipeline,
         notes=notes,
         quality=quality,
+        syllables=syllables_out,
+        lyric_warnings=lyric_warnings,
+        unassigned_syllables=unassigned_texts,
+        lyric_method=lyric_method,
+    )
+
+
+# ---------------------------------------------------------------------------
+# V5.4 exports (R6) — project from the same SSOT as preview/piano roll
+# ---------------------------------------------------------------------------
+
+@app.post('/api/export/musicxml')
+async def export_musicxml_endpoint(analysis: AnalysisResponse):
+    """AnalysisResponse JSON → MusicXML file (lyrics with syllabic/elision/extend)."""
+    try:
+        xml = build_musicxml(analysis)
+    except Exception as e:
+        raise http_error(ErrorCode.INTERNAL_ERROR, 'MusicXML export failed', 500,
+                         f'{type(e).__name__}: {e}')
+    name = ((analysis.project.title if analysis.project else '') or 'score')
+    safe = ''.join(c if c.isalnum() or c in ('-', '_') else '_' for c in name) or 'score'
+    return Response(
+        content=xml.encode('utf-8'),
+        media_type='application/vnd.recordare.musicxml+xml',
+        headers={'Content-Disposition': f'attachment; filename="{safe}.musicxml"'},
+    )
+
+
+@app.post('/api/export/midi')
+async def export_midi_endpoint(analysis: AnalysisResponse):
+    """AnalysisResponse JSON → SMF Type 1 with lyric meta events (0x05)."""
+    try:
+        data = build_midi(analysis)
+    except Exception as e:
+        raise http_error(ErrorCode.INTERNAL_ERROR, 'MIDI export failed', 500,
+                         f'{type(e).__name__}: {e}')
+    name = ((analysis.project.title if analysis.project else '') or 'score')
+    safe = ''.join(c if c.isalnum() or c in ('-', '_') else '_' for c in name) or 'score'
+    return Response(
+        content=data,
+        media_type='audio/midi',
+        headers={'Content-Disposition': f'attachment; filename="{safe}.mid"'},
     )
 
 
