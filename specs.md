@@ -320,6 +320,25 @@ ScoreLocal_V5.2/
 - [ ] Double-click an empty staff position to create a note/rest or supported annotation; double-click an entity to edit; delete via keyboard/context action.
 - [ ] All edits update playback and exports, persist across save/reopen, and support undo/redo.
 
+## 9.4 Delivery plan using the instruction repo's planning gates
+
+This plan applies the reference repository's 5W+3Q, forward/backward traceability, evidence-based status, and independent QC concepts to this desktop audio-to-score project. The reference repo is process guidance; its SaaS, production deployment, and eight-agent staffing assumptions are not product requirements here. No item below is marked complete without implementation evidence.
+
+| Order | Work package / owner | Deliverable and acceptance evidence | Dependency / status |
+|---|---|---|---|
+| 0 | Architect + BA | Requirements split by melody, notation, editor, lyrics, exports; user flow including error/review paths; SSOT entity/command map; fixed scope and non-goals | Start here; ☐ Not done |
+| 1 | Data + Architect | Annotated vocal-stem evaluation set, covering melisma, slides, vibrato, repeated notes, voice types and separation leakage; annotation guide and baseline metrics | Requires representative licensed audio and annotation decisions; ☐ Not done |
+| 2 | BE/Data | Reproducible melody benchmark comparing pitch/onset/event reconstruction approaches; metrics for pitch, onset/offset, event P/R/F1 and contour; saved raw evidence/confidence | Depends on 1; no model selection by synthetic tones alone; ☐ Not done |
+| 3 | BE/Data + QC | Improved event reconstruction and readable-notation stage, evaluated against the set; documented failure cases and uncertainty handling | Depends on 2; gate on measured gains plus musician review; ☐ Not done |
+| 4 | Architect + FE + BE | Score-editor flow and data contract: stable IDs for every displayed object, drag semantics, double-click create/edit, delete, command history, selection and hit-testing | Can design alongside 1–3; ☐ Not done |
+| 5 | FE + BE | Implement score-surface editing against SSOT; persistence, undo/redo, playback/export consistency | Depends on 4; demonstrate each entity/action in running preview; ☐ Not done |
+| 6 | BE + FE + QC | Whisper transcript and syllable alignment as a separately editable layer; Vietnamese checks and mismatch/low-confidence review | After melody/editor contract; ☐ Not done |
+| 7 | QC + independent reviewer | Forward trace from requirements to UI/engine and backward trace from “professional editable score” to required evidence; regression and import/export checks | Each release candidate; ☐ Not done |
+
+### Work-item contract and progress report
+
+Before implementation, each work item records: **What** deliverable, **Where** modules/screens, **When** milestone/gate, **How** approach and evidence, **Who** single owner. Progress and handoff record **Missing**, **Bottleneck** (with responsible owner), and **OK** (verified work). QC asks why each item is unfinished and checks both requirement-to-result and acceptance-to-evidence paths. Use project-specific build/run commands; derive them from the actual launcher and package files rather than copying commands from the instruction repository. Do not report a feature complete from a plan, checklist, or synthetic-only demonstration.
+
 ### 9.4 Robustness (P2)
 - [ ] 10 consecutive analyses without memory leak (monitor RSS)
 - [ ] Cancel analysis mid-flight → clean temp dir, API returns 499
