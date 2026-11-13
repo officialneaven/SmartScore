@@ -4,6 +4,20 @@
 
 ## 1. North-Star Workflow
 
+### Product priorities (updated 2026-11-13)
+
+1. **Professional vocal melody transcription (P0):** from an isolated vocal stem, recover the sung melody as a musically readable score, including pitch bends, slides, vibrato, melisma, repeated-note articulation, rests, timing, and note durations. Treat frame-level F0 as evidence, not as finished notation. Preserve expressive timing and provide confidence/uncertain spans for review.
+2. **Fully editable score preview (P0):** every visible score object (notes, rests, lyrics, chords, barlines, markings, and layout-level elements) must map to an editable canonical entity. Select and drag to reposition/resize where meaningful; double-click to create, read, update, or delete through an inspector/context workflow. Edits must persist in the SSOT and support undo/redo.
+3. Lyrics recognition/alignment (P1): Whisper transcript and syllable-to-note alignment support the score, but must not hide or fabricate melody events to force a match.
+
+Acceptance should be measured against manually annotated vocal-stem excerpts and professional notation review, not synthetic sine-wave pitch checks alone. The current RMVPE → threshold segmentation path is a prototype baseline and does not yet meet the professional-melody target; the existing piano-roll/SVG editor also does not satisfy the all-score-object interaction target.
+
+### Revised workflow
+
+`Audio → vocal stem → expressive pitch/onset evidence → melody event reconstruction + confidence → notation quantization/engraving → editable score preview ↔ canonical SSOT → exports`
+
+Whisper transcription and forced/phonetic alignment feed lyrics as a separate synchronized layer. Keep the source timing and raw pitch evidence available so notation choices remain reviewable and editable.
+
 `
 User drops folder → Desktop Launcher → FastAPI Service (Python 3.10+, CUDA/MPS)
     → BS-RoFormer (5-stem) → RMVPE (pitch) → Librosa (BPM, beats, key)
@@ -177,6 +191,10 @@ if __name__ == "__main__":
 | MusicXML Export | ❌ Missing | VexFlow → MusicXML bridge needed |
 | Project Save/Load | ❌ Missing | IndexedDB + File System Access API |
 | Undo/Redo | ❌ Missing | Command pattern |
+
+### Updated editing target
+
+The P0 target is an **engraved score editor**, not only a piano roll. Every rendered item must have a stable entity ID and hit target, with direct manipulation and double-click CRUD. Define explicit editing semantics for pitch, onset, duration, lyric text/alignment, chord symbol, and notation attributes; route every operation through SSOT commands so save/load, undo/redo, playback, and exports agree. The current specification lists piano-roll editing but does not yet define this score-surface interaction contract.
 | Keyboard Shortcuts | 🟡 Partial | Space=play, arrows=nav, missing zoom |
 | Dark/Light Theme | ✅ Done | CSS variables |
 | Responsive Layout | ✅ Done | Sidebar collapsible |
@@ -282,6 +300,12 @@ ScoreLocal_V5.2/
 - [ ] Key: exact match vs ground truth
 - [ ] Quality gate metrics present, passed boolean correct
 
+### 9.2a Vocal melody quality (P0)
+- [ ] Evaluate on a representative, manually annotated vocal-stem set, including melisma, slides, vibrato, repeated pitches, breathy/rough vocals, and accompaniment leakage.
+- [ ] Report note-level onset/offset and pitch metrics, event precision/recall, and melodic contour accuracy; separate expressive deviations from transcription errors.
+- [ ] Retain source F0/onset evidence and confidence per event; uncertain regions remain reviewable rather than silently forced into notes.
+- [ ] Engraved output preserves meaningful ornaments and expressive timing while producing readable notation; verify with musician review and MusicXML round-trip into notation software.
+
 ### 9.3 Frontend (P1)
 - [ ] Piano roll renders all NoteEvents, zoom 0.1×–10×, pan, velocity heatmap
 - [ ] Lyrics timeline highlights syllable on playback
@@ -289,6 +313,12 @@ ScoreLocal_V5.2/
 - [ ] Playback: solo/mute stems, scrub, loop region, 0.5×–2× speed
 - [ ] MIDI export → valid SMF Type 1 playable in DAW
 - [ ] Project save/load via File System Access API (Chrome/Edge) + IndexedDB fallback
+
+### 9.3a Editable score preview (P0)
+- [ ] Every visible score element is selectable and backed by a stable SSOT entity (including notation-only elements).
+- [ ] Drag notes to change pitch/onset; drag handles to change duration; drag lyrics/chords to adjust alignment/placement.
+- [ ] Double-click an empty staff position to create a note/rest or supported annotation; double-click an entity to edit; delete via keyboard/context action.
+- [ ] All edits update playback and exports, persist across save/reopen, and support undo/redo.
 
 ### 9.4 Robustness (P2)
 - [ ] 10 consecutive analyses without memory leak (monitor RSS)
@@ -309,6 +339,9 @@ ScoreLocal_V5.2/
 | **P3** | Frontend: Piano Roll, Lyrics, Sections, Playback, MIDI export | Week 4–6 |
 | **P4** | Launcher (PyInstaller), Windows code-sign, macOS notarize | Week 6–7 |
 | **P5** | MusicXML export, Project save/load, Undo/Redo, Accessibility polish | Week 7–8 |
+| **P0-A** | Melody research/evaluation: compare vocal multipitch/onset methods; build annotated set and error dashboard; improve expressive-event reconstruction before notation quantization | Next |
+| **P0-B** | Score-surface editing contract and implementation: stable entities, selection/hit-testing, drag semantics, double-click CRUD, SSOT commands, undo/redo | After entity contract |
+| **P1** | Whisper Vietnamese transcription quality and syllable alignment; keep independent from melody extraction and allow manual correction | Following P0 baseline |
 
 ---
 
