@@ -36,7 +36,6 @@ if str(SHEETSAGE2_DIR) not in sys.path:
     sys.path.insert(0, str(SHEETSAGE2_DIR))
 
 import torch
-from transformers import AutoModel
 
 from schemas import (
     NoteEvent, SheetSage2Note, SheetSage2Chord, SheetSage2Key,
@@ -138,7 +137,7 @@ class SheetSage2Engine:
             model.lora_merged = True
             model.eval().to(device)
             if self.dtype == "bf16" and device == "cuda":
-                model = model.to(dtype=_torch.bfloat16)
+                model = model.to(dtype=torch.bfloat16)
             self._model = model
         except Exception as exc:  # noqa: BLE001
             self._error = f"SheetSage2 load failed: {type(exc).__name__}: {exc}"
@@ -162,13 +161,47 @@ class SheetSage2Engine:
         def report(stage: str, **fields):
             progress_events.append(dict(stage=stage, **fields))
 
-        result = self._model.transcribe(
-            str(audio_path),
-            output_dir=None,
-            max_seconds=max_seconds,
-            preset=preset,
-            melody_only=melody_only,
-            progress=report,
+        try:
+            result = self._model.transcribe(
+                str(audio_path),
+                output_dir=None,
+                max_seconds=max_seconds,
+                preset=preset,
+                melody_only=melody_only,
+                progress=report,
+            )
+        except ValueError as exc:
+            # Model loaded but token decoding failed (grammar constraint violation
+            # during generation). Return empty result with warning instead of crash.
+            elapsed = time.monotonic() - started
+            return SheetSage2Response(
+                schema_version="5.4",
+                engine="SheetSage2 (MERT-v2-FullSong)",
+                source_name=Path(audio_path).name,
+                duration_seconds=0.0,
+                sample_rate=DEFAULT_SAMPLE_RATE,
+                bpm=120.0,
+                bpm_confidence=0.0,
+                meter="4/4",
+                key="C",
+                melody_notes=[],
+                chord_changes=[],
+                key_changes=[],
+                structure_sections=[],
+                beats=[],
+                abc="",
+                midi=b"",
+                playback={},
+                events=[],
+                vocal_note_count=0,
+                instrumental_note_count=0,
+                elapsed_seconds=round(elapsed, 2),
+                warnings=[f"SheetSage2 token-decode failed: {exc}"],
+            engine_note=(
+                "SheetSage2 model loaded but token decoding failed. "
+                "Model may need full MERT-v2 parent weights merged. "
+                "Audio never leaves this machine."
+            ),
         )
 
         elapsed = time.monotonic() - started
