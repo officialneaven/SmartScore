@@ -11,6 +11,7 @@ Endpoints (all return AnalysisResponse, see schemas.py):
                                melody events + tiers + rests + lyrics (Whisper/Sheet Sage 2)
                                + chords/sections (Sheet Sage 2) → editable score
   POST /api/analyze/midi     - MIDI file → notes directly (no ML)
+                                 (legacy path: V5.4 lyric aligner, not the V5.5 tiers)
   POST /api/export/musicxml  - SSOT → MusicXML (rests, slides, lyric verses)
   POST /api/export/midi      - SSOT → SMF Type 1
   GET  /api/openapi.json     - auto-generated schema
@@ -396,7 +397,9 @@ def audio_pipeline(inp: Path, job: Path, skip_separation: bool = False,
     pipeline = PipelineInfo(
         separator=sep_info['separator'],
         separatorModel=sep_info.get('separatorModel'),
-        pitchEngine='RMVPE ONNX',
+        # Audit fix: the legacy /api/analyze* path still uses the V5.4
+        # threshold segmenter — it must NOT advertise the V5.5 melody engine.
+        pitchEngine='RMVPE ONNX (legacy V5.4 segmenter — use /api/session/analyze for V5.5 melody)',
         bpm=bpm,
         bpmConfidence=bpm_conf,
         meter='4/4',
@@ -514,6 +517,13 @@ def capabilities():
         },
         'yin': {'available': True, 'note': 'numpy fallback, always on — the demo floor, not the accuracy target'},
         'separator': {'available': have_separator(), 'note': 'only needed for full mixes (/api/analyze)'},
+        'decoder': {
+            'ffmpeg': have('ffmpeg'),
+            'note': ('wav/flac/aiff decode with soundfile; mp3/m4a/aac need FFmpeg'
+                     if not have('ffmpeg') else 'ffmpeg present — mp3/m4a/aac supported'),
+            'formats': (['wav', 'flac', 'aiff', 'mp3', 'm4a', 'aac'] if have('ffmpeg')
+                        else ['wav', 'flac', 'aiff']),
+        },
     }
 
 
@@ -529,6 +539,9 @@ async def session_analyze(
     pitch_backend: str = Form(''),
     use_sheetsage: bool = Form(True),
     use_whisper: bool = Form(True),
+    # NOTE: booleans arrive as form strings ("true"/"false"). FastAPI's parser
+    # turns "false" into False correctly; this endpoint deliberately keeps the
+    # defaults True so an older client that omits them still gets chords.  
     separation: str = Form('none'),
 ):
     """V5.5 — one file in, one editable score out (1 file = 1 session).
@@ -545,6 +558,19 @@ async def session_analyze(
     suffix = Path(audio.filename or '.wav').suffix.lower() or '.wav'
     inp = job / ('stem' + suffix)
     inp.write_bytes(await audio.read())
+    # The UI shows a progress bar from the moment bytes are sent; record the
+    # stages as they happen so a slow Sheet Sage 2 / Whisper pass is
+    # explainable instead of looking like a hang (docs, not a spinner lie).
+    progress_path = job / 'progress.jsonl'
+
+    def _stage(stage: str, done: int, total: int = 5) -> None:
+        try:
+            with progress_path.open('a', encoding='utf-8') as fh:
+                fh.write(json.dumps({'stage': stage, 'step': done, 'of': total}) + '\n')
+        except Exception:
+            pass
+
+    _stage('decode', 1)
     opts = pipeline_v55.PipelineOptions(
         prefer_backend=(pitch_backend or None),
         lyrics=lyrics,
@@ -558,7 +584,9 @@ async def session_analyze(
         separation=separation or 'none',
     )
     try:
+        _stage('melody+lyrics+harmony', 2)
         result = pipeline_v55.run_audio_pipeline(inp, opts)
+        _stage('done', 5)
     except FileNotFoundError as e:
         raise http_error(ErrorCode.INVALID_INPUT, str(e), 400)
     except RuntimeError as e:

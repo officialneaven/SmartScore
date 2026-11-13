@@ -1,0 +1,44 @@
+{
+  "audio": "vocal-phrase-v55.wav",
+  "truth": "vocal-phrase-v55.truth.txt",
+  "metrics": {
+    "truthCount": 10,
+    "predCount": 10,
+    "matched": 10,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "onsetMaeMs": 16.0,
+    "offsetMaeMs": 29.5,
+    "pitchErrorCents": 0.0,
+    "contourAccuracy": 1.0,
+    "falseNegatives": [],
+    "falsePositives": [],
+    "slideEvents": 0,
+    "vibratoEvents": 1,
+    "repeatedEvents": 2,
+    "uncertainEvents": 0,
+    "onsetToleranceSec": 0.06,
+    "slideTruth": 1,
+    "slideRecall": 1.0,
+    "restTruth": null,
+    "restCount": 1,
+    "tierCounts": {
+      "certain": 0,
+      "probable": 11,
+      "uncertain": 0
+    },
+    "vibratoCents": [
+      34.3
+    ],
+    "slideFromTo": [
+      [
+        64.58,
+        66.53
+      ]
+    ],
+    "noteCount": 11,
+    "backend": "yin",
+    "bpm": 130.43
+  }
+}

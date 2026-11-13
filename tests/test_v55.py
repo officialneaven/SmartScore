@@ -480,6 +480,132 @@ class TestBenchmarkFixture:
         assert sum(counts.values()) == metrics["noteCount"]
 
 
+# ------------------------------------------------------------------- AUDIT-1
+class TestAuditMismatches:
+    """Every case here is a real mismatch found in the V5.5 gap audit.
+
+    They are written as *regression* tests: if any of them goes red, one of
+    these bugs is back.
+    """
+
+    def test_rest_never_becomes_a_midi_note(self, tmp_path):
+        # AUDIT-1: isRest notes were exported as note_on events (a rest sang).
+        import io
+        import mido
+        wav = audio_io.save_wav(
+            tmp_path / "mixed.wav",
+            with_noise(np.concatenate([tone(HZ["A3"], 0.5), silence(0.6),
+                                       tone(HZ["C4"], 0.5)])), SR)
+        resp = pipeline_v55.run_audio_pipeline(
+            wav, pipeline_v55.PipelineOptions(use_sheetsage=False,
+                                             use_whisper=False)).response
+        assert any(n.isRest for n in resp.notes), "fixture must contain a rest"
+        mf = mido.MidiFile(file=io.BytesIO(build_midi(resp)))
+        rest_spans = {(n.startSample, n.endSample) for n in resp.notes if n.isRest}
+        ons = [(m.note, m.time) for t in mf.tracks for m in t if m.type == "note_on"]
+        pitched = [n for n in resp.notes if not n.isRest]
+        assert len(ons) == len(pitched), f"{len(ons)} note_on vs {len(pitched)} pitched"
+        assert rest_spans, rest_spans
+
+    def test_silence_at_the_start_is_a_rest_not_a_g4_note(self, tmp_path):
+        # AUDIT-2: the session path did not filter rests, so a leading silence
+        # rendered as a pitched G4 card in the score.
+        wav = audio_io.save_wav(
+            tmp_path / "lead.wav",
+            with_noise(np.concatenate([silence(0.5), tone(HZ["A3"], 0.5)])), SR)
+        resp = pipeline_v55.run_audio_pipeline(
+            wav, pipeline_v55.PipelineOptions(use_sheetsage=False,
+                                             use_whisper=False)).response
+        pitched = [n for n in resp.notes if not n.isRest]
+        assert len(pitched) == 1
+        assert pitched[0].midi == 57, [(n.midi, n.isRest) for n in resp.notes]
+        assert any(n.isRest for n in resp.notes)
+
+    def test_unassigned_syllables_are_entities_not_just_text(self, tmp_path):
+        # AUDIT-3: words with no note only existed in unassigned_syllables
+        # (text), so the score could not offer them as draggable entities.
+        wav = audio_io.save_wav(
+            tmp_path / "two.wav",
+            with_noise(np.concatenate([tone(HZ["A3"], 0.4), tone(HZ["C4"], 0.4)])), SR)
+        resp = pipeline_v55.run_audio_pipeline(
+            wav, pipeline_v55.PipelineOptions(
+                lyrics="một hai ba bốn năm sáu", use_sheetsage=False,
+                use_whisper=False)).response
+        assert resp.unassigned_syllables, "fixture must overflow the notes"
+        unassigned = [s for s in resp.syllables if s.unassigned]
+        assert len(unassigned) == len(resp.unassigned_syllables)
+        assert all(s.note_id is None for s in unassigned)
+        assert {s.text for s in unassigned} == set(resp.unassigned_syllables)
+
+    def test_quality_note_count_excludes_rests(self, tmp_path):
+        # AUDIT-4: quality.note_count used to include rest entities.
+        wav = audio_io.save_wav(
+            tmp_path / "count.wav",
+            with_noise(np.concatenate([tone(HZ["A3"], 0.4), silence(0.5),
+                                       tone(HZ["C4"], 0.4)])), SR)
+        resp = pipeline_v55.run_audio_pipeline(
+            wav, pipeline_v55.PipelineOptions(use_sheetsage=False,
+                                             use_whisper=False)).response
+        assert resp.quality.note_count == len([n for n in resp.notes if not n.isRest])
+        assert resp.quality.note_count < len(resp.notes)
+
+    def test_legacy_endpoint_does_not_claim_the_v55_engine(self, tmp_path):
+        # AUDIT-5: /api/analyze* still run the V5.4 threshold segmenter and
+        # must say so instead of advertising the V5.5 melody engine.
+        pytest.importorskip("fastapi")
+        from fastapi.testclient import TestClient
+        import server
+        client = TestClient(server.app)
+        wav = audio_io.save_wav(
+            tmp_path / "api.wav",
+            with_noise(np.concatenate([tone(HZ["A3"], 0.4), tone(HZ["C4"], 0.4)])), SR)
+        midi = (Path(__file__).resolve().parent / "fixtures" /
+                "acoustic-sample.mid").read_bytes()
+        r = client.post("/api/analyze/midi",
+                        files={"midi": ("x.mid", midi, "audio/midi")})
+        assert r.status_code == 200, r.text
+        engine = r.json()["pipeline"]["pitchEngine"]
+        # MIDI import is symbolic (no pitch engine); audio legacy paths must
+        # label themselves as the V5.4 segmenter, never as the V5.5 melody.
+        assert engine == "MIDI-direct" or "legacy" in engine.lower(), engine
+
+    def test_capabilities_declares_decoder_formats(self):
+        pytest.importorskip("fastapi")
+        from fastapi.testclient import TestClient
+        import server
+        body = TestClient(server.app).get("/api/capabilities").json()
+        assert "wav" in body["decoder"]["formats"]
+        assert isinstance(body["decoder"]["ffmpeg"], bool)
+
+    def test_sheetsage_agreement_only_uses_final_notes(self, tmp_path, monkeypatch):
+        # AUDIT-6: agreement was computed on pre-quantisation events, so the
+        # number did not describe the notes on screen. Now it is computed on
+        # the final SSOT notes and can only *raise* a tier, never invent notes.
+        import sheetsage_adapter as ssa_mod
+        wav = audio_io.save_wav(
+            tmp_path / "ss.wav",
+            with_noise(np.concatenate([tone(HZ["A3"], 0.5), tone(HZ["C4"], 0.5)])), SR)
+
+        fake = ssa_mod.SheetSageResult(
+            available=True, reason="ok",
+            melody=[(0.0, 0.5, 57), (0.5, 1.0, 60)],
+            chords=[{"startSec": 0.0, "symbol": "Am", "confidence": 0.8}],
+            sections=[{"startSec": 0.0, "endSec": 1.0, "label": "verse"}],
+            key="Am", tempo=120.0)
+        monkeypatch.setattr(pipeline_v55.sheetsage_adapter, "transcribe",
+                            lambda *a, **k: fake)
+        resp = pipeline_v55.run_audio_pipeline(
+            wav, pipeline_v55.PipelineOptions(use_sheetsage=True,
+                                              use_whisper=False)).response
+        assert resp.melody.sheetsageAgreement is not None
+        assert resp.melody.sheetsageAgreement > 0
+        corroborated = [n for n in resp.notes if "Sheet Sage 2" in (n.reason or "")]
+        assert corroborated, "matched notes must be marked as corroborated"
+        assert all(n.tier in ("probable", "certain") for n in corroborated)
+        assert [c.symbol for c in resp.project.chords] == ["Am"]
+        assert [s.label for s in resp.project.sections] == ["verse"]
+
+
 # ------------------------------------------------------------------ EXPORT-1
 class TestExports:
     def _response(self):

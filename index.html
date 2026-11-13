@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; connect-src 'self'; img-src 'self' blob: data:; media-src blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src blob:;"><title>ScoreLocal V5.4 — Local Score Workstation</title><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; connect-src 'self'; img-src 'self' blob: data:; media-src blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src blob:;"><title>ScoreLocal V5.5 — Local Score Workstation</title><style>
 :root{
  --bg:#e9edf2;--chrome:#f7f8fa;--panel:#f7f8fa;--paper:#fff;--ink:#17191d;--muted:#6f7782;--faint:#9aa3ad;
  --line:#dfe4ea;--line-strong:#cbd2da;--accent:#246bfd;--accent-soft:#eaf1ff;--orange:#ff6b35;--danger:#d93b45;
@@ -166,7 +166,7 @@ text.lyric-2{fill:#5a6470}
     <div class="transport-main">
       <div class="transport-timeline">
         <div class="transport-controls"><button class="iconbtn" id="backBtn" title="Back 5 seconds"><svg class="svg-icon" viewBox="0 0 24 24"><path d="M9 7 4.5 11 9 15"/><path d="M5 11h8a5 5 0 0 1 5 5"/><text x="13" y="9" fill="currentColor" stroke="none" font-size="7">5</text></svg></button><button class="iconbtn play" id="playBtn" title="Play" aria-label="Play"></button><button class="iconbtn" id="loopBtn" title="Loop selected note"><svg class="svg-icon" viewBox="0 0 24 24"><path d="M7 7h9l3 3-3 3"/><path d="M17 17H8l-3-3 3-3"/></svg></button></div>
-        <span class="time" id="timeText">00:00.000</span>
+        <span class="time" id="timeText">00:00.000</span><span class="time" id="barBeatText" title="Ô nhịp.theo phách">1.1</span>
         <div class="wave-shell" id="waveShell"><canvas class="wave-canvas" id="waveCanvas"></canvas><div class="wave-played" id="waveProgress"><canvas class="wave-canvas" id="waveCanvasPlayed"></canvas></div><i class="wave-marker" id="waveMarker"></i><input class="seek" id="seek" type="range" min="0" max="1" step=".001" value="0" aria-label="Seek audio"></div>
         <span class="time duration-time" id="durationText">00:00.000</span>
       </div>
@@ -193,7 +193,7 @@ function noteName(m){return midiNames[(m%12+12)%12]+(Math.floor(m/12)-1)}
 function scoreNum(varName,fallback){const v=getComputedStyle(document.documentElement).getPropertyValue(varName);const n=parseFloat(v);return Number.isFinite(n)?n:fallback}
 function scoreLayout(){return {w:scoreNum('--score-view-w',900),left:scoreNum('--score-staff-left',42),right:scoreNum('--score-staff-right',24),systemH:scoreNum('--score-system-h',170),mPerSystem:scoreNum('--score-measures-per-system',4)}}
 function freq(m){return 440*Math.pow(2,(m-69)/12)}
-function deepCopy(x){return structuredClone?structuredClone(x):JSON.parse(JSON.stringify(x))}
+function deepCopy(x){return typeof structuredClone==='function'?structuredClone(x):JSON.parse(JSON.stringify(x))}
 function getNote(id=state.selectedId){return state.project?.notes.find(n=>n.id===id)||null}
 function currentRevision(){return state.project?.revision||0}
 function markDirty(){if(!state.project)return;state.project.updatedAt=new Date().toISOString();$('#saveStatus').textContent='Saving locally…';clearTimeout(markDirty.t);markDirty.t=setTimeout(async()=>{await saveProject();$('#saveStatus').textContent='Saved locally ✓'},250)}
@@ -412,28 +412,26 @@ async function importAudio(file){
       source: n.source || (isMidi ? 'MIDI_IMPORT' : (mode==='STEM' ? 'STEM_ANALYSIS' : 'AI_DRAFT')),
       lyricSyllableId: null
     }));
-    // V5.4 SSOT: backend syllables are the lyric truth. Keep them, and do
-    // NOT let the naive client-side index mapping overwrite them.
     state.project.syllables = (result.syllables || []).map(s => ({...s, id: s.id || uuid()}));
     state.project.lyricWarnings = result.lyric_warnings || [];
     state.project.unassignedSyllables = result.unassigned_syllables || [];
     state.project.lyricMethod = result.lyric_method || '';
     state.project.status = result.quality?.draft_allowed === false ? 'REVIEW_REQUIRED' : 'AI_DRAFT';
+    state.project.melody = result.melody || null;
+    state.project.lyricsInfo = result.lyrics || null;
+    state.project.evidence = {
+      pitchBackend: result.melody?.pitchBackend || result.pipeline?.pitchEngine || '',
+      sheetsage: result.melody?.sheetsage || null,
+      sheetsageAgreement: result.melody?.sheetsageAgreement ?? null
+    };
     $('#bpmInput').value = (state.project.analysis.detectedBpm || 120).toFixed(1);
     setProgress(90, 'Binding structured lyrics to draft…');
-    mapLyrics(false);
-    if (state.project.syllables.length) {
-      // Re-apply the server's time-based alignment over the naive mapping.
-      for (const s of state.project.syllables) {
-        const n = state.project.notes.find(x => x.id === s.note_id);
-        if (n) { n.lyric = s.text || ''; n.lyricSyllableId = s.id || null; }
-      }
-      for (const n of state.project.notes) {
-        if (!state.project.syllables.some(s => s.note_id === n.id)) {
-          n.lyric = ''; n.lyricSyllableId = null;
-        }
-      }
-    }
+    // Audit fix: this path used to call mapLyrics(false) (the V5.4 naive
+    // syllable[i] -> note[i] mapping) AFTER storing the server's alignment,
+    // which silently overwrote the time-based SSOT — melisma, unassigned
+    // words and whisper timings were lost on every legacy read. The server
+    // syllables are now the only lyric truth on both paths.
+    bindSyllablesToNotes();
     renderAll(); await saveProject();
 
     const inputLabel = isMidi ? 'MIDI' : (mode==='STEM' ? 'stem' : 'audio');
@@ -511,13 +509,79 @@ function ensureLyricsDocument(){if(!state.project)return null;if(!state.project.
 function getSyllable(id){return ensureLyricsDocument()?.syllables.find(s=>s.id===id)||null}
 function lyricForNote(n){const syl=n?.lyricSyllableId?getSyllable(n.lyricSyllableId):null;return syl?.text??n?.lyric??''}
 function setLyricForNote(n,text){const doc=ensureLyricsDocument();let syl=n.lyricSyllableId?getSyllable(n.lyricSyllableId):null;if(!syl){let section=doc.sections[0];if(!section){section={id:uuid(),name:'Manual',directive:'',order:0,phraseIds:[],cueIds:[]};doc.sections.push(section)}let phrase=doc.phrases.find(p=>p.sectionId===section.id&&p.manual);if(!phrase){phrase={id:uuid(),sectionId:section.id,order:doc.phrases.length,raw:'',segments:[],syllableIds:[],manual:true};doc.phrases.push(phrase);section.phraseIds.push(phrase.id)}syl={id:uuid(),phraseId:phrase.id,sectionId:section.id,order:phrase.syllableIds.length,rawText:text,text,normalizedText:text.toLocaleLowerCase('vi'),kind:classifyVocalToken(text),sustainHint:false,attachedNoteIds:[n.id],source:'USER_EDIT'};doc.syllables.push(syl);phrase.syllableIds.push(syl.id);phrase.segments.push({type:'SYLLABLE',syllableId:syl.id});n.lyricSyllableId=syl.id}else{syl.text=text;syl.normalizedText=text.toLocaleLowerCase('vi');syl.source='USER_EDIT';if(!syl.attachedNoteIds.includes(n.id))syl.attachedNoteIds.push(n.id)}n.lyric=text}
+/* V5.5 audit: ONE binder from server syllables (SSOT) onto notes, used by
+   both /api/session/analyze and the legacy endpoints. A note whose syllable is
+   unassigned/melisma keeps its text empty but the syllable entity survives. */
+function bindSyllablesToNotes(){
+  const p=state.project;if(!p)return;
+  const syls=p.syllables||[];
+  const byNote=new Map();
+  for(const s of syls){if(s.note_id&&!s.unassigned)byNote.set(s.note_id,s)}
+  p.notes.forEach(n=>{const s=byNote.get(n.id)||null;n.lyric=s?s.text||'':(n.lyric||'');n.lyricSyllableId=s?s.id:null});
+  // Project the same syllables into the legacy lyricsDocument so the sidebar
+  // counter and the drag-a-word UI keep working after an automatic transcript.
+  const doc={parserVersion:'1.0',rawSource:p.lyricsText||'',title:'',sections:[],phrases:[],syllables:[],cues:[]};
+  const sec={id:uuid(),name:'Lời hát',directive:'',order:0,phraseIds:[],cueIds:[]};
+  doc.sections.push(sec);
+  const bySection=new Map();
+  for(const s of syls.slice().sort((a,b)=>(a.order||0)-(b.order||0))){
+    const key=s.section||'Lời hát';
+    if(!bySection.has(key))bySection.set(key,[]);
+    bySection.get(key).push(s);
+  }
+  for(const [name,list] of bySection){
+    let section=doc.sections.find(x=>x.name===name);
+    if(!section){section={id:uuid(),name,directive:'',order:doc.sections.length,phraseIds:[],cueIds:[]};doc.sections.push(section)}
+    const phrase={id:uuid(),sectionId:section.id,order:doc.phrases.length,raw:list.map(x=>x.text).join(' '),segments:[],syllableIds:[]};
+    doc.phrases.push(phrase);section.phraseIds.push(phrase.id);
+    for(const s of list){
+      const syl={id:s.id,phraseId:phrase.id,sectionId:section.id,order:s.order||0,
+        rawText:s.text,text:s.text,normalizedText:(s.align_text||s.text||'').toLocaleLowerCase('vi'),
+        kind:'LEXICAL',sustainHint:!!s.extend,attachedNoteIds:s.note_id&&!s.unassigned?[s.note_id]:[],source:'SERVER',unassigned:!!s.unassigned};
+      doc.syllables.push(syl);phrase.syllableIds.push(syl.id);
+    }
+  }
+  if(doc.sections.length>1)doc.sections.shift();
+  p.lyricsDocument=doc;
+  p.lyricsText=p.lyricsText||(p.lyricsInfo?.text||'');
+}
 function mapLyrics(commit=true){if(!state.project)return;const text=$('#lyricsInput').value;const apply=()=>{state.project.lyricsText=text;state.project.lyricsDocument=parseLyrics(text);const sung=state.project.lyricsDocument.syllables.filter(s=>s.kind!=='PLACEHOLDER');for(const s of state.project.lyricsDocument.syllables)s.attachedNoteIds=[];state.project.notes.forEach((n,i)=>{const syl=sung[i]||null;n.lyricSyllableId=syl?.id||null;n.lyric=syl?.text||'';if(syl)syl.attachedNoteIds.push(n.id)})};if(commit)pushCommand('Parse + align lyrics',apply);else apply()}
 function renderLyricsNav(){const nav=$('#lyricsNav'),stats=$('#lyricsStats');if(!nav||!stats)return;const doc=ensureLyricsDocument();if(!doc||(!doc.syllables.length&&!doc.cues.length)){stats.textContent='No lyrics parsed.';nav.innerHTML='';return}const linked=doc.syllables.filter(s=>s.attachedNoteIds?.length).length;stats.innerHTML=`<span class="semantic-count">${doc.sections.length} sections · ${doc.phrases.length} phrases · ${doc.syllables.length} vocal tokens · ${linked} aligned</span>`;nav.innerHTML='';for(const sec of doc.sections){const wrap=document.createElement('div');wrap.className='lyrics-section';const head=document.createElement('div');head.textContent=sec.name+(sec.directive?' · '+sec.directive:'');wrap.appendChild(head);for(const pid of sec.phraseIds){const p=doc.phrases.find(x=>x.id===pid);if(!p)continue;const ss=p.syllableIds.map(getSyllable).filter(Boolean),attached=ss.filter(x=>x.attachedNoteIds?.length).length;const row=document.createElement('div');row.className='lyric-phrase '+(attached===ss.length&&ss.length?'aligned':attached?'partial':'unassigned');const mark=document.createElement('span');mark.className='mark';mark.textContent=attached===ss.length&&ss.length?'✓':attached?'◐':'○';const text=document.createElement('span');text.textContent=p.raw.trim();row.append(mark,text);row.onclick=()=>{const first=ss.flatMap(x=>x.attachedNoteIds||[]).map(id=>getNote(id)).find(Boolean);if(first){state.selectedId=first.id;audio.currentTime=first.startSample/state.project.source.sampleRate;renderAll()}};wrap.appendChild(row)}for(const cid of sec.cueIds){const c=doc.cues.find(x=>x.id===cid);if(c){const el=document.createElement('div');el.className='lyric-cue';el.textContent='['+c.text+']';wrap.appendChild(el)}}nav.appendChild(wrap)}}
 
+/* Bars/beats for the go-to-time box and the score header. Uses the project
+   meter and tempo map (audit: the header showed only BPM + note counts, so a
+   user had no way to name a bar). */
+function timeToBarBeat(sec){
+  const p=state.project;if(!p)return {bar:1,beat:1,beatFrac:0,label:'1.1'};
+  const map=(p.tempoMap&&p.tempoMap.length)?p.tempoMap:[{startSample:0,bpm:bpm()}];
+  const sr=p.source.sampleRate||44100;
+  let prevBarStart=0,prevSec=0,prevBpm=map[0].bpm||120;
+  const meter=String(p.analysis?.meter||'4/4').split('/');
+  const beatsPerBar=Math.max(1,parseInt(meter[0],10)||4);
+  for(let i=0;i<map.length;i++){
+    const t=map[i],tSec=(t.startSample||0)/sr;
+    if(tSec>sec)break;
+    // count bars elapsed at this tempo before the next change
+    const nextSec=(map[i+1]?.startSample||Infinity)/sr;
+    const spanEnd=Math.min(sec,nextSec);
+    const barSec=60/(t.bpm||120)*beatsPerBar;
+    const barsIn=Math.floor((spanEnd-tSec)/barSec);
+    if(spanEnd<nextSec){ // sec falls inside this tempo segment
+      const off=sec-tSec,bar=Math.floor(off/barSec),beatOff=(off-bar*barSec)/(60/(t.bpm||120));
+      const barNo=prevBarStart+bar+1;
+      return {bar:barNo,beat:Math.floor(beatOff)+1,beatFrac:beatOff%1,label:`${barNo}.${Math.floor(beatOff)+1}`};
+    }
+    prevBarStart+=barsIn;prevSec=spanEnd;prevBpm=t.bpm;
+  }
+  const bpmUse=prevBpm||120,barSec=60/bpmUse*beatsPerBar;
+  const off=Math.max(0,sec-prevSec),bar=Math.floor(off/barSec),beatOff=(off-bar*barSec)/(60/bpmUse);
+  return {bar:prevBarStart+bar+1,beat:Math.floor(beatOff)+1,beatFrac:beatOff%1,
+          label:`${prevBarStart+bar+1}.${Math.floor(beatOff)+1}`};
+}
 function bpm(){return +(state.project?.analysis.manualBpm||state.project?.analysis.detectedBpm||120)}
 function renderTempoMap(){const p=state.project;if(!p)return;const list=$('#tempoMapList');const tm=p.project?.tempoMap||[];list.innerHTML='';if(!tm.length){list.innerHTML='<div class="small">No tempo changes. Using single BPM.</div>';return}for(const [i,t] of tm.entries()){const row=document.createElement('div');row.style.display='flex';row.style.gap='6px';row.style.alignItems='center';row.style.padding='4px 8px';row.style.border='1px solid var(--line)';row.style.borderRadius='6px';row.style.marginBottom='4px';row.style.background='#fff';const sIn=document.createElement('input');sIn.type='number';sIn.value=t.startSample;sIn.style.width='70px';sIn.style.fontSize='10px';const bIn=document.createElement('input');bIn.type='number';bIn.value=t.bpm;bIn.step='.1';bIn.style.width='60px';bIn.style.fontSize='10px';const del=document.createElement('button');del.textContent='✕';del.style.fontSize='10px';del.style.padding='1px 6px';del.onclick=()=>pushCommand('Delete tempo change',()=>{state.project.project.tempoMap.splice(i,1);renderTempoMap();renderScore()});sIn.onchange=()=>pushCommand('Edit tempo start',()=>{t.startSample=Math.max(0,+sIn.value||0);state.project.project.tempoMap.sort((a,b)=>a.startSample-b.startSample);renderTempoMap();renderScore()});bIn.onchange=()=>pushCommand('Edit tempo BPM',()=>{t.bpm=Math.max(20,Math.min(400,+bIn.value||120));renderTempoMap();renderScore()});row.append(sIn,bIn,del);list.appendChild(row)}}
 function renderAll(){renderMeta();renderEvidence();renderTempoMap();renderScore();renderInspector();renderReview();renderLyricsNav();renderV54Meta();renderPageFoot();renderPianoRoll();$('#undoBtn').disabled=!state.history.length;$('#redoBtn').disabled=!state.future.length}
-function renderMeta(){const p=state.project;if(!p)return;const s=p.source,proj=p.project||{};$('#songTitle').textContent=p.lyricsDocument?.title||proj.title||s.name.replace(/\.[^.]+$/,'');$('#scoreMeta').textContent=`Draft Revision #${p.revision} · ${bpm().toFixed(1)} BPM · ${p.analysis.meter} · ${p.notes.length} notes`;$('#draftBadge').textContent=p.status;$('#bpmConfidence').textContent=`${Math.round((p.analysis.bpmConfidence||0)*100)}% confidence`;$('#meterInput').value=p.analysis.meter||'4/4';if(!p.lyricsDocument&&p.lyricsText)p.lyricsDocument=parseLyrics(p.lyricsText);$('#lyricsInput').value=p.lyricsDocument?.rawSource??p.lyricsText??$('#lyricsInput').value;const rows=[['File',s.name],['Title',proj.title||'—'],['Composer',proj.composer||'—'],['Tags',proj.tags?.join(', ')||'—'],['Duration',fmtTime(s.duration)],['Sample rate',s.sampleRate?s.sampleRate+' Hz':'—'],['Channels',s.channels||'—'],['Bitrate',s.bitrateKbps?s.bitrateKbps+' kbps':'—'],['SHA-256',s.sha256?s.sha256.slice(0,12)+'…':'—']];
+function renderMeta(){const p=state.project;if(!p)return;const s=p.source,proj=p.project||{};$('#songTitle').textContent=p.lyricsDocument?.title||proj.title||s.name.replace(/\.[^.]+$/,'');$('#scoreMeta').textContent=`Draft Revision #${p.revision} · ${bpm().toFixed(1)} BPM · ${p.analysis.meter} · ${p.notes.filter(n=>!n.isRest).length} notes · ${p.notes.filter(n=>n.isRest).length} rests`;$('#draftBadge').textContent=p.status;$('#bpmConfidence').textContent=`${Math.round((p.analysis.bpmConfidence||0)*100)}% confidence`;$('#meterInput').value=p.analysis.meter||'4/4';if(!p.lyricsDocument&&p.lyricsText)p.lyricsDocument=parseLyrics(p.lyricsText);$('#lyricsInput').value=p.lyricsDocument?.rawSource??p.lyricsText??$('#lyricsInput').value;const rows=[['File',s.name],['Title',proj.title||'—'],['Composer',proj.composer||'—'],['Tags',proj.tags?.join(', ')||'—'],['Duration',fmtTime(s.duration)],['Sample rate',s.sampleRate?s.sampleRate+' Hz':'—'],['Channels',s.channels||'—'],['Bitrate',s.bitrateKbps?s.bitrateKbps+' kbps':'—'],['SHA-256',s.sha256?s.sha256.slice(0,12)+'…':'—']];
 const metaEl=$('#meta');metaEl.textContent='';
 for(const r of rows){const a=document.createElement('div');a.textContent=r[0];const b=document.createElement('div');b.textContent=r[1];b.title=r[1];metaEl.append(a,b)}$('#empty').style.display='none';$('#scoreSvg').style.display='block';$('#seek').max=s.duration||1;
 const displayTitle=p.lyricsDocument?.title||s.name.replace(/\.[^.]+$/,'');
@@ -529,7 +593,7 @@ function sampleToTime(p,sample){const sr=p.source.sampleRate||44100,measures=bui
 function timeToSample(p,time){const sr=p.source.sampleRate||44100,measures=buildMeasures(p);const m=measures.find(x=>time>=x.startTime&&time<x.endTime)||measures[measures.length-1];return m?Math.round(m.startSample+(time-m.startTime)*sr):Math.round(time*sr)}
 function staffStepForMidi(m){const pc=(m%12+12)%12,oct=Math.floor(m/12)-1;const letterIdx=[0,0,1,1,2,3,3,4,4,5,5,6][pc];return oct*7+letterIdx}
 function staffY(m,baseY){const e4=4*7+2;return baseY-(staffStepForMidi(m)-e4)*6}
-function renderScore(){const svg=$('#scoreSvg');svg.innerHTML='';const p=state.project;if(!p||!p.notes.length){if(p){svg.style.display='block';svg.setAttribute('viewBox','0 0 900 500');const t=document.createElementNS(NS,'text');t.setAttribute('x','450');t.setAttribute('y','180');t.setAttribute('text-anchor','middle');t.setAttribute('fill','#777');t.textContent='No pitched note events found. Use + Note to create the draft manually.';svg.appendChild(t)}return}const measures=buildMeasures(p),{w,left,right,systemH,mPerSystem}=scoreLayout(),systems=Math.ceil(measures.length/mPerSystem),pageSize=state.pageSize||5,totalPages=Math.max(1,Math.ceil(systems/pageSize)),page=state.viewMode==='all'?0:Math.min(state.page||0,totalPages-1),sysStart=state.viewMode==='all'?0:page*pageSize,sysEnd=state.viewMode==='all'?systems:Math.min(systems,sysStart+pageSize),height=(sysEnd-sysStart)*systemH+40;state._totalPages=totalPages;state._page=page;svg.setAttribute('viewBox',`0 0 ${w} ${height}`);svg.dataset.height=height;for(let s=sysStart;s<sysEnd;s++){const top=55+(s-sysStart)*systemH;for(let l=0;l<5;l++){const line=document.createElementNS(NS,'line');line.setAttribute('x1',left);line.setAttribute('x2',w-right);line.setAttribute('y1',top+l*12);line.setAttribute('y2',top+l*12);line.setAttribute('class','staffline');svg.appendChild(line)}for(let m=0;m<=mPerSystem;m++){const idx=s*mPerSystem+m;if(idx>=measures.length)break;const measure=measures[idx];const inSys=Math.min(mPerSystem,measures.length-s*mPerSystem);if(m>=mPerSystem)continue;const barX=left+(m+1)/inSys*(w-left-right);const line=document.createElementNS(NS,'line');line.setAttribute('x1',barX);line.setAttribute('x2',barX);line.setAttribute('y1',top);line.setAttribute('y2',top+48);line.setAttribute('class','barline');svg.appendChild(line);if(idx<measures.length){const tx=document.createElementNS(NS,'text');tx.setAttribute('x',barX+5);tx.setAttribute('y',top-10);tx.setAttribute('fill','#8b929c');tx.setAttribute('font-size','10');tx.textContent=idx+1;svg.appendChild(tx)}}}
+function renderScore(){const svg=$('#scoreSvg');svg.innerHTML='';const p=state.project;if(!p||!p.notes.some(n=>!n.isRest)){if(p){svg.style.display='block';svg.setAttribute('viewBox','0 0 900 500');const t=document.createElementNS(NS,'text');t.setAttribute('x','450');t.setAttribute('y','180');t.setAttribute('text-anchor','middle');t.setAttribute('fill','#777');t.textContent='No pitched note events found. Use + Note to create the draft manually.';svg.appendChild(t)}return}const measures=buildMeasures(p),{w,left,right,systemH,mPerSystem}=scoreLayout(),systems=Math.ceil(measures.length/mPerSystem),pageSize=state.pageSize||5,totalPages=Math.max(1,Math.ceil(systems/pageSize)),page=state.viewMode==='all'?0:Math.min(state.page||0,totalPages-1),sysStart=state.viewMode==='all'?0:page*pageSize,sysEnd=state.viewMode==='all'?systems:Math.min(systems,sysStart+pageSize),height=(sysEnd-sysStart)*systemH+40;state._totalPages=totalPages;state._page=page;svg.setAttribute('viewBox',`0 0 ${w} ${height}`);svg.dataset.height=height;for(let s=sysStart;s<sysEnd;s++){const top=55+(s-sysStart)*systemH;for(let l=0;l<5;l++){const line=document.createElementNS(NS,'line');line.setAttribute('x1',left);line.setAttribute('x2',w-right);line.setAttribute('y1',top+l*12);line.setAttribute('y2',top+l*12);line.setAttribute('class','staffline');svg.appendChild(line)}for(let m=0;m<=mPerSystem;m++){const idx=s*mPerSystem+m;if(idx>=measures.length)break;const measure=measures[idx];const inSys=Math.min(mPerSystem,measures.length-s*mPerSystem);if(m>=mPerSystem)continue;const barX=left+(m+1)/inSys*(w-left-right);const line=document.createElementNS(NS,'line');line.setAttribute('x1',barX);line.setAttribute('x2',barX);line.setAttribute('y1',top);line.setAttribute('y2',top+48);line.setAttribute('class','barline');svg.appendChild(line);if(idx<measures.length){const tx=document.createElementNS(NS,'text');tx.setAttribute('x',barX+5);tx.setAttribute('y',top-10);tx.setAttribute('fill','#8b929c');tx.setAttribute('font-size','10');tx.textContent=idx+1;svg.appendChild(tx)}}}
 const lyricXsBySys={};
 for(const nn of p.notes){if(!lyricForNote(nn))continue;const sr2=p.source.sampleRate;const xx=sampleToX(sr2,nn.startSample,measures,w,left,right);const mi2=measures.findIndex(m=>nn.startSample>=m.startSample&&nn.startSample<m.endSample);const sy2=mi2<0?0:Math.floor(mi2/mPerSystem);(lyricXsBySys[sy2]=lyricXsBySys[sy2]||[]).push(xx)}
 const denseSys=new Set(Object.entries(lyricXsBySys).filter(([k,xs])=>{xs.sort((a,b)=>a-b);for(let i=1;i<xs.length;i++)if(xs[i]-xs[i-1]<30)return true;return false}).map(([k])=>+k));
@@ -543,7 +607,8 @@ function isActive(n){if(!state.project)return false;const s=Math.round(audio.cur
 function selectNote(id){state.selectedId=id;state.previewMidi=null;renderScore();renderInspector()}
 function renderInspector(){const n=getNote();if(!n){$('#inspector').className='inspector-empty';$('#inspector').innerHTML='Select a note. Right-click it to open the virtual piano.';return}const sr=state.project.source.sampleRate;$('#inspector').className='';$('#inspector').innerHTML=`<div class="field"><label><span>Pitch</span><span>${noteName(n.midi)}</span></label><input id="ipPitch" type="number" min="21" max="108" value="${n.midi}"></div><div class="kv"><div class="field"><label>Start (s)</label><input id="ipStart" type="number" step=".001" value="${(n.startSample/sr).toFixed(3)}"></div><div class="field"><label>End (s)</label><input id="ipEnd" type="number" step=".001" value="${(n.endSample/sr).toFixed(3)}"></div></div><div class="field"><label><span>Lyric syllable</span><span>${Math.round(n.confidence*100)}%</span></label><input id="ipLyric" value="${escapeHtml(lyricForNote(n))}"></div><div class="small">Lyric ID: ${n.lyricSyllableId?n.lyricSyllableId.slice(0,8)+'…':'unassigned'} · Note source: ${n.source} · ID ${n.id.slice(0,8)}…</div>`;$('#ipPitch').onchange=e=>pushCommand('Edit pitch',()=>{n.midi=Math.max(21,Math.min(108,+e.target.value||n.midi));n.source='USER_EDIT'});$('#ipStart').onchange=e=>pushCommand('Edit note start',()=>{n.startSample=Math.max(0,Math.round((+e.target.value||0)*sr));if(n.endSample<=n.startSample)n.endSample=n.startSample+Math.round(.1*sr);n.source='USER_EDIT'});$('#ipEnd').onchange=e=>pushCommand('Edit note end',()=>{n.endSample=Math.max(n.startSample+1,Math.round((+e.target.value||0)*sr));n.source='USER_EDIT'});$('#ipLyric').onchange=e=>pushCommand('Edit lyric syllable',()=>{setLyricForNote(n,e.target.value)})}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function renderReview(){const notes=state.project?.notes||[],low=notes.filter(n=>n.confidence<.65).length;$('#reviewStats').textContent=`${notes.length} notes · ${low} low confidence`}
+function renderReview(){const notes=state.project?.notes||[],low=notes.filter(n=>n.confidence<.65).length;const pitched=notes.filter(n=>!n.isRest).length,rests=notes.length-pitched;
+$('#reviewStats').textContent=`${pitched} notes · ${rests} rests · ${low} low confidence`}
 
 function openPiano(x,y,n){state.previewOctave=Math.floor(n.midi/12)-1;state.previewMidi=null;$('#ctxCurrent').textContent=noteName(n.midi);$('#octLabel').textContent=state.previewOctave;$('#candidateText').textContent=`Current ${noteName(n.midi)} · select a key to preview`;$('#confirmPitch').disabled=true;buildPiano();const c=$('#noteContext');c.style.display='block';const W=350,H=260;c.style.left=Math.min(innerWidth-W-10,Math.max(10,x))+'px';c.style.top=Math.min(innerHeight-H-95,Math.max(58,y))+'px'}
 function closePiano(){state.previewMidi=null;$('#noteContext').style.display='none';renderScore()}
@@ -560,12 +625,12 @@ function duplicateNote(){const n=getNote();if(!n)return;pushCommand('Duplicate n
 function deleteSelected(){const n=getNote();if(!n)return;pushCommand('Delete note',()=>{const syl=n.lyricSyllableId?getSyllable(n.lyricSyllableId):null;if(syl)syl.attachedNoteIds=(syl.attachedNoteIds||[]).filter(id=>id!==n.id);state.project.notes=state.project.notes.filter(x=>x.id!==n.id);state.selectedId=null});closePiano()}
 function addNote(){if(!state.project)return toast('Open audio first');const sr=state.project.source.sampleRate,sel=getNote(),start=sel?sel.endSample:Math.round(audio.currentTime*sr),dur=Math.round((60/bpm()/2)*sr),m=sel?.midi||60,id=uuid();pushCommand('Insert note',()=>{state.project.notes.push({id,startSample:start,endSample:Math.min(state.project.source.duration*sr,start+dur),midi:m,confidence:1,lyric:'',lyricSyllableId:null,source:'USER_EDIT'});state.project.notes.sort((a,b)=>a.startSample-b.startSample);state.selectedId=id});const n=getNote(id);if(n)setTimeout(()=>openPiano(innerWidth/2,innerHeight/2,n),20)}
 
-function updatePlayhead(){const p=state.project;if(!p)return;const t=audio.currentTime,sr=p.source.sampleRate,s=Math.round(t*sr),n=p.notes.find(x=>s>=x.startSample&&s<x.endSample)||p.notes.reduce((best,x)=>Math.abs(x.startSample-s)<Math.abs((best?.startSample??Infinity)-s)?x:best,null);if(!n?._view)return;const ph=$('#scorePlayhead'),bg=$('#scorePlayBg'),v=n._view;ph.setAttribute('x1',v.x);ph.setAttribute('x2',v.x);ph.setAttribute('y1',v.baseY-44);ph.setAttribute('y2',v.baseY+92);bg.setAttribute('x',v.x-17);bg.setAttribute('y',v.baseY-48);bg.setAttribute('width','34');bg.setAttribute('height','140');const pct=(t/Math.max(.001,p.source.duration)*100);$('#waveMarker').style.left=pct+'%';const wp=$('#waveProgress');if(wp)wp.style.width=pct+'%';$('#seek').value=t;$('#timeText').textContent=fmtTime(t)}
+function updatePlayhead(){const p=state.project;if(!p)return;const t=audio.currentTime,sr=p.source.sampleRate,s=Math.round(t*sr),n=p.notes.find(x=>s>=x.startSample&&s<x.endSample)||p.notes.reduce((best,x)=>Math.abs(x.startSample-s)<Math.abs((best?.startSample??Infinity)-s)?x:best,null);if(!n?._view)return;const ph=$('#scorePlayhead'),bg=$('#scorePlayBg'),v=n._view;ph.setAttribute('x1',v.x);ph.setAttribute('x2',v.x);ph.setAttribute('y1',v.baseY-44);ph.setAttribute('y2',v.baseY+92);bg.setAttribute('x',v.x-17);bg.setAttribute('y',v.baseY-48);bg.setAttribute('width','34');bg.setAttribute('height','140');const pct=(t/Math.max(.001,p.source.duration)*100);$('#waveMarker').style.left=pct+'%';const wp=$('#waveProgress');if(wp)wp.style.width=pct+'%';$('#seek').value=t;$('#timeText').textContent=fmtTime(t);const bb=$('#barBeatText');if(bb)bb.textContent=timeToBarBeat(t).label}
 function tick(){if(state.project){updatePlayhead();const active=state.project.notes.find(n=>isActive(n));if(active&&active.id!==tick.last){tick.last=active.id;renderScore();if($('#followToggle').checked&&active._view){const svg=$('#scoreSvg'),rect=svg.getBoundingClientRect(),y=rect.top+(active._view.baseY/parseFloat(svg.getAttribute('viewBox').split(' ')[3]))*rect.height;if(y<90||y>innerHeight-170)$('#scoreShell').scrollTo({top:Math.max(0,active._view.sys*scoreNum('--score-system-h',170)-80),behavior:'smooth'})}}}requestAnimationFrame(tick)}
 function setPlayUI(playing){const b=$('#playBtn');if(!b)return;b.classList.toggle('playing',playing);b.setAttribute('aria-label',playing?'Pause':'Play');b.title=playing?'Pause':'Play'}
 function togglePlay(){if(!state.project)return toast('Open audio first');if(audio.paused){audio.playbackRate=+$('#speedSelect').value;audio.play();setPlayUI(true);if($('#synthToggle').checked)startSynthScheduler()}else{audio.pause();setPlayUI(false);stopSynth()}}
-function startSynthScheduler(){stopSynth();state.lastScheduled=audio.currentTime;state.scheduler=setInterval(scheduleSynth,450);scheduleSynth()}
-function scheduleSynth(){if(audio.paused||!state.project)return;const ac=getAudioCtx(),from=state.lastScheduled,to=Math.min(state.project.source.duration,audio.currentTime+3);for(const n of state.project.notes){const ns=n.startSample/state.project.source.sampleRate,ne=n.endSample/state.project.source.sampleRate;if(ns>=from&&ns<to){const delay=Math.max(.01,ns-audio.currentTime),dur=Math.max(.04,(ne-ns)/audio.playbackRate),o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=freq(n.midi);g.gain.setValueAtTime(.0001,ac.currentTime+delay);g.gain.exponentialRampToValueAtTime(.045,ac.currentTime+delay+.008);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+delay+dur);o.connect(g).connect(ac.destination);o.start(ac.currentTime+delay);o.stop(ac.currentTime+delay+dur+.02);state.synthNodes.push(o)}}state.lastScheduled=to}
+function startSynthScheduler(){stopSynth();state.lastScheduled=audio.currentTime;state.synthSpeed=audio.playbackRate;state.scheduler=setInterval(scheduleSynth,450);scheduleSynth()}
+function scheduleSynth(){if(audio.paused||!state.project)return;const ac=getAudioCtx(),from=state.lastScheduled,to=Math.min(state.project.source.duration,audio.currentTime+3);for(const n of state.project.notes){if(n.isRest)continue;const ns=n.startSample/state.project.source.sampleRate,ne=n.endSample/state.project.source.sampleRate;if(ns>=from&&ns<to){const delay=Math.max(.01,ns-audio.currentTime),dur=Math.max(.04,(ne-ns)/audio.playbackRate),o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=freq(n.midi);g.gain.setValueAtTime(.0001,ac.currentTime+delay);g.gain.exponentialRampToValueAtTime(.045,ac.currentTime+delay+.008);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+delay+dur);o.connect(g).connect(ac.destination);o.start(ac.currentTime+delay);o.stop(ac.currentTime+delay+dur+.02);state.synthNodes.push(o)}}state.lastScheduled=to}
 function stopSynth(){if(state.scheduler)clearInterval(state.scheduler);state.scheduler=null;for(const o of state.synthNodes){try{o.stop()}catch{}}state.synthNodes=[]}
 function drawWave(){
  const base=$('#waveCanvas'),played=$('#waveCanvasPlayed');if(!base)return;
@@ -579,8 +644,47 @@ function drawWave(){
 }
 
 function exportProject(){if(!state.project)return;download(new Blob([JSON.stringify(state.project,null,2)],{type:'application/json'}),(state.project.source.name.replace(/\.[^.]+$/,'')||'score')+'.scorelocal.json')}
-function clientLyricXml(n){const t=lyricForNote(n);if(!t)return'';const s=(state.project.syllables||[]).find(x=>x.note_id===n.id);const syl=s?.syllabic||'single';const el=s?.elision?'<elision>‿</elision>':'';const ex=s?.extend?'<extend/>':'';return `<lyric><syllabic>${syl}</syllabic><text>${xmlEscape(t)}</text>${el}${ex}</lyric>`}
-function exportMusicXML(){if(!state.project)return;const p=state.project,div=480,beatSec=60/bpm();const fifthsMap={C:0,G:1,D:2,A:3,E:4,B:5,'F#':6,'C#':7,F:-1,Bb:-2,Eb:-3,Ab:-4,Db:-5,Gb:-6,Cb:-7,'G#':-4,'D#':-3,'A#':-2,'E#':-1,'B#':0,Fb:4};const relMajor={Am:'C',Em:'G',Bm:'D','F#m':'A','C#m':'E','G#m':'B','D#m':'F#',Dm:'F',Gm:'Bb',Cm:'Eb',Fm:'Ab','Bbm':'Db','Ebm':'Gb','Abm':'Cb','A#m':'Bb','E#m':'F','B#m':'C','Fbm':'E','Dbm':'C#','Gbm':'F#'};const _k=String(p.project.key||'C').replace(' major','').replace(' trưởng','');const fifths=fifthsMap[_k]??fifthsMap[relMajor[_k]]??0;let measures=new Map();for(const n of p.notes){const sec=n.startSample/p.source.sampleRate,mi=Math.floor(sec/(beatSec*4))+1;if(!measures.has(mi))measures.set(mi,[]);measures.get(mi).push(n)}let xml=`<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Vocal</part-name></score-part></part-list><part id="P1">`;for(const [mi,notes] of [...measures.entries()].sort((a,b)=>a[0]-b[0])){xml+=`<measure number="${mi}">`;if(mi===1)xml+=`<attributes><divisions>${div}</divisions><key><fifths>${fifths}</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${bpm().toFixed(1)}</per-minute></metronome></direction-type></direction>`;for(const n of notes){const pc=(n.midi%12+12)%12,oct=Math.floor(n.midi/12)-1,steps=['C','C','D','D','E','F','F','G','G','A','A','B'],alter=[0,1,0,1,0,0,1,0,1,0,1,0][pc],dur=Math.max(1,Math.round(((n.endSample-n.startSample)/p.source.sampleRate)/beatSec*div));xml+=`<note><pitch><step>${steps[pc]}</step>${alter?'<alter>1</alter>':''}<octave>${oct}</octave></pitch><duration>${dur}</duration><voice>1</voice><type>eighth</type>${clientLyricXml(n)}</note>`}xml+='</measure>'}xml+='</part></score-partwise>';download(new Blob([xml],{type:'application/vnd.recordare.musicxml+xml'}),(p.source.name.replace(/\.[^.]+$/,'')||'score')+'.musicxml')}
+function clientLyricXml(n,verseNo){const t=verseNo===2?(n.lyric2||'').trim():lyricForNote(n);if(!t)return'';const s=(state.project.syllables||[]).find(x=>x.note_id===n.id);const syl=s?.syllabic||'single';const el=s?.elision&&verseNo!==2?'<elision>‿</elision>':'';const ex=s?.extend&&verseNo!==2?'<extend/>':'';return `<lyric number="${verseNo===2?2:1}"><syllabic>${syl}</syllabic><text>${xmlEscape(t)}</text>${el}${ex}</lyric>`}
+function buildMusicXML(){const p=state.project;if(!p)return '';const div=480,beatSec=60/bpm();
+/* Audit fix (V5.5 gap audit): the offline export used to hard-code 4/4 and
+   emit every note as <type>eighth</type>, so a 1.5 s note on a printed page was
+   a quaver. Meter, note type, verse 2 and tempo changes now follow the project
+   the same way export_musicxml.py does, so the browser copy and the server copy
+   of one project agree. */
+const _m=String(p.analysis?.meter||'4/4').split('/');
+const beatsPerBar=Math.max(1,parseInt(_m[0],10)||4),beatType=Math.max(1,parseInt(_m[1],10)||4);
+const fifthsMap={C:0,G:1,D:2,A:3,E:4,B:5,'F#':6,'C#':7,F:-1,Bb:-2,Eb:-3,Ab:-4,Db:-5,Gb:-6,Cb:-7,'G#':-4,'D#':-3,'A#':-2,'E#':-1,'B#':0,Fb:4};
+const relMajor={Am:'C',Em:'G',Bm:'D','F#m':'A','C#m':'E','G#m':'B','D#m':'F#',Dm:'F',Gm:'Bb',Cm:'Eb',Fm:'Ab','Bbm':'Db','Ebm':'Gb','Abm':'Cb','A#m':'Bb','E#m':'F','B#m':'C','Fbm':'E','Dbm':'C#','Gbm':'F#'};
+const _k=String(p.project.key||'C').replace(' major','').replace(' trưởng','');
+const fifths=fifthsMap[_k]??fifthsMap[relMajor[_k]]??0;
+function typeFor(beats){if(beats>=3.5)return'whole';if(beats>=1.75)return'half';if(beats>=.85)return'quarter';if(beats>=.42)return'eighth';if(beats>=.2)return'16th';return'32nd'}
+const measures=new Map();
+for(const n of p.notes){const sec=n.startSample/p.source.sampleRate,mi=Math.floor(sec/(beatSec*beatsPerBar))+1;if(!measures.has(mi))measures.set(mi,[]);measures.get(mi).push(n)}
+let xml=`<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>${xmlEscape(p.project.title||'Untitled')}</work-title></work><identification><creator type="composer">${xmlEscape(p.project.composer||'')}</creator></identification><part-list><score-part id="P1"><part-name>Vocal</part-name></score-part></part-list><part id="P1">`;
+const tempoMap=(p.tempoMap||[]).filter(t=>t&&Number.isFinite(t.bpm));
+for(const [mi,notes] of [...measures.entries()].sort((a,b)=>a[0]-b[0])){
+  xml+=`<measure number="${mi}">`;
+  if(mi===1)xml+=`<attributes><divisions>${div}</divisions><key><fifths>${fifths}</fifths></key><time><beats>${beatsPerBar}</beats><beat-type>${beatType}</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>`;
+  const barStart=(mi-1)*beatsPerBar*beatSec;
+  // First tempo at the top of the score; later changes as directions in the
+  // measure where they land (server parity — a tempo map is not decoration).
+  const tempos=tempoMap.filter(t=>t.startSample/p.source.sampleRate>=barStart&&t.startSample/p.source.sampleRate<barStart+beatsPerBar*beatSec);
+  if(mi===1&&!tempos.length)tempos.push({bpm:bpm(),startSample:0});
+  for(const t of tempos)xml+=`<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${Number(t.bpm).toFixed(1)}</per-minute></metronome></direction-type></direction>`;
+  for(const n of notes){
+    const beats=((n.endSample-n.startSample)/p.source.sampleRate)/beatSec;
+    const dur=Math.max(1,Math.round(beats*div)),typ=typeFor(beats);
+    if(n.isRest){xml+=`<note><rest/><duration>${dur}</duration><voice>1</voice><type>${typ}</type></note>`;continue}
+    const pc=(n.midi%12+12)%12,oct=Math.floor(n.midi/12)-1;
+    const steps=['C','C','D','D','E','F','F','G','G','A','A','B'],alter=[0,1,0,1,0,0,1,0,1,0,1,0][pc];
+    xml+=`<note><pitch><step>${steps[pc]}</step>${alter?'<alter>1</alter>':''}<octave>${oct}</octave></pitch><duration>${dur}</duration><voice>1</voice><type>${typ}</type>${clientLyricXml(n,1)}${clientLyricXml(n,2)}</note>`;
+  }
+  xml+='</measure>';
+}
+xml+='</part></score-partwise>';
+return xml}
+function exportMusicXML(){const xml=buildMusicXML();if(!xml)return;
+  download(new Blob([xml],{type:'application/vnd.recordare.musicxml+xml'}),(state.project.source.name.replace(/\.[^.]+$/,'')||'score')+'.musicxml')}
 function xmlEscape(s){return String(s).replace(/[<>&'"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;',"'":'&apos;','"':'&quot;'}[c]))}
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 
@@ -658,7 +762,12 @@ $('#seek').oninput = e => {
   stopSynth();
   if (!audio.paused && $('#synthToggle').checked) startSynthScheduler();
 };
-$('#speedSelect').onchange = e => audio.playbackRate = +e.target.value;
+$('#speedSelect').onchange = e => {
+  audio.playbackRate = +e.target.value;
+  // The notation-audio scheduler tracks audio.currentTime; changing the rate
+  // mid-play would otherwise re-schedule overlapping notes. Restart the window.
+  if(!audio.paused && $('#synthToggle').checked) startSynthScheduler();
+};
 $('#synthToggle').onchange = e => {
   if (e.target.checked && !audio.paused) startSynthScheduler();
   else stopSynth();
@@ -874,8 +983,10 @@ function renderPianoRoll(){
   state._prBlocks=[];
   if(!p||!p.notes.length){ctx.fillStyle='#7b828c';ctx.font='12px sans-serif';ctx.fillText('Chưa có note.',12,20);return}
   const sr=p.source.sampleRate||44100,dur=p.source.duration||1;
-  const midis=p.notes.map(n=>n.midi),lo=Math.min(...midis)-2,hi=Math.max(...midis)+2;
-  for(const n of p.notes){
+  const pitched=p.notes.filter(n=>!n.isRest);
+  if(!pitched.length){ctx.fillStyle='#7b828c';ctx.font='12px sans-serif';ctx.fillText('Chưa có note.',12,20);return}
+  const midis=pitched.map(n=>n.midi),lo=Math.min(...midis)-2,hi=Math.max(...midis)+2;
+  for(const n of pitched){
     const x=(n.startSample/sr/dur)*W,w2=Math.max(2,((n.endSample-n.startSample)/sr/dur)*W);
     const y=H-((n.midi-lo)/(hi-lo))*H;
     ctx.fillStyle=n.id===state.selectedId?'#ff6b35':(n.confidence<.65?'#ff9f0a':'#4d8dff');
@@ -941,22 +1052,18 @@ function editSectionLabel(sec){
 }
 function openNoteEditor(n,x,y){
   if(!n)return;
-  if(n.isRest){
-    openInlineEditor(x,y,{title:'Ô nghỉ',
-      fields:[{label:'Loại',key:'restKind',value:n.restKind||'rest'}],
-      hint:'rest = nghỉ · breath = lấy hơi. Enter áp dụng, Esc hủy.',
-      onApply:v=>pushCommand('Edit rest',()=>{n.restKind=String(v.restKind||'rest').trim()||'rest'})});
-    return;
-  }
-  openInlineEditor(x,y,{title:'Thuộc tính nốt',
-    fields:[
+  openInlineEditor(x,y,{title:(n.isRest?'Ô nghỉ':noteName(n.midi)+' — thuộc tính nốt'),
+    fields:n.isRest?[
+      {label:'Loại (rest/breath)',key:'restKind',value:n.restKind||'rest'}
+    ]:[
       {label:'Cao độ (MIDI)',key:'midi',value:String(n.midi)},
       {label:'Lời (verse 1)',key:'lyric',value:n.lyric||''},
       {label:'Lời (verse 2)',key:'lyric2',value:n.lyric2||''},
       {label:'Mức chắc chắn (certain/probable/uncertain)',key:'tier',value:n.tier||'certain'}
     ],
-    hint:'Enter áp dụng · Esc hủy · Delete xoá nốt.',
+    hint:'Enter áp dụng · Esc huỷ (không đổi gì) · Delete xoá.',
     onApply:v=>pushCommand('Edit note',()=>{
+      if(n.isRest){n.restKind=String(v.restKind||'rest').trim()||'rest';n.source='USER_EDIT';return}
       const mi=parseInt(v.midi,10);
       if(Number.isFinite(mi)&&mi>=0&&mi<=127)n.midi=mi;
       n.lyric=String(v.lyric||'').trim();
@@ -1218,12 +1325,28 @@ function projectToAnalysisResponse(){
     source:{duration:p.source.duration||0,sampleRate:p.source.sampleRate||44100,channels:p.source.channels||1,codec:p.source.type||null,sha256:p.source.sha256||null},
     project:{title:p.project.title||'Untitled',subtitle:p.project.subtitle||'',composer:p.project.composer||'',lyricist:p.project.lyricist||'',tags:p.project.tags||[],meter:p.analysis.meter||'4/4',key:p.project.key||null,tempoMap:(p.project.tempoMap||[]).map(t=>({startSample:t.startSample,bpm:t.bpm})),chords:p.project.chords||[],dynamics:p.project.dynamics||[]},
     pipeline:{separator:'none',pitchEngine:'USER_EDIT',bpm:bpm(),bpmConfidence:p.analysis.bpmConfidence||0,meter:p.analysis.meter||'4/4',key:p.project.key||null,engineNote:'Edited in browser.'},
-    notes:p.notes.map(n=>({id:n.id,startSample:n.startSample,endSample:n.endSample,midi:n.midi,pitchCents:n.pitchCents||0,confidence:n.confidence??1,lyric:n.lyric||'',source:n.source||'USER_EDIT',velocity:n.velocity||80,channel:n.channel||0,
+    notes:p.notes.map(n=>({id:n.id,startSample:n.startSample,endSample:n.endSample,midi:n.midi,pitchCents:n.pitchCents||0,confidence:n.confidence??1,lyric:n.lyric||'',source:n.source||'USER_EDIT',velocity:n.velocity||80,channel:n.channel||0,restKind:n.restKind||undefined,
       tier:n.tier||'certain',reason:n.reason||'',vibratoCents:n.vibratoCents||0,vibratoRate:n.vibratoRate||0,
       slideFromMidi:n.slideFromMidi??null,slideToMidi:n.slideToMidi??null,kind:n.kind||'note',scoop:!!n.scoop,repeated:!!n.repeated,
       isRest:!!n.isRest,rawStartSample:n.rawStartSample??null,rawEndSample:n.rawEndSample??null,verse:n.verse||0})),
-    quality:{draft_allowed:true,mean_confidence:.9,note_count:p.notes.length,low_confidence_count:0,voiced_seconds:p.source.duration||0},
-    syllables:(p.syllables||[]).map(s=>({id:s.id,text:s.text,align_text:s.align_text||s.text,order:s.order||0,section:s.section||'',syllabic:s.syllabic||'single',elision:!!s.elision,extend:!!s.extend,vocalise:!!s.vocalise,needs_review:!!s.needs_review,note_id:s.note_id||null,unassigned:!!s.unassigned})),
+    // Audit fix: note_count counts pitched notes (rests are entities, not
+    // sung notes) and low_confidence_count was hard-coded 0.
+    quality:{draft_allowed:true,mean_confidence:(()=>{const cs=p.notes.filter(n=>!n.isRest).map(n=>n.confidence??1);return cs.length?cs.reduce((a,b)=>a+b,0)/cs.length:0})(),
+      note_count:p.notes.filter(n=>!n.isRest).length,
+      low_confidence_count:p.notes.filter(n=>!n.isRest&&(n.confidence??1)<.65).length,
+      voiced_seconds:p.source.duration||0},
+    syllables:(()=>{
+      const base=(p.syllables||[]).map(s=>({id:s.id,text:s.text,align_text:s.align_text||s.text,order:s.order||0,section:s.section||'',syllabic:s.syllabic||'single',elision:!!s.elision,extend:!!s.extend,vocalise:!!s.vocalise,needs_review:!!s.needs_review,note_id:s.note_id||null,unassigned:!!s.unassigned}));
+      const known=new Set(base.map(x=>x.id));
+      // Syllables typed in the editor live in lyricsDocument; include the ones
+      // that have no server entity yet so an edited score still exports.
+      for(const d of (p.lyricsDocument?.syllables||[])){
+        if(known.has(d.id))continue;
+        if(!d.text||d.kind==='PLACEHOLDER')continue;
+        base.push({id:d.id,text:d.text,align_text:(d.normalizedText||d.text),order:d.order||base.length,section:d.sectionId||'',syllabic:'single',elision:false,extend:!!d.sustainHint,vocalise:false,needs_review:false,note_id:(d.attachedNoteIds||[])[0]||null,unassigned:!(d.attachedNoteIds||[]).length});
+      }
+      return base;
+    })(),
     lyric_warnings:p.lyricWarnings||[],unassigned_syllables:p.unassignedSyllables||[],lyric_method:p.lyricMethod||'',
     lyrics:p.lyricsInfo||null,melody:p.melody||null
   };
@@ -1321,7 +1444,7 @@ window.addEventListener('afterprint',()=>{
 /* Test hook (F-18): expose state + SSOT export builder so Playwright can
    assert real content (piano-roll blocks, export-after-edit, syllable
    sync) instead of only 'canvas present' / 'string present'. */
-window.__ss={get project(){return state.project},get state(){return state},projectToAnalysisResponse,applySessionResult,renderAll,renderEvidence,editSectionLabel,openNoteEditor};
+window.__ss={get project(){return state.project},get state(){return state},projectToAnalysisResponse,applySessionResult,renderAll,renderEvidence,editSectionLabel,openNoteEditor,bindSyllablesToNotes,renderScore,renderPianoRoll,mapLyrics,commitLyric,startSynthScheduler,scheduleSynth,pushCommand,undo,redo,buildMusicXML,exportMusicXML,timeToBarBeat};
 requestAnimationFrame(tick);renderAll();
 })();
 </script></body></html>

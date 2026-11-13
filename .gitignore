@@ -55,6 +55,12 @@ logs/
 # Logs
 *.log
 
+# Test fixtures (V5.5): the melody benchmark audio is generated from its
+# committed script, so it is not stored twice; the truth file is committed.
+!tests/fixtures/*.wav
+!tests/fixtures/*.json
+!tests/fe-results/
+
 # Test artifacts
 test_analyze.py
 test_py.bat

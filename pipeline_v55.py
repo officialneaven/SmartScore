@@ -175,14 +175,9 @@ def run_audio_pipeline(
             ssa = sheetsage_adapter.SheetSageResult(
                 available=False, reason=f"Sheet Sage 2 input failed: {e}")
         if ssa.available:
-            ours = [(e.start_sec, e.end_sec, e.midi) for e in melody.events]
-            overlap = sheetsage_adapter.confidence_overlap(ours, ssa.melody)
-            agreement = overlap["agreement"]
-            corroborated_idx = {
-                i for i, (s, _e, m) in enumerate(ours)
-                if any(abs(s - s2) <= 0.12 and abs(m - m2) <= 0
-                       for s2, _e2, m2 in ssa.melody)
-            }
+            # NOTE: computed against `notes` below, after tempo quantisation,
+            # because the cross-check must describe the notes the user sees.
+            pass
         else:
             warnings.append(ssa.reason)
 
@@ -211,9 +206,15 @@ def run_audio_pipeline(
             warnings.extend(lyric_res.warnings)
 
     # ---- 7. build the SSOT ----------------------------------------------
+    # 7a. Drop rests/zero-length events: a rest is silence, it must not become
+    #     a pitched note card in the score (audit finding — every silence at
+    #     the start of a phrase used to render as a G4 note).
+    events_clean = [ev for ev in melody.events
+                    if ev.kind == "slide" or ev.end_sec - ev.start_sec > 1e-4]
+
     notes: list[NoteEvent] = []
-    for i, ev in enumerate(melody.events):
-        tier, reason = _tier_for(ev, i in corroborated_idx, track.backend)
+    for i, ev in enumerate(events_clean):
+        tier, reason = _tier_for(ev, False, track.backend)
         notes.append(NoteEvent(
             startSample=int(round(ev.start_sec * SAMPLE_RATE_OUT)),
             endSample=int(round(max(ev.end_sec, ev.start_sec + 0.02) * SAMPLE_RATE_OUT)),
@@ -233,6 +234,43 @@ def run_audio_pipeline(
             rawEndSample=int(round((ev.raw_end_sec or ev.end_sec) * SAMPLE_RATE_OUT)),
         ))
 
+    # 7b. Exact duplicates: two SlideSage/segment paths must never emit the
+    #     same (onset, pitch, kind) twice — that would inflate metrics and put
+    #     two note heads on one card.
+    seen: set[tuple[int, int, int, str]] = set()
+    deduped: list[NoteEvent] = []
+    for n in notes:
+        key = (n.startSample, n.endSample, n.midi, n.kind)
+        if key in seen:
+            continue
+        seen.add(key)
+        deduped.append(n)
+    notes = deduped
+
+    # 7c. Sheet Sage 2 cross-check on the FINAL notes (identity-matched, so a
+    #     quick re-sung note cannot steal the corroboration of its neighbour).
+    if ssa.available and ssa.melody and notes:
+        corroborated_ids: set[int] = set()
+        used_sheet: set[int] = set()
+        for idx, n in enumerate(notes):
+            onset = n.startSample / SAMPLE_RATE_OUT
+            for j, (s2, _e2, m2) in enumerate(ssa.melody):
+                if j in used_sheet:
+                    continue
+                if m2 == n.midi and abs(onset - s2) <= 0.12:
+                    used_sheet.add(j)
+                    corroborated_ids.add(id(n))
+                    break
+        agreement = round(
+            len(corroborated_ids) / max(len(notes), len(ssa.melody)), 3)
+        for n in notes:
+            if id(n) in corroborated_ids:
+                n.reason = (n.reason + "; corroborated by Sheet Sage 2").strip("; ")
+                if n.tier == "uncertain" and n.confidence >= 0.25:
+                    n.tier = "probable"
+                elif n.tier == "probable" and n.confidence >= 0.5:
+                    n.tier = "certain"
+
     # Rests: real silences become editable entities (spec §9.3a).
     rest_notes: list[NoteEvent] = []
     for r in melody.rests:
@@ -249,6 +287,7 @@ def run_audio_pipeline(
     # Syllables: SSOT for words, aligned onto the *pitched* notes only.
     syllables_out: list[LyricSyllable] = []
     unassigned_texts: list[str] = []
+    unassigned_objs: list[LyricSyllable] = []
     lyric_warnings = list(lyric_res.warnings)
     lyric_method = None
     if lyric_res.syllables:
@@ -270,6 +309,20 @@ def run_audio_pipeline(
                         else "sheetsage2-aligned" if lyric_res.source == "sheetsage2"
                         else "manual-sequential" if lyric_res.source == "manual"
                         else "none")
+        # Audit fix: words that found no note were only listed as text, so the
+        # score could not offer "drag this word onto that note". They are now
+        # real LyricSyllable entities with unassigned=True (specs.md §9.3a:
+        # every visible object maps to an editable canonical entity).
+        for text in unassigned_texts:
+            parsed = lyrics_aligner.parse_lyric_text(text)
+            unassigned_objs.append(LyricSyllable(
+                text=text,
+                align_text=parsed.syllables[0].align_text if parsed.syllables else text,
+                order=len(syllables_out) + len(unassigned_objs),
+                note_id=None,
+                unassigned=True,
+                needs_review=True,
+            ))
 
     # Chords / sections / key from Sheet Sage 2 when it ran.
     chords: list[ChordSymbol] = []
@@ -357,7 +410,7 @@ def run_audio_pipeline(
             draft_allowed=allowed, mean_confidence=round(mean_conf, 4),
             note_count=len(notes), low_confidence_count=low,
             voiced_seconds=round(voiced_seconds, 2)),
-        syllables=syllables_out,
+        syllables=syllables_out + unassigned_objs,
         lyric_warnings=list(dict.fromkeys(lyric_warnings))[:20],
         unassigned_syllables=unassigned_texts,
         lyric_method=lyric_method,

@@ -202,11 +202,41 @@ Thêm trường, **không** phá v2 (mọi trường mới có default):
 | 2 | Sheet Sage 2 chạy thật trên máy có GPU | ☐ VM này không có torch; adapter + test parse đã xong |
 | 3 | Whisper tiếng Việt chạy thật | ☐ checkpoint chưa cache; code + test cắt chuỗi đã xong |
 | 4 | Slide chưa được notate chuẩn (glissando/tie thật trong MusicXML) | 🟡 đang xuất `<ornaments><tremolo>` tạm; cần `<slide>`/grace note + playback |
-| 5 | Verse 2 lyric: đã có `NoteEvent.verse` + `lyric2` nhưng chưa có UI dựng nhiều verse từ 1 bản nhạc | 🟡 mới sửa được từng nốt qua popup |
+| 5 | Verse 2 lyric: đã có `NoteEvent.verse` + `lyric2`, popup sửa từng nốt, export ra `<lyric number="2">` | 🟡 vẫn chưa có UI *dựng* verse 2 thành câu từ đầu |
 | 6 | F-20 Save/Load project ra file | ☐ vẫn ngoài phạm vi (waiver V5.4), IndexedDB autosave vẫn là đường lưu |
 | 7 | 58 findings typography/contrast (waiver F-15) | ☐ vòng này không chạm typography; waiver còn hiệu lực, **chưa** sửa |
 | 8 | Đánh giá chất lượng trên > 3 phút / mix có nhạc cụ | ☐ mới đo trên câu ngắn; engine giả định đầu vào 1 giọng |
 | 9 | `audio-separator` cho mix | ☐ chưa cài trên VM; `/api/analyze` (mix) vẫn là đường cũ |
+
+---
+
+## 4b. Vòng kiểm tra lỗ hổng sau khi ship (audit, cùng ngày)
+
+Sau commit `81a7e9e` tôi rà lại toàn bộ chuỗi *schema → pipeline → UI → export →
+test → git* và tìm được 12 chỗ **lệch thật** (không phải "chưa làm", mà là hai
+nơi nói hai chuyện khác nhau). Tất cả đã sửa và khoá bằng test:
+
+| # | Lệch | Hậu quả thấy được | Sửa |
+|---|---|---|---|
+| 1 | `export_midi.build_midi()` không lọc `isRest` | Ô nghỉ thành nốt thật (G4) trong file MIDI, nghe như hát thêm | Bỏ qua `isRest` |
+| 2 | `pipeline_v55` dựng `notes` từ mọi event, kể cả rest | Im lặng đầu câu biến thành nốt G4 trên bản nhạc | Lọc event rỗng trước khi build SSOT, dedupe `(start,end,midi,kind)` |
+| 3 | `quality.note_count` tính cả rest | Số nốt trong panel không khớp số nốt hát | `note_count` / `low_confidence_count` chỉ tính nốt có cao độ |
+| 4 | Từ không gán được nốt chỉ nằm trong `unassigned_syllables` (text) | Không kéo thả được, trái §9.3a "mọi thứ nhìn thấy là entity" | Thêm `LyricSyllable(unassigned=True, note_id=None)` |
+| 5 | `schemas.py` khai `engine='ScoreLocal V5.4 local'`, `server_version='5.4.0'` | `/api/health` nói 5.4, capabilities nói 5.5 | Thống nhất 5.5.0 |
+| 6 | `<title>` còn "V5.4" | Tab trình duyệt sai phiên bản | V5.5 |
+| 7 | Trang cũ (`importAudio`) chạy `mapLyrics(false)` **sau** khi nhận syllables của server | Ghi đè căn lời theo thời gian bằng map theo index → mất melisma/từ chưa gán | Một binder duy nhất `bindSyllablesToNotes()` cho cả 2 đường |
+| 8 | `/api/analyze*` khai `pitchEngine='RMVPE ONNX'` | Client tưởng mix được xử lý bằng engine melody V5.5 | Ghi rõ "legacy V5.4 segmenter" |
+| 9 | Piano roll / synth scheduler / score empty-state tính cả rest | Vẽ khối G4 cho im lặng, phát tiếng cho ô nghỉ, "có nhạc" dù chỉ có nghỉ | Bỏ rest khỏi 3 đường đó (rest vẫn vẽ trên khuông) |
+| 10 | Export ở browser hard-code 4/4, mọi nốt `<type>eighth</type>`, không verse 2, không tempo map | File in ra sai nhịp/trường độ so với bản server của **cùng** project | `buildMusicXML()` dùng meter + tempoMap + `typeFor(beats)` + 2 verse |
+| 11 | Sheet Sage 2 cross-check tính trên event **trước** quantise | `sheetsageAgreement` không mô tả nốt đang thấy; corroboration có thể gán nhầm nốt | Tính lại trên SSOT cuối, khớp theo identity (1-1, không tái dùng) |
+| 12 | `.gitignore` `*.wav` / `*.json` nuốt fixture | Clone sạch không chạy được benchmark/`TestBenchmarkFixture` | `!tests/fixtures/*.wav`, `!tests/fixtures/*.json` + đã commit fixture |
+
+Thêm 2 lỗ nhỏ cùng vòng: nút huỷ popup sửa nốt vẫn kịp ghi (mutation trước khi
+đóng) và đổi tốc độ khi đang phát làm scheduler đặt nốt trùng. Cả hai đã khoá
+test.
+
+**Bằng chứng:** `pytest tests/ -q` → **84 passed, 2 failed** (2 fail là
+`TestSeparatorCli`, lỗi môi trường, đã ghi ở §4); `tests/fe-v55.mjs` → **38/38**.
 
 ---
 

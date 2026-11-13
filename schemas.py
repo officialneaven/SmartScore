@@ -315,5 +315,5 @@ class HealthResponse(BaseModel):
     ready: bool
     issues: list[str] = Field(default_factory=list)
     checks: HealthChecks
-    engine: str = 'ScoreLocal V5.4 local'
-    server_version: str = '5.4.0'
+    engine: str = 'ScoreLocal V5.5 local'
+    server_version: str = '5.5.0'

@@ -105,6 +105,10 @@ def build_midi(analysis: Any) -> bytes:
     events.append((0, -1, b"\xff\x01" + _vlq(len(b"Lyrics: UTF-8"))
                    + b"Lyrics: UTF-8"))
     for n in notes:
+        # Rests are score entities, not sung pitch: a rest must never become
+        # a note-on in the MIDI file (V5.5 regression found in audit).
+        if getattr(n, "isRest", False):
+            continue
         on = tick_of(n.startSample)
         off = tick_of(n.endSample)
         if off <= on:

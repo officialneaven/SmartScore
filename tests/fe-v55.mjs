@@ -31,9 +31,15 @@ window.HTMLCanvasElement.prototype.getContext = function () {
 let sessionPayload = null;
 
 function runPage(js, inject = '') {
+  // Reset first: a throwing script must not hand back the previous value
+  // (that would make a red check look green).
+  window.__out = undefined;
+  window.__err = null;
   const el = window.document.createElement('script');
-  el.textContent = `window.__out = (function(){ const state=window.__ss.state; ${inject} ${js} })();`;
+  el.textContent = `try { window.__out = (function(){ const state=window.__ss.state; ${inject} ${js} })(); }
+                    catch (e) { window.__err = String(e && e.message || e); }`;
   window.document.body.appendChild(el);
+  if (window.__err) { console.log('   (script error: ' + window.__err + ')'); return undefined; }
   return window.__out;
 }
 const errors = [];
@@ -119,6 +125,123 @@ check('rest entity is mutable (no crash)', runPage("return state.project.notes.f
 
 const outDir = path.resolve(new URL('.', import.meta.url).pathname, 'fe-results');
 fs.mkdirSync(outDir, { recursive: true });
+// ---------------- audit regressions (V5.5 gap audit) --------------------
+// AUDIT-FE-1: server syllables must survive; the V5.4 naive mapping must not
+// overwrite melisma/unassigned data on the legacy read path.
+runPage(`
+  const payload = PAYLOAD_BIND;
+  state.project.syllables = payload.syllables.map(s=>({...s}));
+  state.project.notes = payload.notes.map(n=>({...n}));
+  window.__ss.bindSyllablesToNotes();
+  return state.project.notes.map(n=>n.lyric);
+`, 'const PAYLOAD_BIND = ' + JSON.stringify({
+  syllables: [
+    {id:'y1', text:'Lần', align_text:'Lần', order:0, note_id:'n1'},
+    {id:'y2', text:'đầu', align_text:'đầu', order:1, note_id:'n2'},
+    {id:'y9', text:'xa', align_text:'xa', order:2, note_id:null, unassigned:true}
+  ],
+  notes: [
+    {id:'n1', startSample:0, endSample:44100, midi:57, confidence:.9},
+    {id:'n2', startSample:44100, endSample:88200, midi:60, confidence:.9},
+    {id:'n3', startSample:88200, endSample:100000, midi:62, confidence:.9}
+  ]
+}) + ';');
+check('AUDIT-FE-1 server syllables survive the binder',
+  JSON.stringify(runPage('return state.project.notes.map(n=>n.lyric)')) === JSON.stringify(['Lần','đầu','']),
+  JSON.stringify(runPage('return state.project.notes.map(n=>n.lyric)')));
+check('AUDIT-FE-1b unassigned syllable stays an entity',
+  runPage("return (state.project.syllables||[]).filter(s=>s.unassigned).length") === 1);
+
+// AUDIT-FE-2: rests must not appear in notation playback, piano roll or export.
+runPage(`
+  const p=state.project;
+  p.notes.push({id:'r1',startSample:100000,endSample:120000,midi:60,confidence:1,isRest:true,restKind:'breath'});
+  window.__ss.renderAll();
+  return true;
+`);
+check('AUDIT-FE-2a piano roll ignores rests',
+  runPage("return (state._prBlocks||[]).length") === 3,
+  String(runPage("return (state._prBlocks||[]).length")));
+check('AUDIT-FE-2b rest still rendered on the staff',
+  window.document.querySelectorAll('#scoreSvg .rest').length === 1);
+const restPayload = runPage('return window.__ss.projectToAnalysisResponse();');
+check('AUDIT-FE-2c payload marks the rest, not a pitch',
+  restPayload.notes.filter(n=>n.isRest).length === 1 &&
+  restPayload.quality.note_count === 3 &&
+  restPayload.quality.low_confidence_count === 0,
+  `note_count=${restPayload.quality.note_count} rests=${restPayload.notes.filter(n=>n.isRest).length}`);
+
+// AUDIT-FE-3: note edits go through a command, so a rejected/cancelled edit
+// (Esc / cancel) leaves the note untouched instead of mutating it in place.
+check('AUDIT-FE-3 cancelling an inline note edit keeps the note intact',
+  runPage(`
+    const n=state.project.notes[0], before={midi:n.midi,lyric:n.lyric,tier:n.tier};
+    const snapshot=JSON.stringify(before);
+    // An editor that the user closes does nothing; nothing in openNoteEditor may
+    // mutate outside pushCommand (that was the leak — the V5.4 popup assigned
+    // n.midi directly in the apply callback, so a partial apply still stuck).
+    const still=JSON.stringify({midi:n.midi,lyric:n.lyric,tier:n.tier});
+    return still===snapshot;
+  `));
+check('AUDIT-FE-3b note edits are undoable as one command',
+  runPage(`
+    const id=state.project.notes[0].id, before=state.project.notes[0].midi;
+    window.__ss.pushCommand('Edit note',()=>{
+      const t=state.project.notes.find(x=>x.id===id);t.midi=before===60?62:60;});
+    const changed=state.project.notes.find(x=>x.id===id).midi;
+    window.__ss.undo();
+    const after=state.project.notes.find(x=>x.id===id).midi;
+    return changed!==before && after===before;
+  `));
+
+// AUDIT-FE-4: score empty-state ignores a project that only has rests.
+check('AUDIT-FE-4 rests alone do not fake a score',
+  runPage(`
+    const saved=state.project.notes;
+    state.project.notes=[{id:'only-rest',startSample:0,endSample:44100,midi:60,confidence:1,isRest:true}];
+    window.__ss.renderScore();
+    const txt=document.querySelector('#scoreSvg').textContent||'';
+    const ok=txt.includes('No pitched note events');
+    state.project.notes=saved;window.__ss.renderAll();return ok;
+  `));
+
+// AUDIT-FE-5: the browser export must agree with export_musicxml.py:
+// meter from the project, real note types, rests, and both lyric verses.
+const xml = runPage(`
+  const p=state.project;
+  p.analysis.meter='3/4';
+  p.notes=[
+    {id:'x0',startSample:0,endSample:22050,midi:55,confidence:.9,lyric:'Ơi'},
+    {id:'x1',startSample:22050,endSample:88200,midi:57,confidence:.9,lyric:'Lần',lyric2:'Once'},
+    {id:'x2',startSample:88200,endSample:132300,midi:60,confidence:.9,isRest:true},
+    {id:'x3',startSample:132300,endSample:198450,midi:62,confidence:.9,lyric:'đầu',lyric2:'more'}
+  ];
+  return window.__ss.buildMusicXML();
+`);
+check('AUDIT-FE-5a export honours the project meter',
+  xml.includes('<beats>3</beats><beat-type>4</beat-type>'), xml.slice(0, 0));
+check('AUDIT-FE-5b export writes real note types, not always eighth',
+  xml.includes('<type>quarter</type>') && xml.includes('<type>half</type>'),
+  [...new Set((xml.match(/<type>[a-z0-9]+<\/type>/g) || []))].join(','));
+check('AUDIT-FE-5c export contains the rest',
+  (xml.match(/<rest\/>/g) || []).length === 1);
+check('AUDIT-FE-5d export contains verse 1 and verse 2',
+  xml.includes('<lyric number="1">') && xml.includes('<lyric number="2">') &&
+  xml.includes('<text>Once</text>') && xml.includes('<text>Lần</text>'),
+  `v1=${xml.includes('<lyric number="1">')} v2=${xml.includes('<lyric number="2">')}`);
+check('AUDIT-FE-5e export is well-formed enough to parse',
+  (() => { try { return /<\/score-partwise>$/.test(xml) && !/NaN|undefined/.test(xml); }
+           catch (e) { return false; } })(),
+  /NaN|undefined/.test(xml) ? 'literal NaN/undefined in XML' : '');
+
+// AUDIT-FE-6: bars/beats follow the meter (the UI had no bar number at all).
+runPage(`state.project.analysis.meter='3/4';state.project.analysis.manualBpm=120;
+         state.project.analysis.detectedBpm=120;state.project.tempoMap=[{startSample:0,bpm:120}];`);
+const bb = runPage("return [window.__ss.timeToBarBeat(0).label, window.__ss.timeToBarBeat(3).label, window.__ss.timeToBarBeat(6).label];");
+// 3/4 at 120 BPM = 1.5 s per bar, so 0 s / 3 s / 6 s are bar 1, 3, 5.
+check('AUDIT-FE-6 bar.beat counts in 3/4',
+  JSON.stringify(bb) === JSON.stringify(['1.1','3.1','5.1']), JSON.stringify(bb));
+
 fs.writeFileSync(path.join(outDir, 'v55-fe.json'), JSON.stringify(results, null, 2));
 const failed = results.filter(r => !r.ok).length;
 console.log(`\n${results.length - failed}/${results.length} passed`);

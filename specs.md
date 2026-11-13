@@ -459,12 +459,17 @@ whisper-small-vietnamese-lyrics** must be in the pipeline so a demo exists.
 | Pitch backends: YIN (always) → pYIN → RMVPE → Sheet Sage 2, degrade with reason | ✅ Done | `TestBackendResolution`, `/api/capabilities` |
 | Sheet Sage 2 in pipeline: chords, structure, key/tempo, ABC lyrics, melody cross-check | 🟡 Adapter done, model not installed on the VM | `TestSheetSageAdapter`, `TestAbcLyrics`; run `setup_optional_models.py --sheetsage` |
 | Whisper Vietnamese lyric transcription + time-based monotonic alignment (melisma, unassigned never dropped) | 🟡 Code done, checkpoint not cached on the VM | `TestLyricAlignment`; run `setup_optional_models.py --whisper` |
-| Editable V5.5 objects on the score (rests, section labels, tier/lyric fields) + Evidence panel | ✅ Done | `tests/fe-v55.mjs` 24/24 |
+| Editable V5.5 objects on the score (rests, section labels, tier/lyric fields) + Evidence panel | ✅ Done | `tests/fe-v55.mjs` 38/38 |
 | Exports carry rests + lyric verses + slide marks | ✅ Done | `TestExports` (MusicXML v3, MIDI SMF-1) |
 | **Annotated real-vocal benchmark set (specs §9.4 WP1)** | ☐ Not done | Only a synthesised fixture with known truth exists; no licensed vocal set has been annotated |
 | Sheet Sage 2 / Whisper executed on real audio | ☐ Not done | VM has no torch / no cached checkpoints |
 | Multi-verse lyrics builder (verse 2 across the whole score) | 🟡 Field + editor exist, no bulk UI |
 | F-20 project save/load to file, 58 typography/contrast findings | ☐ Out of scope this cycle (waiver F-15 still active) |
+| **V5.5 audit** — một ngữ nghĩa cho "nốt" (rest ≠ nốt hát) | Ô nghỉ là entity riêng: không vào MIDI, không vào piano roll/synth, không tính `note_count`; vẫn vẽ trên khuông | `TestAuditMismatches::test_rest_never_becomes_a_midi_note`, `AUDIT-FE-2a/2c` |
+| **V5.5 audit** — từ chưa gán nốt là entity | Mọi syllable trả về đều có `id` + `unassigned`; không chỉ là chuỗi trong `unassigned_syllables` | `test_unassigned_syllables_are_entities_not_just_text` |
+| **V5.5 audit** — một binder lời duy nhất | Cả `/api/session/analyze` và đường cũ đều bind từ `response.syllables`; không map theo index đè lên | `AUDIT-FE-1`, `AUDIT-FE-1b` |
+| **V5.5 audit** — export client = export server | Cùng meter, tempo map, trường độ thật, rest, verse 1+2 | `AUDIT-FE-5a…5e` |
+| **V5.5 audit** — số hiệu phiên bản một nguồn | `5.5.0` ở `/api/health`, `/api/capabilities`, `<title>` | `test_capabilities_declares_decoder_formats` |
 
 Measured on `tests/fixtures/vocal-phrase-v55.wav` (YIN): note P/R/F1 = 1.00,
 onset MAE 16 ms, contour 100 %, slide recall 1.0, vibrato 34 cents @ 5.9 Hz,
