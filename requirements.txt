@@ -12,3 +12,12 @@ audio-separator==0.47.0
 # Dev / test only (V5.4)
 pytest>=8,<9
 httpx>=0.27,<1
+
+# SheetSage2 + Whisper (V5.4 parallel engines)
+torch>=2.0.0
+torchaudio>=2.0.0
+transformers>=4.45.0
+huggingface-hub>=0.36.0
+safetensors>=0.5.0
+mir_eval>=0.8.0
+pretty_midi>=0.2.10

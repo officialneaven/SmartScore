@@ -74,6 +74,12 @@
         <option value="AUDIO">Auto (mix → vocals → notes)</option>
         <option value="STEM">Pre-separated vocal stem</option>
       </select>
+      <select id="importEngineSelect" class="btn" title="Transcription engine" style="padding:4px 8px">
+        <option value="AUTO">RMVE + BS-RoFormer (vocal)</option>
+        <option value="SHEETSAGE2">SheetSage2 (melody + chords + structure)</option>
+        <option value="WHISPER">Whisper-small (Vietnamese lyrics)</option>
+        <option value="COMBINED">SheetSage2 + Whisper (combined)</option>
+      </select>
       <button class="btn" id="loadLastBtn"><svg class="svg-icon" viewBox="0 0 24 24"><path d="M3.5 6.5h6l2 2h9v9.5h-17z"/></svg> Recent</button>
     </div>
   </header>
@@ -91,6 +97,8 @@
       <div class="section"><h3>Draft analysis</h3><div class="field"><label><span>BPM</span><span id="bpmConfidence">detected</span></label><input id="bpmInput" type="number" min="40" max="240" step=".1" value="120"></div><div class="field"><label><span>Time signature</span></label><select id="meterInput"><option>4/4</option><option>3/4</option><option>6/8</option></select></div><div class="field"><label><span>Raw lyrics</span><span>SSOT-preserved</span></label><textarea id="lyricsInput" rows="9" placeholder="Paste structured lyrics. Sections, /, //, sustain marks and performance directives are preserved."></textarea></div><button class="btn" id="remapLyricsBtn">Parse + Align lyrics</button></div>
       <div class="section"><h3>Project info</h3><div class="field"><label><span>Title</span></label><input id="projTitle" type="text" placeholder="Tên bài hát"></div><div class="field"><label><span>Composer / Artist</span></label><input id="projComposer" type="text" placeholder="Tác giả"></div><div class="field"><label><span>Tags</span><span>comma-separated</span></label><input id="projTags" type="text" placeholder="pop, ballad, V-pop"></div></div>
       <div class="section"><h3>Tempo map</h3><div id="tempoMapList"></div><div class="field" style="margin-top:6px"><label><span>Add tempo change</span><span>(sample → BPM)</span></label><input id="tempoStartSample" type="number" placeholder="start sample" style="width:48%"><input id="tempoBpm" type="number" min="40" max="400" step=".1" placeholder="BPM" style="width:48%"></div><button class="btn" id="addTempoBtn" style="width:100%">+ Add tempo change</button></div>
+      <div class="section"><h3>Detected chords (SheetSage2)</h3><div id="chordsList" style="max-height:120px;overflow-y:auto;font-size:10px"></div></div>
+      <div class="section"><h3>Structure sections</h3><div id="structureList" style="max-height:120px;overflow-y:auto;font-size:10px"></div></div>
       <div class="section"><h3>Lyrics structure</h3><div class="small" id="lyricsStats">No lyrics parsed.</div><div class="lyrics-nav" id="lyricsNav" style="margin-top:8px"></div></div>
       <div class="section"><h3>Analysis pipeline</h3><div class="small" id="pipelineText">Waiting for audio.</div><div class="small" style="margin-top:6px;color:#7b8492">V5 accuracy mode: localhost only · BS-RoFormer → RMVPE → note segmentation → beat quantization. No cloud upload.</div><div class="progress" style="margin-top:8px"><i id="progressBar"></i></div></div>
     </aside>
@@ -157,7 +165,7 @@
 (() => {
 'use strict';
 const $=s=>document.querySelector(s), NS='http://www.w3.org/2000/svg';
-const state={project:null,audioBuffer:null,audioBlob:null,audioUrl:null,selectedId:null,selectedLyricId:null,previewMidi:null,previewOctave:4,history:[],future:[],loopNote:false,synthNodes:[],scheduler:null,lastScheduled:0,analysisAbort:false,importMode:'AUDIO',dragNote:null,page:0,pageSize:5,viewMode:'pages',zoom:1,_totalPages:1,_page:0,_dragBefore:null,_prBlocks:[]};
+const state={project:null,audioBuffer:null,audioBlob:null,audioUrl:null,selectedId:null,selectedLyricId:null,previewMidi:null,previewOctave:4,history:[],future:[],loopNote:false,synthNodes:[],scheduler:null,lastScheduled:0,analysisAbort:false,importMode:'AUDIO',importEngine:'AUTO',dragNote:null,page:0,pageSize:5,viewMode:'pages',zoom:1,_totalPages:1,_page:0,_dragBefore:null,_prBlocks:[]};
 const audio=$('#audio');
 const midiNames=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const whiteSemis=[0,2,4,5,7,9,11], blackDefs=[{s:1,left:9.3},{s:3,left:23.6},{s:6,left:51.9},{s:8,left:66.2},{s:10,left:80.5}];
@@ -195,6 +203,7 @@ async function importAudio(file){
   const ext = (file.name.split('.').pop() || '').toLowerCase();
   const isMidi = ext === 'mid' || ext === 'midi';
   const mode = isMidi ? 'MIDI' : (state.importMode || 'AUDIO'); // AUDIO | STEM
+  const engine = state.importEngine || 'AUTO'; // AUTO | SHEETSAGE2 | WHISPER | COMBINED
 
   if (!isMidi) {
     setProgress(2,'Reading source locally…');
@@ -207,32 +216,38 @@ async function importAudio(file){
   const b=state.audioBuffer;
   const duration=b?.duration||audio.duration||(isMidi?0:0);
   const bitrate=duration?Math.round(file.size*8/duration/1000):0;
-    state.project={
-    id:uuid(),version:'5.3-multi-format',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),
+  const engineLabel = engine==='AUTO'?(mode==='STEM'?'VOCAL_STEM':'AUDIO_MIX'):engine;
+  const engineNote = engine==='AUTO'?'Waiting for local accuracy engine.':
+                    engine==='SHEETSAGE2'?'Waiting for SheetSage2 (MERT-v2-FullSong).':
+                    engine==='WHISPER'?'Waiting for Whisper-small (Vietnamese lyrics).':
+                    'Waiting for SheetSage2 + Whisper combined.';
+  state.project={
+    id:uuid(),version:'5.4-multi-engine',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),
     revision:1,status:'ANALYZING',
     source:{
       name:file.name,size:file.size,type:file.type||inferMime(file.name),sha256:hash,
       duration,sampleRate:b?.sampleRate||null,channels:b?.numberOfChannels||null,bitrateKbps:bitrate,
-      format:isMidi?'MIDI':(mode==='STEM'?'VOCAL_STEM':'AUDIO_MIX')
+      format:isMidi?'MIDI':(mode==='STEM'?'VOCAL_STEM':engineLabel),
     },
     project:{title:'Untitled',subtitle:'',composer:'',lyricist:'',tags:[],meter:'4/4',key:null,tempoMap:[],chords:[],dynamics:[]},
-    analysis:{detectedBpm:120,bpmConfidence:0,manualBpm:null,meter:'4/4',engine:'local-accuracy-pending',engineNote:'Waiting for local high-accuracy engine.'},
-    lyricsText:$('#lyricsInput').value||'',lyricsDocument:null,notes:[],syllables:[],lyricWarnings:[],unassignedSyllables:[],lyricMethod:'',commands:[]
+    analysis:{detectedBpm:120,bpmConfidence:0,manualBpm:null,meter:'4/4',engine:'local-accuracy-pending',engineNote:engineNote},
+    lyricsText:$('#lyricsInput').value||'',lyricsDocument:null,notes:[],syllables:[],lyricWarnings:[],unassignedSyllables:[],lyricMethod:'',commands:[],
   };
   state.history=[]; state.future=[]; renderAll();
 
   const progressMsg = isMidi ? 'Parsing MIDI on localhost…' :
-                      (mode==='STEM' ? 'Analyzing pre-separated vocal stem…' : 'Sending bytes to localhost analysis worker…');
+                      (mode==='STEM' ? 'Analyzing pre-separated vocal stem…' :
+                       engine==='SHEETSAGE2'?'Running SheetSage2 (MERT-v2-FullSong)…':
+                       engine==='WHISPER'?'Running Whisper-small (Vietnamese lyrics)…':
+                       'Running SheetSage2 + Whisper combined…');
   setProgress(7, progressMsg);
 
   try{
     const fd=new FormData();
     let endpoint = '/api/analyze';
+    let expectShape = 'ANALYSIS'; // ANALYSIS | SHEETSAGE2 | WHISPER | COMBINED
     if (isMidi) {
       fd.append('midi', file, file.name);
-      // V5.4: MIDI path also sends lyrics (BUG-1 adjacent: previously the
-      // MIDI branch never sent the lyrics field, so server alignment
-      // never ran for MIDI uploads and only naive client mapping applied).
       fd.append('lyrics',$('#lyricsInput').value||'');
       fd.append('meter',$('#meterInput').value||'4/4');
       endpoint = '/api/analyze/midi';
@@ -241,6 +256,26 @@ async function importAudio(file){
       fd.append('lyrics',$('#lyricsInput').value||'');
       fd.append('meter',$('#meterInput').value||'4/4');
       endpoint = '/api/analyze/stem';
+    } else if (engine === 'SHEETSAGE2') {
+      fd.append('audio', file, file.name);
+      fd.append('max_seconds', '');
+      fd.append('preset', 'default');
+      fd.append('melody_only', 'false');
+      endpoint = '/api/analyze/sheetsage2';
+      expectShape = 'SHEETSAGE2';
+    } else if (engine === 'WHISPER') {
+      fd.append('audio', file, file.name);
+      fd.append('chunk_length_s', '30');
+      endpoint = '/api/analyze/whisper';
+      expectShape = 'WHISPER';
+    } else if (engine === 'COMBINED') {
+      fd.append('audio', file, file.name);
+      fd.append('max_seconds', '');
+      fd.append('preset', 'default');
+      fd.append('melody_only', 'false');
+      fd.append('chunk_length_s', '30');
+      endpoint = '/api/analyze/combined';
+      expectShape = 'COMBINED';
     } else {
       fd.append('audio', file, file.name);
       fd.append('lyrics',$('#lyricsInput').value||'');
@@ -252,7 +287,6 @@ async function importAudio(file){
       let msg='Local accuracy engine unavailable';
       try{
         const j=await resp.json();
-        // New error format: {detail: {error, message, detail}}
         if (j.detail && typeof j.detail === 'object') {
           msg = `${j.detail.error || 'ERROR'}: ${j.detail.message || ''}${j.detail.detail ? ' · ' + j.detail.detail : ''}`;
         } else if (j.detail) {
@@ -263,91 +297,22 @@ async function importAudio(file){
     }
     const result=await resp.json();
 
-    // V5.3 response shape: {schema_version, source, pipeline: {bpm, bpmConfidence, meter, key, pitchEngine, separator, engineNote}, notes, quality}
-    // V5.2 response shape: {source, analysis: {detectedBpm, bpmConfidence, meter, ...}, notes, quality}
-    // Handle BOTH for backward compat
-    const src = result.source || {};
-    const pipe = result.pipeline || result.analysis || {};
-    const engine = (pipe.pitchEngine && pipe.separator)
-      ? `${pipe.pitchEngine} + ${pipe.separator}`
-      : (pipe.engine || 'local');
+    // ---- Route response shape by engine ----
+    if (expectShape === 'SHEETSAGE2') {
+      applySheetSage2Result(result);
+    } else if (expectShape === 'WHISPER') {
+      applyWhisperResult(result);
+    } else if (expectShape === 'COMBINED') {
+      applyCombinedResult(result);
+    } else {
+      applyAnalysisResult(result, isMidi, mode);
+    }
 
-    state.project.analysis = {
-      ...state.project.analysis,
-      detectedBpm: pipe.bpm ?? pipe.detectedBpm ?? 120,
-      bpmConfidence: pipe.bpmConfidence ?? 0,
-      meter: pipe.meter || '4/4',
-      key: pipe.key || null,
-      pitchEngine: pipe.pitchEngine,
-      separator: pipe.separator,
-      engine,
-      engineNote: pipe.engineNote || ''
-    };
-    state.project.source = {
-      ...state.project.source,
-      ...src,
-      // For MIDI without audio buffer, derive duration from notes if not provided
-      duration: src.duration || duration || (result.notes?.length
-        ? Math.max(...result.notes.map(n => n.endSample)) / (src.sampleRate || 44100)
-        : 0)
-    };
-    // Map project metadata (composer, tags, title, tempoMap) from backend
-    if (result.project) {
-      state.project.project = {
-        ...state.project.project,
-        title: result.project.title || state.project.project.title,
-        subtitle: result.project.subtitle || state.project.project.subtitle || '',
-        composer: result.project.composer || state.project.project.composer,
-        lyricist: result.project.lyricist || state.project.project.lyricist || '',
-        tags: result.project.tags || state.project.project.tags,
-        meter: result.project.meter || state.project.project.meter,
-        key: result.project.key || state.project.project.key,
-        tempoMap: result.project.tempoMap || state.project.project.tempoMap,
-        chords: result.project.chords || state.project.project.chords || [],
-        dynamics: result.project.dynamics || state.project.project.dynamics || []
-      };
-    }
-    $('#projTitle').value = state.project.project.title;
-    $('#projComposer').value = state.project.project.composer;
-    $('#projTags').value = state.project.project.tags?.join(', ') || '';
-    state.project.notes = (result.notes || []).map(n => ({
-      ...n,
-      id: n.id || uuid(),
-      source: n.source || (isMidi ? 'MIDI_IMPORT' : (mode==='STEM' ? 'STEM_ANALYSIS' : 'AI_DRAFT')),
-      lyricSyllableId: null
-    }));
-    // V5.4 SSOT: backend syllables are the lyric truth. Keep them, and do
-    // NOT let the naive client-side index mapping overwrite them.
-    state.project.syllables = (result.syllables || []).map(s => ({...s, id: s.id || uuid()}));
-    state.project.lyricWarnings = result.lyric_warnings || [];
-    state.project.unassignedSyllables = result.unassigned_syllables || [];
-    state.project.lyricMethod = result.lyric_method || '';
-    state.project.status = result.quality?.draft_allowed === false ? 'REVIEW_REQUIRED' : 'AI_DRAFT';
-    $('#bpmInput').value = (state.project.analysis.detectedBpm || 120).toFixed(1);
-    setProgress(90, 'Binding structured lyrics to draft…');
-    mapLyrics(false);
-    if (state.project.syllables.length) {
-      // Re-apply the server's time-based alignment over the naive mapping.
-      for (const s of state.project.syllables) {
-        const n = state.project.notes.find(x => x.id === s.note_id);
-        if (n) { n.lyric = s.text || ''; n.lyricSyllableId = s.id || null; }
-      }
-      for (const n of state.project.notes) {
-        if (!state.project.syllables.some(s => s.note_id === n.id)) {
-          n.lyric = ''; n.lyricSyllableId = null;
-        }
-      }
-    }
     renderAll(); await saveProject();
 
-    const inputLabel = isMidi ? 'MIDI' : (mode==='STEM' ? 'stem' : 'audio');
-    if (result.quality?.draft_allowed === false) {
-      setProgress(100, `Analysis complete, but confidence gate blocked auto-draft. Review uncertainty regions.`);
-      toast('Draft withheld: accuracy gate failed');
-    } else {
-      setProgress(100, `${inputLabel} → ${state.project.notes.length} notes · ${Math.round((result.quality?.mean_confidence || 0)*100)}% confidence`);
-      toast(`${inputLabel} draft ready`);
-    }
+    const inputLabel = isMidi ? 'MIDI' : (mode==='STEM' ? 'stem' : engine);
+    setProgress(100, `${inputLabel} → ${state.project.notes.length} notes · ${Math.round((state.project.analysis.bpmConfidence||0)*100)}% confidence`);
+    toast(`${inputLabel} draft ready`);
   }catch(err){
     console.error(err);
     state.project.status='ENGINE_REQUIRED';
@@ -357,6 +322,248 @@ async function importAudio(file){
     setProgress(0,'Engine: '+String(err?.message||err||'unknown error'));
     toast('Engine error: '+String(err?.message||err||'unknown'));
   }
+}
+
+function applyAnalysisResult(result, isMidi, mode){
+  const src = result.source || {};
+  const pipe = result.pipeline || result.analysis || {};
+  const engine = (pipe.pitchEngine && pipe.separator)
+    ? `${pipe.pitchEngine} + ${pipe.separator}`
+    : (pipe.engine || 'local');
+
+  state.project.analysis = {
+    ...state.project.analysis,
+    detectedBpm: pipe.bpm ?? pipe.detectedBpm ?? 120,
+    bpmConfidence: pipe.bpmConfidence ?? 0,
+    meter: pipe.meter || '4/4',
+    key: pipe.key || null,
+    pitchEngine: pipe.pitchEngine,
+    separator: pipe.separator,
+    engine,
+    engineNote: pipe.engineNote || ''
+  };
+  state.project.source = {
+    ...state.project.source,
+    ...src,
+    duration: src.duration || (result.notes?.length
+      ? Math.max(...result.notes.map(n => n.endSample)) / (src.sampleRate || 44100)
+      : 0)
+  };
+  if (result.project) {
+    state.project.project = {
+      ...state.project.project,
+      title: result.project.title || state.project.project.title,
+      subtitle: result.project.subtitle || state.project.project.subtitle || '',
+      composer: result.project.composer || state.project.project.composer,
+      lyricist: result.project.lyricist || state.project.project.lyricist || '',
+      tags: result.project.tags || state.project.project.tags,
+      meter: result.project.meter || state.project.project.meter,
+      key: result.project.key || state.project.project.key,
+      tempoMap: result.project.tempoMap || state.project.project.tempoMap,
+      chords: result.project.chords || state.project.project.chords || [],
+      dynamics: result.project.dynamics || state.project.project.dynamics || []
+    };
+  }
+  $('#projTitle').value = state.project.project.title;
+  $('#projComposer').value = state.project.project.composer;
+  $('#projTags').value = state.project.project.tags?.join(', ') || '';
+  state.project.notes = (result.notes || []).map(n => ({
+    ...n,
+    id: n.id || uuid(),
+    source: n.source || (isMidi ? 'MIDI_IMPORT' : (mode==='STEM' ? 'STEM_ANALYSIS' : 'AI_DRAFT')),
+    lyricSyllableId: null
+  }));
+  state.project.syllables = (result.syllables || []).map(s => ({...s, id: s.id || uuid()}));
+  state.project.lyricWarnings = result.lyric_warnings || [];
+  state.project.unassignedSyllables = result.unassigned_syllables || [];
+  state.project.lyricMethod = result.lyric_method || '';
+  state.project.status = result.quality?.draft_allowed === false ? 'REVIEW_REQUIRED' : 'AI_DRAFT';
+  $('#bpmInput').value = (state.project.analysis.detectedBpm || 120).toFixed(1);
+  $('#meterInput').value = state.project.analysis.meter||'4/4';
+  mapLyrics(false);
+  if (state.project.syllables.length) {
+    for (const s of state.project.syllables) {
+      const n = state.project.notes.find(x => x.id === s.note_id);
+      if (n) { n.lyric = s.text || ''; n.lyricSyllableId = s.id || null; }
+    }
+    for (const n of state.project.notes) {
+      if (!state.project.syllables.some(s => s.note_id === n.id)) {
+        n.lyric = ''; n.lyricSyllableId = null;
+      }
+    }
+  }
+}
+
+function applySheetSage2Result(r){
+  // Map SheetSage2 entities into ScoreLocal SSOT
+  state.project.source.duration = r.duration_seconds || 0;
+  state.project.source.sampleRate = r.sample_rate || 24000;
+  state.project.source.channels = 1;
+  state.project.source.codec = 'sheetsage2';
+  state.project.source.bitrateKbps = null;
+  state.project.source.bitDepth = null;
+
+  state.project.project.title = r.source_name.replace(/\.[^.]+$/,'') || 'Untitled';
+  state.project.project.meter = r.meter || '4/4';
+  state.project.project.key = r.key || 'C';
+
+  state.project.project.tempoMap = [{startSample: 0, bpm: r.bpm || 120, updatedAt: Date.now()}];
+  state.project.project.chords = (r.chord_changes||[]).map(c => ({
+    id: uuid(), startSample: c.startSample, symbol: c.symbol
+  }));
+  state.project.project.dynamics = [];
+
+  state.project.analysis.detectedBpm = r.bpm || 120;
+  state.project.analysis.bpmConfidence = r.bpm_confidence || 0;
+  state.project.analysis.meter = r.meter || '4/4';
+  state.project.analysis.key = r.key || 'C';
+  state.project.analysis.engine = 'SheetSage2 (MERT-v2-FullSong)';
+  state.project.analysis.engineNote = r.engine_note || 'SheetSage2 ran 100% locally.';
+  state.project.status = 'AI_DRAFT';
+
+  // Convert SheetSage2Note → NoteEvent
+  state.project.notes = (r.melody_notes||[]).map((n,idx) => ({
+    id: uuid(),
+    startSample: n.startSample,
+    endSample: n.endSample,
+    midi: n.midi,
+    pitchCents: 0,
+    confidence: n.confidence,
+    lyric: '',
+    source: n.source === 'vocal' ? 'SHEETSAGE2_VOCAL' : 'SHEETSAGE2_INST',
+    velocity: 80,
+    channel: n.track || 0,
+    createdRevision: 1,
+    order: idx,
+    lyricSyllableId: null,
+  }));
+  state.project.notes.sort((a,b)=>a.startSample-b.startSample);
+
+  state.project.syllables = [];
+  state.project.lyricWarnings = [];
+  state.project.unassignedSyllables = [];
+  state.project.lyricMethod = 'sheetsage2-melody-only';
+
+  $('#bpmInput').value = (state.project.analysis.detectedBpm || 120).toFixed(1);
+  $('#meterInput').value = state.project.analysis.meter||'4/4';
+  $('#projTitle').value = state.project.project.title;
+  $('#projComposer').value = '';
+  $('#projTags').value = '';
+}
+
+function applyWhisperResult(r){
+  state.project.source.duration = r.duration_seconds || 0;
+  state.project.source.sampleRate = r.sample_rate || 16000;
+  state.project.source.channels = 1;
+  state.project.source.codec = 'whisper';
+  state.project.source.bitrateKbps = null;
+  state.project.source.bitDepth = null;
+
+  state.project.project.title = r.source_name.replace(/\.[^.]+$/,'') || 'Untitled';
+  state.project.project.meter = '4/4';
+  state.project.project.key = null;
+
+  state.project.project.tempoMap = [{startSample: 0, bpm: 120, updatedAt: Date.now()}];
+  state.project.project.chords = [];
+  state.project.project.dynamics = [];
+
+  state.project.analysis.detectedBpm = 120;
+  state.project.analysis.bpmConfidence = 0;
+  state.project.analysis.meter = '4/4';
+  state.project.analysis.key = null;
+  state.project.analysis.engine = 'Whisper-small (Vietnamese lyrics)';
+  state.project.analysis.engineNote = r.engine_note || 'Whisper ran 100% locally.';
+  state.project.status = 'AI_DRAFT';
+
+  state.project.notes = [];
+  state.project.syllables = (r.segments||[]).map((seg, si) => ({
+    id: uuid(),
+    text: seg.text,
+    align_text: seg.text,
+    order: si,
+    section: '',
+    syllabic: 'single',
+    elision: false,
+    extend: false,
+    vocalise: false,
+    needs_review: false,
+    note_id: null,
+    unassigned: true,
+    _whisper_start: seg.start,
+    _whisper_end: seg.end,
+    _whisper_words: seg.words||[],
+  }));
+  state.project.lyricWarnings = [];
+  state.project.unassignedSyllables = (r.segments||[]).map(s=>s.text);
+  state.project.lyricMethod = 'whisper-word-timestamps';
+
+  $('#bpmInput').value = '120';
+  $('#meterInput').value = '4/4';
+  $('#projTitle').value = state.project.project.title;
+  $('#projComposer').value = '';
+  $('#projTags').value = '';
+
+  // Render lyrics nav with whisper segments
+  renderLyricsNav();
+}
+
+function applyCombinedResult(r){
+  // Start from SheetSage2 music data
+  applySheetSage2Result(r);
+
+  // Overlay Whisper lyrics
+  state.project.analysis.engine = 'SheetSage2 + Whisper (combined)';
+  state.project.analysis.engineNote = 'SheetSage2 + Whisper ran 100% locally. Audio never uploaded.';
+  state.project.lyricMethod = 'whisper-word-timestamps';
+
+  // Convert whisper segments to syllables and try to align to notes
+  const wpSegments = r.whisper_segments||[];
+  state.project.syllables = wpSegments.map((seg, si) => ({
+    id: uuid(),
+    text: seg.text,
+    align_text: seg.text,
+    order: si,
+    section: '',
+    syllabic: 'single',
+    elision: false,
+    extend: false,
+    vocalise: false,
+    needs_review: false,
+    note_id: null,
+    unassigned: true,
+    _whisper_start: seg.start,
+    _whisper_end: seg.end,
+    _whisper_words: seg.words||[],
+  }));
+  state.project.unassignedSyllables = wpSegments.map(s=>s.text);
+  state.project.lyricWarnings = [];
+
+  // Auto-align: match whisper segment times to nearest notes
+  const sr = state.project.source.sampleRate || 24000;
+  const notes = state.project.notes;
+  for (const syl of state.project.syllables) {
+    const segStart = syl._whisper_start || 0;
+    const segEnd = syl._whisper_end || segStart + 0.5;
+    const segMid = (segStart + segEnd) / 2;
+    const segStartSample = Math.round(segMid * sr);
+    // Find nearest note
+    let bestNote = null, bestDist = Infinity;
+    for (const n of notes) {
+      const nMid = (n.startSample + n.endSample) / 2 / sr;
+      const dist = Math.abs(nMid - segMid);
+      if (dist < bestDist) { bestDist = dist; bestNote = n; }
+    }
+    if (bestNote && bestDist < 0.5) { // within 500ms
+      syl.note_id = bestNote.id;
+      syl.unassigned = false;
+      bestNote.lyric = syl.text;
+      bestNote.lyricSyllableId = syl.id;
+      const idx = state.project.unassignedSyllables.indexOf(syl.text);
+      if (idx >= 0) state.project.unassignedSyllables.splice(idx, 1);
+    }
+  }
+
+  renderLyricsNav();
 }
 function inferMime(name){const e=name.split('.').pop().toLowerCase();return ({mp3:'audio/mpeg',wav:'audio/wav',flac:'audio/flac',m4a:'audio/mp4',aac:'audio/aac',aiff:'audio/aiff',mid:'audio/midi',midi:'audio/midi'}[e]||'audio/*')}
 function setProgress(p,t){$('#progressBar').style.width=p+'%';$('#pipelineText').textContent=t}
@@ -376,7 +583,11 @@ function renderLyricsNav(){const nav=$('#lyricsNav'),stats=$('#lyricsStats');if(
 
 function bpm(){return +(state.project?.analysis.manualBpm||state.project?.analysis.detectedBpm||120)}
 function renderTempoMap(){const p=state.project;if(!p)return;const list=$('#tempoMapList');const tm=p.project?.tempoMap||[];list.innerHTML='';if(!tm.length){list.innerHTML='<div class="small">No tempo changes. Using single BPM.</div>';return}for(const [i,t] of tm.entries()){const row=document.createElement('div');row.style.display='flex';row.style.gap='6px';row.style.alignItems='center';row.style.padding='4px 8px';row.style.border='1px solid var(--line)';row.style.borderRadius='6px';row.style.marginBottom='4px';row.style.background='#fff';const sIn=document.createElement('input');sIn.type='number';sIn.value=t.startSample;sIn.style.width='70px';sIn.style.fontSize='10px';const bIn=document.createElement('input');bIn.type='number';bIn.value=t.bpm;bIn.step='.1';bIn.style.width='60px';bIn.style.fontSize='10px';const del=document.createElement('button');del.textContent='✕';del.style.fontSize='10px';del.style.padding='1px 6px';del.onclick=()=>pushCommand('Delete tempo change',()=>{state.project.project.tempoMap.splice(i,1);renderTempoMap();renderScore()});sIn.onchange=()=>pushCommand('Edit tempo start',()=>{t.startSample=Math.max(0,+sIn.value||0);state.project.project.tempoMap.sort((a,b)=>a.startSample-b.startSample);renderTempoMap();renderScore()});bIn.onchange=()=>pushCommand('Edit tempo BPM',()=>{t.bpm=Math.max(20,Math.min(400,+bIn.value||120));renderTempoMap();renderScore()});row.append(sIn,bIn,del);list.appendChild(row)}}
-function renderAll(){renderMeta();renderTempoMap();renderScore();renderInspector();renderReview();renderLyricsNav();renderV54Meta();renderPageFoot();renderPianoRoll();$('#undoBtn').disabled=!state.history.length;$('#redoBtn').disabled=!state.future.length}
+
+function renderChords(){const p=state.project;if(!p)return;const list=$('#chordsList');const chords=p.project?.chords||[];list.innerHTML='';if(!chords.length){list.innerHTML='<div class="small">No chords detected.</div>';return}for(const c of chords){const row=document.createElement('div');row.style.display='flex';row.style.gap='6px';row.style.alignItems='center';row.style.padding='4px 8px';row.style.border='1px solid var(--line)';row.style.borderRadius='6px';row.style.marginBottom='4px';row.style.background='#fff';const s=document.createElement('span');s.textContent=c.symbol;s.style.fontWeight='700';s.style.minWidth='36px';const t=document.createElement('span');t.textContent=(c.startSample/(p.source.sampleRate||44100)).toFixed(2)+'s';t.style.color='var(--muted)';t.style.fontSize='9px';row.append(s,t);list.appendChild(row)}}
+
+function renderStructure(){const p=state.project;if(!p)return;const list=$('#structureList');const secs=p.project?.structure_sections||[];list.innerHTML='';if(!secs.length){list.innerHTML='<div class="small">No structure detected.</div>';return}for(const s of secs){const row=document.createElement('div');row.style.display='flex';row.style.gap='6px';row.style.alignItems='center';row.style.padding='4px 8px';row.style.border='1px solid var(--line)';row.style.borderRadius='6px';row.style.marginBottom='4px';row.style.background='#fff';const name=document.createElement('span');name.textContent=s.section;s.style.fontWeight='700';name.style.minWidth='44px';const t=document.createElement('span');t.textContent=(s.startSample/(p.source.sampleRate||44100)).toFixed(2)+'s';t.style.color='var(--muted)';t.style.fontSize='9px';row.append(name,t);list.appendChild(row)}}
+function renderAll(){renderMeta();renderTempoMap();renderChords();renderStructure();renderScore();renderInspector();renderReview();renderLyricsNav();renderV54Meta();renderPageFoot();renderPianoRoll();$('#undoBtn').disabled=!state.history.length;$('#redoBtn').disabled=!state.future.length}
 function renderMeta(){const p=state.project;if(!p)return;const s=p.source,proj=p.project||{};$('#songTitle').textContent=p.lyricsDocument?.title||proj.title||s.name.replace(/\.[^.]+$/,'');$('#scoreMeta').textContent=`Draft Revision #${p.revision} · ${bpm().toFixed(1)} BPM · ${p.analysis.meter} · ${p.notes.length} notes`;$('#draftBadge').textContent=p.status;$('#bpmConfidence').textContent=`${Math.round((p.analysis.bpmConfidence||0)*100)}% confidence`;$('#meterInput').value=p.analysis.meter||'4/4';if(!p.lyricsDocument&&p.lyricsText)p.lyricsDocument=parseLyrics(p.lyricsText);$('#lyricsInput').value=p.lyricsDocument?.rawSource??p.lyricsText??$('#lyricsInput').value;const rows=[['File',s.name],['Title',proj.title||'—'],['Composer',proj.composer||'—'],['Tags',proj.tags?.join(', ')||'—'],['Duration',fmtTime(s.duration)],['Sample rate',s.sampleRate?s.sampleRate+' Hz':'—'],['Channels',s.channels||'—'],['Bitrate',s.bitrateKbps?s.bitrateKbps+' kbps':'—'],['SHA-256',s.sha256?s.sha256.slice(0,12)+'…':'—']];
 const metaEl=$('#meta');metaEl.textContent='';
 for(const r of rows){const a=document.createElement('div');a.textContent=r[0];const b=document.createElement('div');b.textContent=r[1];b.title=r[1];metaEl.append(a,b)}$('#empty').style.display='none';$('#scoreSvg').style.display='block';$('#seek').max=s.duration||1;
@@ -455,6 +666,10 @@ $('#fileInput').addEventListener('change', e => {
 $('#importModeSelect').onchange = e => {
   state.importMode = e.target.value;
   toast('Mode: ' + e.target.value);
+};
+$('#importEngineSelect').onchange = e => {
+  state.importEngine = e.target.value;
+  toast('Engine: ' + e.target.value);
 };
 $('#loadLastBtn').onclick = loadLast;
 $('#undoBtn').onclick = undo;

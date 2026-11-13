@@ -1,13 +1,18 @@
 """
-ScoreLocal V5.3 — Multi-format Score Engine
-============================================
+ScoreLocal V5.4 — Multi-format Score Engine (SheetSage2 + Whisper integrated)
+=============================================================================
 
 Endpoints (all return AnalysisResponse, see schemas.py):
   GET  /api/health           - engine readiness
-  POST /api/analyze          - audio file (wav/mp3/flac) → vocal separate → pitch → notes
-  POST /api/analyze/stem     - pre-separated vocal stem → pitch → notes (faster, no separation)
+  POST /api/analyze          - audio → BS-RoFormer + RMVPE → notes
+  POST /api/analyze/stem     - pre-separated vocal stem → pitch → notes
   POST /api/analyze/midi     - MIDI file → notes directly (no ML)
-  GET  /api/openapi.json     - auto-generated schema
+  POST /api/analyze/sheetsage2 - audio → SheetSage2 (MERT-v2-FullSong) → melody + chords + key + beats + structure
+  POST /api/analyze/whisper    - audio → Whisper-small Vietnamese → timed lyrics
+  POST /api/analyze/combined   - SheetSage2 + Whisper combined → score + Vietnamese lyrics
+  POST /api/export/musicxml    - AnalysisResponse JSON → MusicXML
+  POST /api/export/midi        - AnalysisResponse JSON → MIDI
+  GET  /api/openapi.json       - auto-generated schema
 
 All processing is 100% local. Audio never leaves the machine.
 """
@@ -37,7 +42,12 @@ from schemas import (
     NoteEvent, AudioMeta, PipelineInfo, QualityMetrics,
     AnalysisResponse, ErrorResponse, HealthResponse, HealthChecks, ErrorCode,
     ProjectMeta, TempoChange, LyricSyllable,
+    SheetSage2Response, WhisperResponse, CombinedResponse,
+    SheetSage2Note, SheetSage2Chord, SheetSage2Key, SheetSage2Structure, SheetSage2Beat,
+    WhisperSegment, WhisperWord,
 )
+from sheetsage2_adapter import transcribe_audio as ss2_transcribe, SheetSage2Engine
+from whisper_adapter import transcribe_audio as whisper_transcribe, WhisperLyricsEngine
 from midi_parser import parse_midi
 from lyric_align import align_lyrics
 from export_musicxml import build_musicxml
@@ -456,6 +466,21 @@ def health():
             checks.mpsAvailable = bool(getattr(torch.backends, 'mps', None) and torch.backends.mps.is_available())
     except Exception:
         issues.append('PyTorch unavailable')
+    # Check SheetSage2 + Whisper engine availability (V5.4)
+    try:
+        from sheetsage2_adapter import SheetSage2Engine
+        _ss2 = SheetSage2Engine()
+        if not _ss2.available:
+            issues.append('SheetSage2 model not found')
+    except Exception:
+        issues.append('SheetSage2 unavailable')
+    try:
+        from whisper_adapter import WhisperLyricsEngine
+        _whisper = WhisperLyricsEngine()
+        if not _whisper.available:
+            issues.append('Whisper model not found')
+    except Exception:
+        issues.append('Whisper unavailable')
     return HealthResponse(
         ok=not issues,
         ready=not issues,
@@ -610,6 +635,119 @@ async def analyze_midi(
         unassigned_syllables=unassigned_texts,
         lyric_method=lyric_method,
     )
+
+
+# ---------------------------------------------------------------------------
+# V5.4 SheetSage2 + Whisper endpoints (parallel engines)
+# ---------------------------------------------------------------------------
+
+@app.post('/api/analyze/sheetsage2', response_model=SheetSage2Response)
+async def analyze_sheetsage2(
+    audio: UploadFile = File(...),
+    max_seconds: Optional[float] = Form(None),
+    preset: str = Form('default'),
+    melody_only: str = Form('false'),
+):
+    """SheetSage2 full lead-sheet transcription: melody + chords + key + beats + structure + ABC + MIDI."""
+    job = WORK / str(uuid.uuid4())
+    job.mkdir(parents=True)
+    safe_name = 'source' + Path(audio.filename or '.wav').suffix.lower()
+    inp = job / safe_name
+    data = await audio.read()
+    inp.write_bytes(data)
+    try:
+        return ss2_transcribe(
+            inp,
+            max_seconds=max_seconds,
+            preset=preset,
+            melody_only=(melody_only.lower() == 'true'),
+        )
+    except Exception as e:
+        detail = f'{type(e).__name__}: {e}'
+        (job / 'engine_error.txt').write_text(detail, encoding='utf-8')
+        msg = str(e).lower()
+        if 'not found' in msg:
+            code = ErrorCode.MODEL_MISSING
+        else:
+            code = ErrorCode.INTERNAL_ERROR
+        raise http_error(code, 'SheetSage2 transcription failed', 503, detail)
+
+
+@app.post('/api/analyze/whisper', response_model=WhisperResponse)
+async def analyze_whisper(
+    audio: UploadFile = File(...),
+    chunk_length_s: int = Form(30),
+):
+    """Whisper-small Vietnamese lyrics transcription with word timestamps."""
+    job = WORK / str(uuid.uuid4())
+    job.mkdir(parents=True)
+    safe_name = 'source' + Path(audio.filename or '.wav').suffix.lower()
+    inp = job / safe_name
+    data = await audio.read()
+    inp.write_bytes(data)
+    try:
+        return whisper_transcribe(inp, chunk_length_s=chunk_length_s)
+    except Exception as e:
+        detail = f'{type(e).__name__}: {e}'
+        (job / 'engine_error.txt').write_text(detail, encoding='utf-8')
+        msg = str(e).lower()
+        if 'not found' in msg:
+            code = ErrorCode.MODEL_MISSING
+        else:
+            code = ErrorCode.INTERNAL_ERROR
+        raise http_error(code, 'Whisper transcription failed', 503, detail)
+
+
+@app.post('/api/analyze/combined', response_model=CombinedResponse)
+async def analyze_combined(
+    audio: UploadFile = File(...),
+    max_seconds: Optional[float] = Form(None),
+    preset: str = Form('default'),
+    melody_only: str = Form('false'),
+    chunk_length_s: int = Form(30),
+):
+    """SheetSage2 music + Whisper Vietnamese lyrics combined into one SSOT response."""
+    job = WORK / str(uuid.uuid4())
+    job.mkdir(parents=True)
+    safe_name = 'source' + Path(audio.filename or '.wav').suffix.lower()
+    inp = job / safe_name
+    data = await audio.read()
+    inp.write_bytes(data)
+    try:
+        ss2 = ss2_transcribe(
+            inp, max_seconds=max_seconds, preset=preset,
+            melody_only=(melody_only.lower() == 'true'),
+        )
+        wp = whisper_transcribe(inp, chunk_length_s=chunk_length_s)
+
+        # Merge into CombinedResponse (SSOT)
+        return CombinedResponse(
+            source_name=ss2.source_name,
+            duration_seconds=ss2.duration_seconds,
+            sample_rate=ss2.sample_rate,
+            bpm=ss2.bpm,
+            meter=ss2.meter,
+            key=ss2.key,
+            melody_notes=ss2.melody_notes,
+            chord_changes=ss2.chord_changes,
+            key_changes=ss2.key_changes,
+            structure_sections=ss2.structure_sections,
+            beats=ss2.beats,
+            abc=ss2.abc,
+            midi=ss2.midi,
+            whisper_text=wp.text,
+            whisper_segments=wp.segments,
+            whisper_language=wp.language,
+            engine_note=(
+                'SheetSage2 + Whisper ran 100% locally. '
+                'Audio never uploaded to cloud.'
+            ),
+        )
+    except Exception as e:
+        detail = f'{type(e).__name__}: {e}'
+        (job / 'engine_error.txt').write_text(detail, encoding='utf-8')
+        code = ErrorCode.INTERNAL_ERROR
+        raise http_error(code, 'Combined transcription failed', 503, detail)
 
 
 # ---------------------------------------------------------------------------
