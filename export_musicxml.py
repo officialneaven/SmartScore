@@ -235,17 +235,30 @@ def build_musicxml(analysis: Any) -> str:
             beats = dur_sec / beat_sec if beat_sec > 0 else 1.0
             dur = max(1, int(round(beats * DIVISIONS)))
             typ = _type_for_duration(beats)
+            # V5.5: rests are first-class entities in the SSOT, so they are
+            # written out instead of silently closing the gap.
+            if getattr(n, "isRest", False):
+                out.append("<note><rest/>"
+                           f"<duration>{dur}</duration><voice>1</voice>"
+                           f"<type>{typ}</type></note>")
+                continue
             lyric = (n.lyric or "").strip()
             syl = syl_by_note.get(n.id)
             out.append("<note>")
             out.append(_pitch_xml(n.midi))
             out.append(f"<duration>{dur}</duration><voice>1</voice>"
                        f"<type>{typ}</type>")
+            # V5.5: a slide event is notated as a grace-free tie into its
+            # target; the ornament itself lives in the score UI.
+            if getattr(n, "kind", "note") == "slide" and getattr(n, "slideToMidi", None) is not None:
+                out.append("<notations><ornaments><tremolo type=\"single\">1</tremolo>"
+                           "</ornaments></notations>")
             if lyric:
                 syllabic = getattr(syl, "syllabic", "single") or "single"
                 elision = bool(getattr(syl, "elision", False))
                 extend = bool(getattr(syl, "extend", False))
-                out.append("<lyric>")
+                verse = int(getattr(n, "verse", 0) or 0) + 1
+                out.append(f'<lyric number="{verse}">')
                 out.append(f"<syllabic>{syllabic}</syllabic>")
                 out.append(f"<text>{esc(lyric)}</text>")
                 if elision:

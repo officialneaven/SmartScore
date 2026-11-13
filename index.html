@@ -47,7 +47,31 @@
  .context{width:calc(100vw - 20px)}
  .edit-popup{width:calc(100vw - 20px)}
 }
-.note text.lyric{font-size:var(--score-lyric-size);text-anchor:middle;fill:#424952;cursor:grab}.note text.lyric:hover{fill:var(--accent);font-weight:700}.chord-text{font-size:var(--score-chord-size);font-weight:700;fill:#17191d;cursor:grab;paint-order:stroke;stroke:#fff;stroke-width:4px}.chord-text:hover{fill:var(--accent)}.tempo-mark{font-size:var(--score-tempo-size);fill:#424952;cursor:pointer;paint-order:stroke;stroke:#fff;stroke-width:3px}.tempo-mark:hover{fill:var(--accent)}.dynamic-mark{font-size:var(--score-dynamic-size);font-style:italic;fill:#424952;cursor:pointer;paint-order:stroke;stroke:#fff;stroke-width:3px}.dynamic-mark:hover{fill:var(--accent)}
+.note text.lyric{font-size:var(--score-lyric-size);text-anchor:middle;fill:#424952;cursor:grab}
+/* ---- V5.5 evidence + expression marks ---- */
+.rest-glyph{fill:#303640}
+.rest-label{font-size:9.5px;fill:#5c6672;user-select:none}
+.g.rest.selected .rest-glyph{fill:var(--accent)}
+.g.rest.selected .rest-label{fill:var(--accent)}
+.implied-grid{stroke:#c9d3de;stroke-width:.8;stroke-dasharray:2 3}
+.implied-grid.triplet{stroke:#dcc7b1}
+.gliss{stroke:#16191d;stroke-width:1.6;stroke-linecap:round}
+.scoop{fill:none;stroke:#3d4753;stroke-width:1.2}
+.repeat-dot{fill:#3d4753}
+.vibrato-mark{fill:none;stroke:#3d4753;stroke-width:1}
+.tier-dot{fill:#b0742a}
+.tier-dot.tier-uncertain{fill:#b3261e}
+.tier-dot.tier-probable{fill:#b0742a}
+.section-label{font-size:var(--score-chord-size,11px);letter-spacing:.08em;fill:#5c6672;font-weight:700;cursor:pointer}
+.section-label:hover{fill:var(--accent)}
+text.lyric-2{fill:#5a6470}
+.provenance{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.prov-pill{font-size:11px;line-height:1.35;padding:2px 7px;border-radius:999px;border:1px solid #d3dae2;background:#f2f5f8;color:#3d4753;white-space:nowrap}
+.prov-pill.ok{border-color:#b9d3bd;background:#eef6ef;color:#265a33}
+.prov-pill.warn{border-color:#e3cfa4;background:#fbf4e4;color:#6b4a11}
+.prov-pill.err{border-color:#e2b6b2;background:#fbedec;color:#7a1c17}
+.tier-legend{display:flex;gap:10px;align-items:center;margin-top:6px;font-size:11px;color:#3d4753}
+.tier-legend i{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px}.note text.lyric:hover{fill:var(--accent);font-weight:700}.chord-text{font-size:var(--score-chord-size);font-weight:700;fill:#17191d;cursor:grab;paint-order:stroke;stroke:#fff;stroke-width:4px}.chord-text:hover{fill:var(--accent)}.tempo-mark{font-size:var(--score-tempo-size);fill:#424952;cursor:pointer;paint-order:stroke;stroke:#fff;stroke-width:3px}.tempo-mark:hover{fill:var(--accent)}.dynamic-mark{font-size:var(--score-dynamic-size);font-style:italic;fill:#424952;cursor:pointer;paint-order:stroke;stroke:#fff;stroke-width:3px}.dynamic-mark:hover{fill:var(--accent)}
 .pager{position:sticky;top:0;z-index:9;display:flex;align-items:center;gap:8px;min-height:var(--pager-h);margin:0 auto var:10px;width:min(100%,var(--score-page-max));padding:6px 10px;background:rgba(250,251,252,.96);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow-soft)}
 .pager .small{font-size:11px}
 .pager .spacer{flex:1}.page-foot{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);border-top:1px solid #edf0f3;margin-top:18px;padding-top:10px}
@@ -69,7 +93,7 @@
     <div class="doc-center"><div class="doc-name" id="topDocName">Editable Draft Score</div><div class="doc-sub">Score · Lyrics · Audio share one canonical timeline</div></div>
     <div class="app-actions">
       <span class="local-chip"><i class="local-dot"></i>Local only</span>
-      <label class="btn primary"><svg class="svg-icon" viewBox="0 0 24 24"><path d="M4 7.5h5l2 2h9v9H4z"/><path d="M4 7.5V5h6l2 2"/></svg> Open<input id="fileInput" type="file" accept="audio/*,.wav,.flac,.mp3,.m4a,.aac,.aiff,.mid,.midi" hidden></label>
+      <label class="btn primary"><svg class="svg-icon" viewBox="0 0 24 24"><path d="M4 7.5h5l2 2h9v9H4z"/><path d="M4 7.5V5h6l2 2"/></svg> Open<input id="fileInput" type="file" accept="audio/*,.wav,.flac,.mp3,.m4a,.aac,.aiff,.mid,.midi" hidden></label><span class="prov-pill ok" id="sessionPill" title="1 file = 1 session: mỗi lần mở file là một phiên làm việc riêng, tự lưu">1 file = 1 session</span>
       <select id="importModeSelect" class="btn" title="How to analyze the audio file" style="padding:4px 8px">
         <option value="AUDIO">Auto (mix → vocals → notes)</option>
         <option value="STEM">Pre-separated vocal stem</option>
@@ -92,6 +116,7 @@
       <div class="section"><h3>Project info</h3><div class="field"><label><span>Title</span></label><input id="projTitle" type="text" placeholder="Tên bài hát"></div><div class="field"><label><span>Composer / Artist</span></label><input id="projComposer" type="text" placeholder="Tác giả"></div><div class="field"><label><span>Tags</span><span>comma-separated</span></label><input id="projTags" type="text" placeholder="pop, ballad, V-pop"></div></div>
       <div class="section"><h3>Tempo map</h3><div id="tempoMapList"></div><div class="field" style="margin-top:6px"><label><span>Add tempo change</span><span>(sample → BPM)</span></label><input id="tempoStartSample" type="number" placeholder="start sample" style="width:48%"><input id="tempoBpm" type="number" min="40" max="400" step=".1" placeholder="BPM" style="width:48%"></div><button class="btn" id="addTempoBtn" style="width:100%">+ Add tempo change</button></div>
       <div class="section"><h3>Lyrics structure</h3><div class="small" id="lyricsStats">No lyrics parsed.</div><div class="lyrics-nav" id="lyricsNav" style="margin-top:8px"></div></div>
+      <div class="section"><h3>Evidence (V5.5)</h3><div class="provenance" id="provenance"></div><div class="small" id="evidenceText">Run an analysis to see which engines produced this score.</div><div class="tier-legend"><span><i style="background:#b3261e"></i>chắc chắn</span><span><i style="background:#b0742a"></i>nên soát</span><span><i style="background:#8a939e"></i>chắc</span></div></div>
       <div class="section"><h3>Analysis pipeline</h3><div class="small" id="pipelineText">Waiting for audio.</div><div class="small" style="margin-top:6px;color:#7b8492">V5 accuracy mode: localhost only · BS-RoFormer → RMVPE → note segmentation → beat quantization. No cloud upload.</div><div class="progress" style="margin-top:8px"><i id="progressBar"></i></div></div>
     </aside>
 
@@ -188,6 +213,34 @@ function sha256Fallback(bytes){
  return H.map(x=>x.toString(16).padStart(8,'0')).join('')}
 async function sha256(file){const buf=await file.arrayBuffer();if(globalThis.crypto?.subtle){const h=await globalThis.crypto.subtle.digest('SHA-256',buf);return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')}return sha256Fallback(new Uint8Array(buf))}
 async function setAudioBlob(blob,decode=true){state.audioBlob=blob;if(state.audioUrl)URL.revokeObjectURL(state.audioUrl);state.audioUrl=URL.createObjectURL(blob);audio.src=state.audioUrl;await new Promise(r=>{if(audio.readyState>=1)r();else audio.onloadedmetadata=()=>r()});if(decode){const ac=new (window.AudioContext||window.webkitAudioContext)();const arr=await blob.arrayBuffer();state.audioBuffer=await ac.decodeAudioData(arr.slice(0));await ac.close()}else{try{const ac=new (window.AudioContext||window.webkitAudioContext)();const arr=await blob.arrayBuffer();state.audioBuffer=await ac.decodeAudioData(arr.slice(0));await ac.close()}catch(e){console.warn(e)}}drawWave()}
+let _capsPromise=null;
+function serverCaps(){
+  if(!_capsPromise)_capsPromise=fetch('/api/capabilities').then(r=>r.ok?r.json():null).catch(()=>null);
+  return _capsPromise;
+}
+async function runSessionAnalysis(file,lyricsText){
+  // V5.5: one file -> one editable score. Uses /api/session/analyze, which
+  // needs no vocal separator and reports exactly which engines ran.
+  const fd=new FormData();
+  fd.append('audio',file,file.name);
+  fd.append('lyrics',lyricsText||'');
+  fd.append('lyric_source',(lyricsText||'').trim()?'manual':'auto');
+  fd.append('language',localStorage.getItem('scorelocal:lang')||'vi');
+  fd.append('meter',$('#meterInput').value||'4/4');
+  fd.append('title',file.name.replace(/\.[^.]+$/,''));
+  fd.append('composer',$('#projComposer').value||'');
+  fd.append('use_sheetsage','true');
+  fd.append('use_whisper','true');
+  const ctrl=new AbortController();
+  state._sessionAbort=ctrl;
+  const resp=await fetch('/api/session/analyze',{method:'POST',body:fd,signal:ctrl.signal});
+  if(!resp.ok){
+    let msg='Session analysis failed';
+    try{const j=await resp.json();msg=(j.detail&&typeof j.detail==='object')?`${j.detail.error}: ${j.detail.message}${j.detail.detail?' · '+j.detail.detail:''}`:(j.detail||msg)}catch{}
+    const err=new Error(msg);err.status=resp.status;throw err;
+  }
+  return resp.json();
+}
 async function importAudio(file){
   state.analysisAbort=true; await new Promise(r=>setTimeout(r,0)); state.analysisAbort=false;
 
@@ -225,6 +278,38 @@ async function importAudio(file){
                       (mode==='STEM' ? 'Analyzing pre-separated vocal stem…' : 'Sending bytes to localhost analysis worker…');
   setProgress(7, progressMsg);
 
+  // ---- V5.5 primary path: /api/session/analyze for any audio/stem ----
+  if(!isMidi){
+    setProgress(9, mode==='STEM'
+      ? 'Phân tích vocal stem: melody · lời · hợp âm…'
+      : 'Phân tích file: melody · lời · hợp âm…');
+    try{
+      const result=await runSessionAnalysis(file,$('#lyricsInput').value||'');
+      applySessionResult(result,{mode,inputLabel:mode==='STEM'?'stem':'audio'});
+      if(result.quality?.draft_allowed===false){
+        setProgress(100,'Xong nhưng cổng chất lượng chặn tự động duyệt — soát các vùng chưa chắc.');
+        toast('Bản nháp bị giữ: độ tin cậy thấp');
+      }else{
+        setProgress(100,`${mode==='STEM'?'stem':'audio'} → ${state.project.notes.filter(n=>!n.isRest).length} nốt · ${Math.round((result.quality?.mean_confidence||0)*100)}% tin cậy`);
+        toast('Bản nhạc nháp đã sẵn sàng');
+      }
+      return;
+    }catch(err){
+      if(err&&err.name==='AbortError'){return}
+      // 503/422 (missing MODEL etc.) must stay visible; other failures fall
+      // back to the V5.4 path so an older server still works.
+      if(!err.status||err.status>=500||err.status===422){
+        state.project.status='ENGINE_REQUIRED';
+        state.project.analysis.engine='ENGINE_UNAVAILABLE';
+        state.project.analysis.engineNote=String(err.message||err);
+        renderAll();await saveProject();
+        setProgress(0,'Engine: '+String(err.message||err));
+        toast('Engine: '+String(err.message||err));
+        return;
+      }
+      console.warn('session endpoint unavailable, using legacy path',err);
+    }
+  }
   try{
     const fd=new FormData();
     let endpoint = '/api/analyze';
@@ -304,9 +389,20 @@ async function importAudio(file){
         key: result.project.key || state.project.project.key,
         tempoMap: result.project.tempoMap || state.project.project.tempoMap,
         chords: result.project.chords || state.project.project.chords || [],
-        dynamics: result.project.dynamics || state.project.project.dynamics || []
+        dynamics: result.project.dynamics || state.project.project.dynamics || [],
+        sections: result.project.sections || state.project.project.sections || []
       };
     }
+    // V5.5: keep the evidence next to the score (specs.md §9.2a) so the
+    // sidebar can show which backend produced each note and what needs review.
+    state.project.melody = result.melody || null;
+    state.project.lyricsInfo = result.lyrics || null;
+    state.project.evidence = {
+      pitchBackend: result.melody?.pitchBackend || result.pipeline?.pitchEngine || '',
+      sheetsage: result.melody?.sheetsage || null,
+      sheetsageAgreement: result.melody?.sheetsageAgreement ?? null,
+      backendsAvailable: result.melody?.backendsAvailable || null
+    };
     $('#projTitle').value = state.project.project.title;
     $('#projComposer').value = state.project.project.composer;
     $('#projTags').value = state.project.project.tags?.join(', ') || '';
@@ -358,6 +454,50 @@ async function importAudio(file){
     toast('Engine error: '+String(err?.message||err||'unknown'));
   }
 }
+function applySessionResult(result,ctx){
+  const p=state.project;p.analysis={
+    ...p.analysis,
+    detectedBpm:result.pipeline?.bpm??p.analysis.detectedBpm,
+    bpmConfidence:result.pipeline?.bpmConfidence??0,
+    meter:result.pipeline?.meter||p.analysis.meter,
+    key:result.pipeline?.key||null,
+    pitchEngine:result.pipeline?.pitchEngine,
+    engine:result.pipeline?.pitchEngine,
+    engineNote:result.pipeline?.engineNote||''
+  };
+  p.source={...p.source,...(result.source||{})};
+  p.sessionId=result.session_id||p.sessionId;
+  const proj=result.project||{};
+  p.project={...p.project,
+    title:proj.title||p.project.title,
+    subtitle:proj.subtitle||p.project.subtitle||'',
+    composer:proj.composer||p.project.composer,
+    lyricist:proj.lyricist||p.project.lyricist,
+    meter:proj.meter||p.project.meter,
+    key:proj.key||p.project.key||null,
+    tempoMap:proj.tempoMap?.length?proj.tempoMap:p.project.tempoMap,
+    chords:proj.chords||[],dynamics:proj.dynamics||[],
+    sections:proj.sections||[]};
+  $('#projTitle').value=p.project.title||'';
+  $('#projComposer').value=p.project.composer||'';
+  p.notes=(result.notes||[]).map(n=>({...n,id:n.id||uuid(),
+    source:n.source||ctx.mode==='STEM'?'STEM_ANALYSIS':'AI_DRAFT',
+    lyricSyllableId:null}));
+  p.syllables=(result.syllables||[]).map(s=>({...s,id:s.id||uuid()}));
+  p.lyricWarnings=result.lyric_warnings||[];
+  p.unassignedSyllables=result.unassigned_syllables||[];
+  p.lyricMethod=result.lyric_method||'';
+  p.melody=result.melody||null;
+  p.lyricsInfo=result.lyrics||null;
+  p.evidence={pitchBackend:result.melody?.pitchBackend||'',
+    sheetsage:result.melody?.sheetsage||null,
+    sheetsageAgreement:result.melody?.sheetsageAgreement??null};
+  p.status=result.quality?.draft_allowed===false?'REVIEW_REQUIRED':'AI_DRAFT';
+  $('#bpmInput').value=(p.analysis.detectedBpm||120).toFixed(1);
+  const pv=$('#sessionPill');
+  if(pv&&p.sessionId){pv.textContent='session '+String(p.sessionId).slice(8,16);pv.className='prov-pill ok'}
+  renderAll();saveProject();
+}
 function inferMime(name){const e=name.split('.').pop().toLowerCase();return ({mp3:'audio/mpeg',wav:'audio/wav',flac:'audio/flac',m4a:'audio/mp4',aac:'audio/aac',aiff:'audio/aiff',mid:'audio/midi',midi:'audio/midi'}[e]||'audio/*')}
 function setProgress(p,t){$('#progressBar').style.width=p+'%';$('#pipelineText').textContent=t}
 
@@ -376,7 +516,7 @@ function renderLyricsNav(){const nav=$('#lyricsNav'),stats=$('#lyricsStats');if(
 
 function bpm(){return +(state.project?.analysis.manualBpm||state.project?.analysis.detectedBpm||120)}
 function renderTempoMap(){const p=state.project;if(!p)return;const list=$('#tempoMapList');const tm=p.project?.tempoMap||[];list.innerHTML='';if(!tm.length){list.innerHTML='<div class="small">No tempo changes. Using single BPM.</div>';return}for(const [i,t] of tm.entries()){const row=document.createElement('div');row.style.display='flex';row.style.gap='6px';row.style.alignItems='center';row.style.padding='4px 8px';row.style.border='1px solid var(--line)';row.style.borderRadius='6px';row.style.marginBottom='4px';row.style.background='#fff';const sIn=document.createElement('input');sIn.type='number';sIn.value=t.startSample;sIn.style.width='70px';sIn.style.fontSize='10px';const bIn=document.createElement('input');bIn.type='number';bIn.value=t.bpm;bIn.step='.1';bIn.style.width='60px';bIn.style.fontSize='10px';const del=document.createElement('button');del.textContent='✕';del.style.fontSize='10px';del.style.padding='1px 6px';del.onclick=()=>pushCommand('Delete tempo change',()=>{state.project.project.tempoMap.splice(i,1);renderTempoMap();renderScore()});sIn.onchange=()=>pushCommand('Edit tempo start',()=>{t.startSample=Math.max(0,+sIn.value||0);state.project.project.tempoMap.sort((a,b)=>a.startSample-b.startSample);renderTempoMap();renderScore()});bIn.onchange=()=>pushCommand('Edit tempo BPM',()=>{t.bpm=Math.max(20,Math.min(400,+bIn.value||120));renderTempoMap();renderScore()});row.append(sIn,bIn,del);list.appendChild(row)}}
-function renderAll(){renderMeta();renderTempoMap();renderScore();renderInspector();renderReview();renderLyricsNav();renderV54Meta();renderPageFoot();renderPianoRoll();$('#undoBtn').disabled=!state.history.length;$('#redoBtn').disabled=!state.future.length}
+function renderAll(){renderMeta();renderEvidence();renderTempoMap();renderScore();renderInspector();renderReview();renderLyricsNav();renderV54Meta();renderPageFoot();renderPianoRoll();$('#undoBtn').disabled=!state.history.length;$('#redoBtn').disabled=!state.future.length}
 function renderMeta(){const p=state.project;if(!p)return;const s=p.source,proj=p.project||{};$('#songTitle').textContent=p.lyricsDocument?.title||proj.title||s.name.replace(/\.[^.]+$/,'');$('#scoreMeta').textContent=`Draft Revision #${p.revision} · ${bpm().toFixed(1)} BPM · ${p.analysis.meter} · ${p.notes.length} notes`;$('#draftBadge').textContent=p.status;$('#bpmConfidence').textContent=`${Math.round((p.analysis.bpmConfidence||0)*100)}% confidence`;$('#meterInput').value=p.analysis.meter||'4/4';if(!p.lyricsDocument&&p.lyricsText)p.lyricsDocument=parseLyrics(p.lyricsText);$('#lyricsInput').value=p.lyricsDocument?.rawSource??p.lyricsText??$('#lyricsInput').value;const rows=[['File',s.name],['Title',proj.title||'—'],['Composer',proj.composer||'—'],['Tags',proj.tags?.join(', ')||'—'],['Duration',fmtTime(s.duration)],['Sample rate',s.sampleRate?s.sampleRate+' Hz':'—'],['Channels',s.channels||'—'],['Bitrate',s.bitrateKbps?s.bitrateKbps+' kbps':'—'],['SHA-256',s.sha256?s.sha256.slice(0,12)+'…':'—']];
 const metaEl=$('#meta');metaEl.textContent='';
 for(const r of rows){const a=document.createElement('div');a.textContent=r[0];const b=document.createElement('div');b.textContent=r[1];b.title=r[1];metaEl.append(a,b)}$('#empty').style.display='none';$('#scoreSvg').style.display='block';$('#seek').max=s.duration||1;
@@ -393,7 +533,7 @@ function renderScore(){const svg=$('#scoreSvg');svg.innerHTML='';const p=state.p
 const lyricXsBySys={};
 for(const nn of p.notes){if(!lyricForNote(nn))continue;const sr2=p.source.sampleRate;const xx=sampleToX(sr2,nn.startSample,measures,w,left,right);const mi2=measures.findIndex(m=>nn.startSample>=m.startSample&&nn.startSample<m.endSample);const sy2=mi2<0?0:Math.floor(mi2/mPerSystem);(lyricXsBySys[sy2]=lyricXsBySys[sy2]||[]).push(xx)}
 const denseSys=new Set(Object.entries(lyricXsBySys).filter(([k,xs])=>{xs.sort((a,b)=>a-b);for(let i=1;i<xs.length;i++)if(xs[i]-xs[i-1]<30)return true;return false}).map(([k])=>+k));
-for(const n of p.notes){if($('#lowOnly').checked&&n.confidence>=.65)continue;const sr=p.source.sampleRate;const x=sampleToX(sr,n.startSample,measures,w,left,right);const mIndex=measures.findIndex(m=>n.startSample>=m.startSample&&n.startSample<m.endSample);const sysAbs=mIndex<0?0:Math.floor(mIndex/mPerSystem);if(sysAbs<sysStart||sysAbs>=sysEnd)continue;const sys=sysAbs-sysStart,baseY=55+sys*systemH+24,y=staffY(n.midi,baseY);n._view={x,y,sys,sysAbs,baseY};const g=document.createElementNS(NS,'g');g.setAttribute('class','note'+(n.id===state.selectedId?' selected':'')+(n.confidence<.65?' low':'')+(isActive(n)?' active':''));g.dataset.id=n.id;g.style.cursor='pointer';g.onmousedown=e=>{e.stopPropagation();startDragNote(n,e);};g.onclick=e=>{e.stopPropagation();selectNote(n.id);};const minLine=baseY-30,maxLine=baseY+30;if(y<minLine-3){for(let ly=minLine-12;ly>=y-2;ly-=12){const ll=document.createElementNS(NS,'line');ll.setAttribute('x1',x-12);ll.setAttribute('x2',x+12);ll.setAttribute('y1',ly);ll.setAttribute('y2',ly);ll.setAttribute('class','ledger');g.appendChild(ll)}}if(y>maxLine+3){for(let ly=maxLine+12;ly<=y+2;ly+=12){const ll=document.createElementNS(NS,'line');ll.setAttribute('x1',x-12);ll.setAttribute('x2',x+12);ll.setAttribute('y1',ly);ll.setAttribute('y2',ly);ll.setAttribute('class','ledger');g.appendChild(ll)}}const head=document.createElementNS(NS,'ellipse');head.setAttribute('cx',x);head.setAttribute('cy',y);head.setAttribute('rx','7');head.setAttribute('ry','5');head.setAttribute('transform',`rotate(-18 ${x} ${y})`);head.setAttribute('class','head');g.appendChild(head);const stem=document.createElementNS(NS,'line');stem.setAttribute('x1',x+6);stem.setAttribute('x2',x+6);stem.setAttribute('y1',y);stem.setAttribute('y2',y-34);stem.setAttribute('stroke','#16191d');stem.setAttribute('stroke-width','1.3');g.appendChild(stem);if(midiNames[n.midi%12].includes('#')){const acc=document.createElementNS(NS,'text');acc.setAttribute('x',x-16);acc.setAttribute('y',y+4);acc.setAttribute('font-size','13');acc.textContent='♯';g.appendChild(acc)}const renderedLyric=lyricForNote(n);if(renderedLyric){const lt=document.createElementNS(NS,'text');lt.setAttribute('x',x);lt.setAttribute('y',baseY+82);lt.setAttribute('class','lyric');if(denseSys.has(sysAbs))lt.style.fontSize='10px';lt.textContent=renderedLyric;lt.addEventListener('dblclick',ev=>{ev.stopPropagation();openLyricEditor(n,ev.clientX,ev.clientY)});lt.addEventListener('mousedown',ev=>{ev.stopPropagation();startDragLyric(n,ev)});g.appendChild(lt)}if(n.confidence<.65){const d=document.createElementNS(NS,'circle');d.setAttribute('cx',x+13);d.setAttribute('cy',y-14);d.setAttribute('r','3');d.setAttribute('class','review-dot');g.appendChild(d)}g.addEventListener('click',ev=>{ev.stopPropagation();selectNote(n.id)});g.addEventListener('dblclick',ev=>{ev.stopPropagation();selectNote(n.id);openPiano(ev.clientX,ev.clientY,n)});g.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();selectNote(n.id);openPiano(ev.clientX,ev.clientY,n)});svg.appendChild(g)}
+for(const n of p.notes){if(!n.isRest&&$('#lowOnly').checked&&n.confidence>=.65)continue;const sr=p.source.sampleRate;const x=sampleToX(sr,n.startSample,measures,w,left,right);const mIndex=measures.findIndex(m=>n.startSample>=m.startSample&&n.startSample<m.endSample);const sysAbs=mIndex<0?0:Math.floor(mIndex/mPerSystem);if(sysAbs<sysStart||sysAbs>=sysEnd)continue;const sys=sysAbs-sysStart,baseY=55+sys*systemH+24,y=staffY(n.midi,baseY);n._view={x,y,sys,sysAbs,baseY};const g=document.createElementNS(NS,'g');g.setAttribute('class','note'+(n.id===state.selectedId?' selected':'')+(n.confidence<.65?' low':'')+(isActive(n)?' active':''));g.dataset.id=n.id;g.style.cursor='pointer';g.onmousedown=e=>{e.stopPropagation();startDragNote(n,e);};g.onclick=e=>{e.stopPropagation();selectNote(n.id);};const minLine=baseY-30,maxLine=baseY+30;if(y<minLine-3){for(let ly=minLine-12;ly>=y-2;ly-=12){const ll=document.createElementNS(NS,'line');ll.setAttribute('x1',x-12);ll.setAttribute('x2',x+12);ll.setAttribute('y1',ly);ll.setAttribute('y2',ly);ll.setAttribute('class','ledger');g.appendChild(ll)}}if(y>maxLine+3){for(let ly=maxLine+12;ly<=y+2;ly+=12){const ll=document.createElementNS(NS,'line');ll.setAttribute('x1',x-12);ll.setAttribute('x2',x+12);ll.setAttribute('y1',ly);ll.setAttribute('y2',ly);ll.setAttribute('class','ledger');g.appendChild(ll)}}const head=document.createElementNS(NS,'ellipse');head.setAttribute('cx',x);head.setAttribute('cy',y);head.setAttribute('rx','7');head.setAttribute('ry','5');head.setAttribute('transform',`rotate(-18 ${x} ${y})`);head.setAttribute('class','head');g.appendChild(head);const stem=document.createElementNS(NS,'line');stem.setAttribute('x1',x+6);stem.setAttribute('x2',x+6);stem.setAttribute('y1',y);stem.setAttribute('y2',y-34);stem.setAttribute('stroke','#16191d');stem.setAttribute('stroke-width','1.3');g.appendChild(stem);if(midiNames[n.midi%12].includes('#')){const acc=document.createElementNS(NS,'text');acc.setAttribute('x',x-16);acc.setAttribute('y',y+4);acc.setAttribute('font-size','13');acc.textContent='♯';g.appendChild(acc)}const renderedLyric=lyricForNote(n);if(renderedLyric){const lt=document.createElementNS(NS,'text');lt.setAttribute('x',x);lt.setAttribute('y',baseY+82);lt.setAttribute('class','lyric');if(denseSys.has(sysAbs))lt.style.fontSize='10px';lt.textContent=renderedLyric;lt.addEventListener('dblclick',ev=>{ev.stopPropagation();openLyricEditor(n,ev.clientX,ev.clientY)});lt.addEventListener('mousedown',ev=>{ev.stopPropagation();startDragLyric(n,ev)});g.appendChild(lt)}if(n.confidence<.65){const d=document.createElementNS(NS,'circle');d.setAttribute('cx',x+13);d.setAttribute('cy',y-14);d.setAttribute('r','3');d.setAttribute('class','review-dot');g.appendChild(d)}g.addEventListener('click',ev=>{ev.stopPropagation();selectNote(n.id)});g.addEventListener('dblclick',ev=>{ev.stopPropagation();selectNote(n.id);openNoteEditor(n,ev.clientX,ev.clientY)});g.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();selectNote(n.id);openPiano(ev.clientX,ev.clientY,n)});if(n.isRest){g.innerHTML='';const rb=document.createElementNS(NS,'g');rb.setAttribute('class','rest'+(n.id===state.selectedId?' selected':''));rb.dataset.id=n.id;rb.style.cursor='pointer';const cx=x,cy=baseY+6;const r1=document.createElementNS(NS,'rect');r1.setAttribute('x',cx-3.2);r1.setAttribute('y',cy-11);r1.setAttribute('width',6.4);r1.setAttribute('height',7);r1.setAttribute('rx',1.6);r1.setAttribute('class','rest-glyph');const r2=document.createElementNS(NS,'rect');r2.setAttribute('x',cx-3.2);r2.setAttribute('y',cy+4);r2.setAttribute('width',6.4);r2.setAttribute('height',7);r2.setAttribute('rx',1.6);r2.setAttribute('class','rest-glyph');rb.append(r1,r2);const rd=document.createElementNS(NS,'text');rd.setAttribute('x',x+8);rd.setAttribute('y',cy+3);rd.setAttribute('class','rest-label');rd.textContent=(n.restKind==='breath'?'breath':'rest');rb.appendChild(rd);rb.addEventListener('mousedown',ev=>{ev.stopPropagation();selectNote(n.id);});rb.addEventListener('click',ev=>{ev.stopPropagation();selectNote(n.id);});rb.addEventListener('dblclick',ev=>{ev.stopPropagation();selectNote(n.id);openNoteEditor(n,ev.clientX,ev.clientY);});g.appendChild(rb);}svg.appendChild(g)}
 renderScoreOverlays(svg,p,measures,w,left,right,systemH,sysStart,sysEnd,mPerSystem);
 if(state.previewMidi!=null&&getNote()?._view){const n=getNote(),v=n._view,gh=document.createElementNS(NS,'ellipse');gh.setAttribute('cx',v.x);gh.setAttribute('cy',staffY(state.previewMidi,v.baseY));gh.setAttribute('rx','8');gh.setAttribute('ry','6');gh.setAttribute('class','ghost-head');svg.appendChild(gh)}const ph=document.createElementNS(NS,'line');ph.id='scorePlayhead';ph.setAttribute('class','playhead');svg.appendChild(ph);const bg=document.createElementNS(NS,'rect');bg.id='scorePlayBg';bg.setAttribute('class','playhead-bg');svg.insertBefore(bg,svg.firstChild);updatePlayhead()}
 function startDragNote(n,e){e.stopPropagation();state.dragNote=n;state.dragStartX=e.clientX;state.dragStartSample=n.startSample;window.addEventListener('mousemove',onDragNote);window.addEventListener('mouseup',endDragNote);}
@@ -575,6 +715,28 @@ function renderV54Meta(){
   }
   const kb=$('#keyBadge');if(kb)kb.textContent=proj.key||p.analysis?.key||'—';
 }
+function renderEvidence(){
+  const p=state.project,bx=$('#provenance'),tx=$('#evidenceText');
+  if(!bx||!tx)return;
+  bx.textContent='';
+  if(!p){tx.textContent='Run an analysis to see which engines produced this score.';return}
+  const m=p.melody||null, ly=p.lyricsInfo||p.lyricsInfo===null?p.lyricsInfo:null;
+  const pill=(label,cls)=>{const d=document.createElement('span');d.className='prov-pill '+(cls||'');d.textContent=label;bx.appendChild(d)};
+  if(m){
+    pill('pitch: '+(m.pitchBackend||'—'),m.pitchBackend==='yin'?'warn':'ok');
+    if(m.sheetsage&&m.sheetsage.available)pill('SheetSage2 ✓',(m.sheetsageAgreement!=null&&m.sheetsageAgreement>=.5)?'ok':'warn');
+    else if(m.sheetsage)pill('SheetSage2 ✗','err');
+    if(m.confidence_overlap!=null)pill('đồng thuận '+Math.round(m.confidence_overlap*100)+'%',m.confidence_overlap>=.6?'ok':'warn');
+  }
+  if(ly&&ly.source&&ly.source!=='none')pill('lời: '+ly.source+(ly.timed?' (có timing)':''),ly.source==='manual'?'warn':'ok');
+  if(p.lyricMethod)pill(p.lyricMethod,null);
+  const t=(m&&m.tier_counts)||{};
+  tx.textContent=[
+    m?`${m.noteCount??(p.notes||[]).length} note · ${m.slideCount||0} slide · ${m.vibratoCount||0} vibrato · ${m.repeatedCount||0} repeat · ${m.restCount||0} nghỉ`:'',
+    m?`Cần soát: ${(t.uncertain||0)+((t.probable)||0)} / ${p.notes.length}`:'',
+    (p.lyricWarnings&&p.lyricWarnings.length)?('⚠ '+p.lyricWarnings.slice(0,3).join(' · ')):''
+  ].filter(Boolean).join('\n');
+}
 function renderPageFoot(){
   const p=state.project;if(!p)return;
   const total=state._totalPages||1,page=state._page||0;
@@ -593,6 +755,62 @@ function renderPageFoot(){
 function renderScoreOverlays(svg,p,measures,w,left,right,systemH,sysStart,sysEnd,mPerSystem){
   const sr=p.source.sampleRate||44100;
   const sysTop=s=>55+(s-sysStart)*systemH;
+  /* ---- V5.5: section banners (structure from Sheet Sage 2 / heuristic) ---- */
+  for(const sec of ((p.project&&p.project.sections)||[])){
+    const mi=measures.findIndex(m=>sec.startSample>=m.startSample&&sec.startSample<m.endSample);
+    if(mi<0)continue;const sysAbs=Math.floor(mi/mPerSystem);
+    if(sysAbs<sysStart||sysAbs>=sysEnd)continue;
+    const x=sampleToX(sr,sec.startSample,measures,w,left,right);
+    const t=document.createElementNS(NS,'text');
+    t.setAttribute('x',Math.min(w-right-80,x));
+    t.setAttribute('y',sysTop(sysAbs-sysStart)+8);
+    t.setAttribute('class','section-label');
+    t.textContent=sec.label?sec.label.toUpperCase():'';
+    t.addEventListener('dblclick',ev=>{ev.stopPropagation();editSectionLabel(sec)});
+    svg.appendChild(t);
+  }
+  /* ---- V5.5: per-note expression marks ---- */
+  for(const n of p.notes){
+    if(!n._view||n.isRest)continue;
+    const v=n._view;const sysAbs=v.sysAbs;
+    if(sysAbs<sysStart||sysAbs>=sysEnd)continue;
+    const g=document.createElementNS(NS,'g');g.setAttribute('class','expr');
+    if(n.slideFromMidi!=null||n.kind==='slide'){
+      // straight glissando line from the start pitch to the target pitch
+      const x0=v.x-14,y0=staffY(Math.round(n.slideFromMidi??n.midi),v.baseY);
+      const x1=v.x,y1=staffY(n.midi,v.baseY);
+      const gl=document.createElementNS(NS,'line');
+      gl.setAttribute('x1',x0);gl.setAttribute('y1',y0);gl.setAttribute('x2',x1);gl.setAttribute('y2',y1);
+      gl.setAttribute('class','gliss');g.appendChild(gl);
+    }
+    if(n.scoop){
+      const sc=document.createElementNS(NS,'path');
+      sc.setAttribute('d',`M${v.x-16},${v.y+9} q8,-9 16,-9`);
+      sc.setAttribute('class','scoop');g.appendChild(sc);
+    }
+    if(n.repeated){
+      const rp=document.createElementNS(NS,'circle');
+      rp.setAttribute('cx',v.x-12);rp.setAttribute('cy',v.y+12);rp.setAttribute('r','2.2');
+      rp.setAttribute('class','repeat-dot');g.appendChild(rp);
+    }
+    if(n.vibratoCents>=22){
+      const vb=document.createElementNS(NS,'path');
+      vb.setAttribute('d',`M${v.x+14},${v.y-6} q3,-5 6,0 q3,5 6,0 q3,-5 6,0`);
+      vb.setAttribute('class','vibrato-mark');g.appendChild(vb);
+    }
+    if(n.tier&&n.tier!=='certain'){
+      const tb=document.createElementNS(NS,'circle');
+      tb.setAttribute('cx',v.x+13);tb.setAttribute('cy',v.y-14);tb.setAttribute('r','3');
+      tb.setAttribute('class','tier-dot tier-'+n.tier);g.appendChild(tb);
+    }
+    if(n.lyric2){
+      const l2=document.createElementNS(NS,'text');
+      l2.setAttribute('x',v.x);l2.setAttribute('y',v.baseY+96);
+      l2.setAttribute('class','lyric lyric-2');
+      l2.textContent=n.lyric2;g.appendChild(l2);
+    }
+    svg.appendChild(g);
+  }
   // Tempo labels (per-segment, from tempoMap) — double-click to edit BPM.
   for(const t of (p.project?.tempoMap||[])){
     const mi=measures.findIndex(m=>t.startSample>=m.startSample&&t.startSample<m.endSample);
@@ -710,6 +928,44 @@ function openInlineEditor(x,y,opts){
   };
 }
 /* ---- lyric editor popup (ref Songscription: chips + shortcuts) ---- */
+function editSectionLabel(sec){
+  if(!sec)return;
+  openInlineEditor(innerWidth/2-200,120,{title:'Nhãn cấu trúc',
+    fields:[{label:'Nhãn (intro/verse/chorus/bridge/solo/outro…)',key:'label',value:sec.label||'unknown'}],
+    hint:'Enter áp dụng · Esc hủy. Nhãn này đi vào MusicXML và bản in.',
+    onApply:v=>pushCommand('Edit section label',()=>{
+      const allowed=['intro','verse','pre-chorus','chorus','post-chorus','bridge','solo','outro','unknown'];
+      const lab=String(v.label||'').trim().toLowerCase();
+      sec.label=allowed.includes(lab)?lab:'unknown';
+    })});
+}
+function openNoteEditor(n,x,y){
+  if(!n)return;
+  if(n.isRest){
+    openInlineEditor(x,y,{title:'Ô nghỉ',
+      fields:[{label:'Loại',key:'restKind',value:n.restKind||'rest'}],
+      hint:'rest = nghỉ · breath = lấy hơi. Enter áp dụng, Esc hủy.',
+      onApply:v=>pushCommand('Edit rest',()=>{n.restKind=String(v.restKind||'rest').trim()||'rest'})});
+    return;
+  }
+  openInlineEditor(x,y,{title:'Thuộc tính nốt',
+    fields:[
+      {label:'Cao độ (MIDI)',key:'midi',value:String(n.midi)},
+      {label:'Lời (verse 1)',key:'lyric',value:n.lyric||''},
+      {label:'Lời (verse 2)',key:'lyric2',value:n.lyric2||''},
+      {label:'Mức chắc chắn (certain/probable/uncertain)',key:'tier',value:n.tier||'certain'}
+    ],
+    hint:'Enter áp dụng · Esc hủy · Delete xoá nốt.',
+    onApply:v=>pushCommand('Edit note',()=>{
+      const mi=parseInt(v.midi,10);
+      if(Number.isFinite(mi)&&mi>=0&&mi<=127)n.midi=mi;
+      n.lyric=String(v.lyric||'').trim();
+      n.lyric2=String(v.lyric2||'').trim();
+      const t=String(v.tier||'').trim().toLowerCase();
+      n.tier=['certain','probable','uncertain'].includes(t)?t:'certain';
+      n.source='USER_EDIT';
+    })});
+}
 function openLyricEditor(n,x,y){
   const el=ensureEditPopup();
   const doc=ensureLyricsDocument();
@@ -958,14 +1214,18 @@ function openTransposePopup(x,y){
 function projectToAnalysisResponse(){
   const p=state.project;
   return {
-    schema_version:2,server_version:'5.4.0',
+    schema_version:3,server_version:'5.5.0',
     source:{duration:p.source.duration||0,sampleRate:p.source.sampleRate||44100,channels:p.source.channels||1,codec:p.source.type||null,sha256:p.source.sha256||null},
     project:{title:p.project.title||'Untitled',subtitle:p.project.subtitle||'',composer:p.project.composer||'',lyricist:p.project.lyricist||'',tags:p.project.tags||[],meter:p.analysis.meter||'4/4',key:p.project.key||null,tempoMap:(p.project.tempoMap||[]).map(t=>({startSample:t.startSample,bpm:t.bpm})),chords:p.project.chords||[],dynamics:p.project.dynamics||[]},
     pipeline:{separator:'none',pitchEngine:'USER_EDIT',bpm:bpm(),bpmConfidence:p.analysis.bpmConfidence||0,meter:p.analysis.meter||'4/4',key:p.project.key||null,engineNote:'Edited in browser.'},
-    notes:p.notes.map(n=>({id:n.id,startSample:n.startSample,endSample:n.endSample,midi:n.midi,pitchCents:n.pitchCents||0,confidence:n.confidence??1,lyric:n.lyric||'',source:n.source||'USER_EDIT',velocity:n.velocity||80,channel:n.channel||0})),
+    notes:p.notes.map(n=>({id:n.id,startSample:n.startSample,endSample:n.endSample,midi:n.midi,pitchCents:n.pitchCents||0,confidence:n.confidence??1,lyric:n.lyric||'',source:n.source||'USER_EDIT',velocity:n.velocity||80,channel:n.channel||0,
+      tier:n.tier||'certain',reason:n.reason||'',vibratoCents:n.vibratoCents||0,vibratoRate:n.vibratoRate||0,
+      slideFromMidi:n.slideFromMidi??null,slideToMidi:n.slideToMidi??null,kind:n.kind||'note',scoop:!!n.scoop,repeated:!!n.repeated,
+      isRest:!!n.isRest,rawStartSample:n.rawStartSample??null,rawEndSample:n.rawEndSample??null,verse:n.verse||0})),
     quality:{draft_allowed:true,mean_confidence:.9,note_count:p.notes.length,low_confidence_count:0,voiced_seconds:p.source.duration||0},
     syllables:(p.syllables||[]).map(s=>({id:s.id,text:s.text,align_text:s.align_text||s.text,order:s.order||0,section:s.section||'',syllabic:s.syllabic||'single',elision:!!s.elision,extend:!!s.extend,vocalise:!!s.vocalise,needs_review:!!s.needs_review,note_id:s.note_id||null,unassigned:!!s.unassigned})),
-    lyric_warnings:p.lyricWarnings||[],unassigned_syllables:p.unassignedSyllables||[],lyric_method:p.lyricMethod||''
+    lyric_warnings:p.lyricWarnings||[],unassigned_syllables:p.unassignedSyllables||[],lyric_method:p.lyricMethod||'',
+    lyrics:p.lyricsInfo||null,melody:p.melody||null
   };
 }
 async function downloadFromServer(path,filename){
@@ -1061,7 +1321,7 @@ window.addEventListener('afterprint',()=>{
 /* Test hook (F-18): expose state + SSOT export builder so Playwright can
    assert real content (piano-roll blocks, export-after-edit, syllable
    sync) instead of only 'canvas present' / 'string present'. */
-window.__ss={get project(){return state.project},get state(){return state},projectToAnalysisResponse};
+window.__ss={get project(){return state.project},get state(){return state},projectToAnalysisResponse,applySessionResult,renderAll,renderEvidence,editSectionLabel,openNoteEditor};
 requestAnimationFrame(tick);renderAll();
 })();
 </script></body></html>

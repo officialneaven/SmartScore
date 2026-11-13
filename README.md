@@ -1,6 +1,36 @@
-# ScoreLocal V5.2 — self-diagnosing local engine
+# ScoreLocal V5.5 — self-diagnosing local engine
 
 This build fixes the V5.1 bootstrap failure path. It will not start the UI as if the engine were ready until Python, FFmpeg, Audio Separator, RMVPE and model weights pass preflight.
+
+## V5.5 in one screen
+
+**One file = one session**: open an audio file (a vocal stem or a clean single-voice
+recording), paste the lyrics or let Whisper transcribe them, and get one editable
+score on the same timeline — notes, rests, glides, vibrato, re-articulated notes,
+chords, structure and lyric verses — plus an **Evidence** panel that says which
+engine produced each part.
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+python -m uvicorn server:app --host 0.0.0.0 --port 8765
+#  → http://127.0.0.1:8765 → Open → tests/fixtures/vocal-phrase-v55.wav
+```
+
+Optional engines (chords, structure, automatic Vietnamese lyrics):
+
+```bash
+pip install -r requirements-sheetsage.txt
+python setup_optional_models.py --all        # Sheet Sage 2 (~2.8 GB, CC BY-NC) + Whisper small
+```
+
+- Everything runs locally. No audio leaves the machine.
+- Without those engines the app still produces a real score with the always-on
+  numpy YIN backend, and every note is marked `certain / probable / uncertain`
+  with the reason — see `V55-REPORT.md` for the measured numbers and the gaps.
+- CLI: `python benchmark_melody.py` (melody metrics), `python setup_optional_models.py --check`.
+
+The V5.2 design notes below still apply to the surrounding architecture.
 
 ## macOS Start
 ```bash

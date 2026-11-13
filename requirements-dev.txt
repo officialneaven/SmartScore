@@ -1,0 +1,5 @@
+# Test/QA only. Installs on a machine with no GPU and no model weights.
+-r requirements.txt
+pytest>=8,<9
+httpx>=0.27,<1
+uvicorn>=0.30,<1

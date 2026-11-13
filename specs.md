@@ -102,7 +102,8 @@ class AnalyzeResponse(BaseModel):
 - **Output**: 44.1 kHz float32 WAV per stem (in-memory, optional cache to ~/.scorelocal/cache/stems/)
 
 ### 4.2 Pitch Extraction — RMVPE
-- **Model**: mvpe.pt (360 MB)
+- **Model**: 
+mvpe.pt (360 MB)
 - **Input**: vocals stem only
 - **Hop size**: 160 samples (2.9 ms @ 44.1 kHz)
 - **Output**: F0 contour (Hz), voiced/unvoiced probability
@@ -437,3 +438,35 @@ One vocal stem + pasted lyrics → editable score like Songscription (ref: 4 scr
 | Undo/Redo | ✅ Present (Ctrl+Z/Y + buttons) | Was ❌ Missing in §6; drag operations now push proper pre-drag snapshots |
 
 **Known gaps (open, for QC/next round):** `/api/analyze` + `/api/analyze/stem` need RMVPE/BS-RoFormer — honestly 503 on this VM (no models); no vocal stem + lyric fixture from Danny yet (synth/MIDI fixtures only); lyrics overlap when notes are dense; mobile 390px overflows (workspace min 640px, pre-existing); Impeccable exit 2 with 59 findings, all pre-existing V5.3 debt (undersized 9–10.5px text, muted-text contrast) — V5.4 added 0 new findings.
+
+---
+
+## V5.5 Addendum (2026-11-13, cycle-smartscore-v55)
+
+Requirement from Danny: **mỗi 1 file = 1 session** (mỗi restart = 1 audio + 1
+sheet editable) → melody must actually be correct, and **Sheet Sage 2 +
+whisper-small-vietnamese-lyrics** must be in the pipeline so a demo exists.
+
+| Feature | Status (V5.5) | Evidence |
+|---|---|---|
+| Per-file session contract (`POST /api/session/analyze`, `session_id` = hash of the audio) | ✅ Done | `TestSession`, `TestSessionApi`; same file → same session id |
+| Melody reconstruction (segments → ornaments → repeats → rests → quantise) | ✅ Done | `melody_engine.py`, 15 tests, `benchmark_melody.py` |
+| Repeated-note re-articulation (RMS dip + onset, not pitch) | ✅ Done | `TestRepeatedNote` (F1 1.0 on the annotated phrase) |
+| Portamento as one `slide` event with from/to | ✅ Done | `TestSlides`, slide recall 1.0 |
+| Vibrato measured (`vibratoCents`, `vibratoRate`), not split into notes | ✅ Done | `TestVibrato` — 34 cents @ ~5.9 Hz on fixture |
+| Rests / breaths as editable entities, never consuming a syllable | ✅ Done | `TestRestsAndLyrics` |
+| Evidence tiers + reason per note, raw timing kept beside quantised | ✅ Done | `test_notes_carry_tier_and_reason`, `test_raw_timing_is_preserved_...` |
+| Pitch backends: YIN (always) → pYIN → RMVPE → Sheet Sage 2, degrade with reason | ✅ Done | `TestBackendResolution`, `/api/capabilities` |
+| Sheet Sage 2 in pipeline: chords, structure, key/tempo, ABC lyrics, melody cross-check | 🟡 Adapter done, model not installed on the VM | `TestSheetSageAdapter`, `TestAbcLyrics`; run `setup_optional_models.py --sheetsage` |
+| Whisper Vietnamese lyric transcription + time-based monotonic alignment (melisma, unassigned never dropped) | 🟡 Code done, checkpoint not cached on the VM | `TestLyricAlignment`; run `setup_optional_models.py --whisper` |
+| Editable V5.5 objects on the score (rests, section labels, tier/lyric fields) + Evidence panel | ✅ Done | `tests/fe-v55.mjs` 24/24 |
+| Exports carry rests + lyric verses + slide marks | ✅ Done | `TestExports` (MusicXML v3, MIDI SMF-1) |
+| **Annotated real-vocal benchmark set (specs §9.4 WP1)** | ☐ Not done | Only a synthesised fixture with known truth exists; no licensed vocal set has been annotated |
+| Sheet Sage 2 / Whisper executed on real audio | ☐ Not done | VM has no torch / no cached checkpoints |
+| Multi-verse lyrics builder (verse 2 across the whole score) | 🟡 Field + editor exist, no bulk UI |
+| F-20 project save/load to file, 58 typography/contrast findings | ☐ Out of scope this cycle (waiver F-15 still active) |
+
+Measured on `tests/fixtures/vocal-phrase-v55.wav` (YIN): note P/R/F1 = 1.00,
+onset MAE 16 ms, contour 100 %, slide recall 1.0, vibrato 34 cents @ 5.9 Hz,
+1 rest. Full write-up, including what these numbers do **not** prove:
+`V55-REPORT.md`.

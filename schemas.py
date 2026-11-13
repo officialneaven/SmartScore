@@ -46,6 +46,24 @@ class NoteEvent(BaseModel):
     createdAt: int = Field(default_factory=lambda: int(__import__('time').time() * 1000))
     updatedAt: int = Field(default_factory=lambda: int(__import__('time').time() * 1000))
 
+    # --- V5.5 expressive notation (specs.md §9.2a) -------------------------
+    tier: Literal['certain', 'probable', 'uncertain'] = Field(
+        default='certain',
+        description="Evidence tier: certain = corroborated/clean, probable = single "
+                    "backend, uncertain = review before trusting")
+    reason: str = Field(default='', description="Why the tier is what it is (short, human)")
+    vibratoCents: float = Field(default=0.0, ge=0.0, description="Measured vibrato depth (10-90 p2p cents)")
+    vibratoRate: float = Field(default=0.0, ge=0.0, description="Measured vibrato rate (Hz)")
+    slideFromMidi: Optional[float] = Field(default=None, description="Slide start pitch (glide into this note)")
+    slideToMidi: Optional[float] = Field(default=None, description="Slide target pitch")
+    kind: Literal['note', 'slide'] = Field(default='note', description="'slide' = portamento event")
+    scoop: bool = Field(default=False, description="Short glide into this note (belongs to it, not a note)")
+    repeated: bool = Field(default=False, description="Same pitch re-articulated after a dip (energy + onset evidence)")
+    isRest: bool = Field(default=False, description="Rest event (no sung pitch) — editable like any other entity")
+    rawStartSample: Optional[int] = Field(default=None, description="Pre-quantisation onset (expressive timing kept)")
+    rawEndSample: Optional[int] = Field(default=None, description="Pre-quantisation offset")
+    verse: int = Field(default=0, ge=0, description="0 = lyric line 1, 1 = line 2 (repeated melodies get their own words)")
+
     @field_validator('endSample')
     @classmethod
     def end_after_start(cls, v: int, info) -> int:
@@ -162,6 +180,7 @@ class ProjectMeta(BaseModel):
     tempoMap: list[TempoChange] = Field(default_factory=list, description="Bản đồ tempo thay đổi theo thời gian")
     chords: list[ChordSymbol] = Field(default_factory=list, description="Hợp âm trên khuông nhạc (V5.4)")
     dynamics: list[DynamicMark] = Field(default_factory=list, description="Dấu dynamics (V5.4)")
+    sections: list[SectionSpan] = Field(default_factory=list, description="Cấu trúc bài (V5.5, Sheet Sage 2)")
     createdAt: int = Field(default_factory=lambda: int(__import__('time').time() * 1000))
     updatedAt: int = Field(default_factory=lambda: int(__import__('time').time() * 1000))
 
@@ -170,9 +189,46 @@ class ProjectMeta(BaseModel):
 # Top-level response — same shape for all /api/analyze* endpoints
 # ---------------------------------------------------------------------------
 
+class LyricsInfo(BaseModel):
+    """V5.5: where the words came from and how sure we are (R8)."""
+    model_config = ConfigDict(extra='ignore')
+    source: Literal['whisper', 'sheetsage2', 'manual', 'none'] = 'none'
+    model: Optional[str] = None
+    language: str = 'vi'
+    text: str = ''
+    timed: bool = Field(default=False, description="True when the syllables carry real audio timing")
+    warnings: list[str] = Field(default_factory=list)
+
+
+class MelodyEvidence(BaseModel):
+    """V5.5: summary of the evidence the notes were reconstructed from.
+
+    Kept on the response so a reviewer can see *why* a note exists and which
+    backend produced it — specs.md §9.2a requires the raw evidence to stay
+    available next to the notation.
+    """
+    model_config = ConfigDict(extra='ignore')
+    pitchBackend: str = 'yin'
+    backendsAvailable: dict[str, bool] = Field(default_factory=dict)
+    frameHopSec: float = 0.01
+    voicedRatio: float = 0.0
+    segments: int = 0
+    slideCount: int = 0
+    vibratoCount: int = 0
+    repeatedCount: int = 0
+    scoopCount: int = 0
+    restCount: int = 0
+    uncertainCount: int = 0
+    tier_counts: dict[str, int] = Field(default_factory=dict)
+    sheetsage: dict = Field(default_factory=dict, description="Sheet Sage 2 summary (available/reason/chords/sections)")
+    sheetsageAgreement: Optional[float] = Field(default=None, description="Fraction of events Sheet Sage 2 corroborates")
+    qcBpmError: Optional[float] = Field(default=None, description="Self QCs: |bpm/2 - bpm| if half-time was likely")
+    warnings: list[str] = Field(default_factory=list)
+
+
 class AnalysisResponse(BaseModel):
     model_config = ConfigDict(extra='ignore')
-    schema_version: int = Field(default=2, description="Bump when response shape changes (v2: V5.4 lyrics/chords/dynamics)")
+    schema_version: int = Field(default=3, description="v3: V5.5 melody evidence, rests, chords from Sheet Sage 2, lyric provenance")
     source: AudioMeta
     project: Optional[ProjectMeta] = None
     pipeline: PipelineInfo
@@ -182,13 +238,27 @@ class AnalysisResponse(BaseModel):
     lyric_warnings: list[str] = Field(default_factory=list, description="V5.4: normalise/align warnings (dropped chars, repeats, melisma tail)")
     unassigned_syllables: list[str] = Field(default_factory=list, description="V5.4: syllable texts with no note left — review by hand, never dropped silently")
     lyric_method: Optional[str] = Field(default=None, description="V5.4: how lyrics were aligned (DRAFT time-based, no forced-aligner ML)")
+    session_id: Optional[str] = Field(default=None, description="V5.5: 1 file = 1 session id (hash of the audio)")
+    lyrics: Optional[LyricsInfo] = Field(default=None, description="V5.5: lyric provenance (whisper / sheetsage2 / manual)")
+    melody: Optional[MelodyEvidence] = Field(default=None, description="V5.5: melody reconstruction evidence")
     request_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    server_version: str = '5.4.0'
+    server_version: str = '5.5.0'
 
 
 # ---------------------------------------------------------------------------
 # Error response
 # ---------------------------------------------------------------------------
+
+class SectionSpan(BaseModel):
+    """V5.5: song structure on the score (intro/verse/chorus...)."""
+    model_config = ConfigDict(extra='ignore')
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    label: Literal['intro', 'verse', 'pre-chorus', 'chorus', 'post-chorus',
+                   'bridge', 'solo', 'outro', 'unknown'] = 'unknown'
+    startSample: int = Field(ge=0)
+    endSample: int = Field(ge=0)
+    confidence: float = Field(default=0.5, ge=0.0, le=1.0)
+
 
 class ErrorCode(str, Enum):
     INVALID_INPUT = 'INVALID_INPUT'
@@ -211,7 +281,7 @@ class ErrorResponse(BaseModel):
     message: str
     detail: Optional[str] = None
     request_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    server_version: str = '5.4.0'
+    server_version: str = '5.5.0'
 
 
 # ---------------------------------------------------------------------------
@@ -224,6 +294,11 @@ class HealthChecks(BaseModel):
     ffprobe: bool
     audio_separator: bool
     rmvpe: bool
+    # --- V5.5 capabilities (see /api/health.capabilities) -----------------
+    sheetsage: bool = Field(default=False, description="Sheet Sage 2 weights + deps present")
+    whisper: bool = Field(default=False, description="Vietnamese Whisper checkpoint cached")
+    yin: bool = Field(default=True, description="numpy YIN backend (always available)")
+    pitchBackend: str = Field(default='yin', description="Backend that will be used by default")
     onnxProviders: list[str] = Field(default_factory=list)
     torchVersion: Optional[str] = None
     cudaAvailable: bool = False

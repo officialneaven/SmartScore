@@ -1,0 +1,19 @@
+# SmartScore V5.5 — optional engines (Sheet Sage 2 + Vietnamese Whisper lyrics)
+# The app runs and produces a real score WITHOUT these; enabling them adds
+# chords, structure, a second opinion on the melody, and automatic lyrics.
+#
+#   pip install -r requirements-sheetsage.txt
+#   python setup_optional_models.py --all
+#
+# Licensing: Sheet Sage 2 / MERT weights are CC BY-NC 4.0 (non-commercial).
+# The Vietnamese lyric Whisper is fine-tuned from openai/whisper-small (MIT).
+
+# CPU builds work; for CUDA install torch/torchaudio from
+# https://download.pytorch.org/whl/cu121 first, then this file.
+torch>=2.1,<3
+torchaudio>=2.1,<3
+transformers>=4.44,<5
+huggingface_hub>=0.23,<1
+safetensors>=0.4,<1
+sentencepiece>=0.1.99,<1
+accelerate>=0.30,<2

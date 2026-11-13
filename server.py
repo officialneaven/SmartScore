@@ -1,12 +1,18 @@
 """
-ScoreLocal V5.3 — Multi-format Score Engine
+ScoreLocal V5.5 — Multi-format Score Engine
 ============================================
 
 Endpoints (all return AnalysisResponse, see schemas.py):
-  GET  /api/health           - engine readiness
+  GET  /api/health           - engine readiness + which engines are installed
+  GET  /api/capabilities     - Sheet Sage 2 / Whisper / pitch backends + how to enable
   POST /api/analyze          - audio file (wav/mp3/flac) → vocal separate → pitch → notes
   POST /api/analyze/stem     - pre-separated vocal stem → pitch → notes (faster, no separation)
+  POST /api/session/analyze  - V5.5 one-file-one-session: audio (stem or mix) →
+                               melody events + tiers + rests + lyrics (Whisper/Sheet Sage 2)
+                               + chords/sections (Sheet Sage 2) → editable score
   POST /api/analyze/midi     - MIDI file → notes directly (no ML)
+  POST /api/export/musicxml  - SSOT → MusicXML (rests, slides, lyric verses)
+  POST /api/export/midi      - SSOT → SMF Type 1
   GET  /api/openapi.json     - auto-generated schema
 
 All processing is 100% local. Audio never leaves the machine.
@@ -40,6 +46,10 @@ from schemas import (
 )
 from midi_parser import parse_midi
 from lyric_align import align_lyrics
+import pipeline_v55
+import pitch_backends
+import sheetsage_adapter
+import lyrics_aligner
 from export_musicxml import build_musicxml
 from export_midi import build_midi
 
@@ -49,8 +59,8 @@ MODELS = ROOT / 'models'
 WORK.mkdir(exist_ok=True)
 MODELS.mkdir(exist_ok=True)
 app = FastAPI(
-    title='ScoreLocal V5.4 Multi-format Engine',
-    version='5.4.0',
+    title='ScoreLocal V5.5 Multi-format Engine',
+    version='5.5.0',
     description='Local-first vocal transcription & sheet music workstation. WAV/MP3/MIDI → score.',
 )
 
@@ -426,20 +436,31 @@ def audio_pipeline(inp: Path, job: Path, skip_separation: bool = False,
 @app.get('/api/health', response_model=HealthResponse)
 def health():
     issues = []
+    have_backends = pitch_backends.available_backends()
+    ss_ok, _ss_reason = sheetsage_adapter.sheetsage_available()
+    wx_ok = lyrics_aligner.whisper_available()
     checks = HealthChecks(
         ffmpeg=have('ffmpeg'),
         ffprobe=have('ffprobe'),
         audio_separator=have_separator(),
         rmvpe=importlib.util.find_spec('rmvpe_onnx') is not None,
+        sheetsage=ss_ok,
+        whisper=wx_ok,
+        yin=True,
+        pitchBackend=pitch_backends.resolve_backend(),
         python=sys.version.split()[0],
         platform=platform.platform(),
     )
     if not checks.ffmpeg or not checks.ffprobe:
-        issues.append('FFmpeg/ffprobe missing')
+        # ffmpeg is only needed for mp3/m4a decoding; wav/flac decode with
+        # soundfile, so this is a capability warning, not a blocker (V5.5).
+        issues.append('FFmpeg/ffprobe missing (mp3/m4a decoding unavailable)')
     if not checks.audio_separator:
-        issues.append('audio-separator missing')
+        issues.append('audio-separator missing (mix separation unavailable; '
+                      'upload a pre-separated vocal stem instead)')
     if not checks.rmvpe:
-        issues.append('rmvpe-onnx missing')
+        issues.append(f'rmvpe-onnx missing (melody falls back to '
+                      f'{checks.pitchBackend})')
     try:
         import onnxruntime as ort
         checks.onnxProviders = ort.get_available_providers()
@@ -462,6 +483,101 @@ def health():
         issues=issues,
         checks=checks,
     )
+
+
+@app.get('/api/capabilities')
+def capabilities():
+    """What this install can do, and the exact command to enable the rest.
+
+    The UI shows this so "Sheet Sage 2 is not installed" is never a mystery
+    (specs.md V5.5 work package 7: evidence-based status, not claims).
+    """
+    backends = pitch_backends.available_backends()
+    ss_ok, ss_reason = sheetsage_adapter.sheetsage_available()
+    wx_ok = lyrics_aligner.whisper_available()
+    return {
+        'version': '5.5.0',
+        'pitchBackends': backends,
+        'pitchBackendDefault': pitch_backends.resolve_backend(),
+        'sheetsage2': {
+            'available': ss_ok,
+            'reason': ss_reason,
+            'model': sheetsage_adapter.SHEETSAGE_MODEL,
+            'provides': ['melody notes (cross-check)', 'chords', 'structure', 'ABC lead sheet', 'lyric syllables'],
+            'enable': 'pip install -r requirements-sheetsage.txt && python setup_optional_models.py --sheetsage',
+        },
+        'whisperLyrics': {
+            'available': wx_ok,
+            'model': lyrics_aligner.WHISPER_MODEL,
+            'language': 'vi',
+            'enable': 'pip install -r requirements-sheetsage.txt && python setup_optional_models.py --whisper',
+        },
+        'yin': {'available': True, 'note': 'numpy fallback, always on — the demo floor, not the accuracy target'},
+        'separator': {'available': have_separator(), 'note': 'only needed for full mixes (/api/analyze)'},
+    }
+
+
+@app.post('/api/session/analyze', response_model=AnalysisResponse)
+async def session_analyze(
+    audio: UploadFile = File(...),
+    lyrics: str = Form(''),
+    lyric_source: str = Form('auto'),
+    language: str = Form('vi'),
+    meter: str = Form('4/4'),
+    title: str = Form(''),
+    composer: str = Form(''),
+    pitch_backend: str = Form(''),
+    use_sheetsage: bool = Form(True),
+    use_whisper: bool = Form(True),
+    separation: str = Form('none'),
+):
+    """V5.5 — one file in, one editable score out (1 file = 1 session).
+
+    Unlike ``/api/analyze`` this endpoint never requires the vocal separator:
+    upload a pre-separated vocal stem (or a clean single-voice recording) and
+    the melody engine runs on it directly. Chords/structure and the Vietnamese
+    lyric transcript are added when Sheet Sage 2 / Whisper are installed; the
+    response always states which of those actually ran (``melody.sheetsage``,
+    ``lyrics.source``) and never silently substitutes a guess.
+    """
+    job = WORK / str(uuid.uuid4())
+    job.mkdir(parents=True)
+    suffix = Path(audio.filename or '.wav').suffix.lower() or '.wav'
+    inp = job / ('stem' + suffix)
+    inp.write_bytes(await audio.read())
+    opts = pipeline_v55.PipelineOptions(
+        prefer_backend=(pitch_backend or None),
+        lyrics=lyrics,
+        lyric_source=lyric_source,
+        language=language,
+        meter=meter or '4/4',
+        title=title or Path(audio.filename or '').stem,
+        composer=composer,
+        use_sheetsage=bool(use_sheetsage),
+        use_whisper=bool(use_whisper),
+        separation=separation or 'none',
+    )
+    try:
+        result = pipeline_v55.run_audio_pipeline(inp, opts)
+    except FileNotFoundError as e:
+        raise http_error(ErrorCode.INVALID_INPUT, str(e), 400)
+    except RuntimeError as e:
+        msg = str(e).lower()
+        code = ErrorCode.FFMPEG_MISSING if 'decode' in msg else ErrorCode.PITCH_FAILED
+        detail = f'{type(e).__name__}: {e}'
+        (job / 'engine_error.txt').write_text(detail, encoding='utf-8')
+        raise http_error(code, 'Session analysis failed', 503, detail)
+    except Exception as e:  # noqa: BLE001
+        detail = f'{type(e).__name__}: {e}'
+        (job / 'engine_error.txt').write_text(detail, encoding='utf-8')
+        raise http_error(ErrorCode.INTERNAL_ERROR, 'Session analysis failed', 503, detail)
+    if not result.response.notes:
+        raise http_error(ErrorCode.NO_VOICED_FRAMES,
+                         'No pitched notes were found in this file',
+                         422,
+                         'Try a vocal stem, check the level, or use the MIDI ' 
+                         'import endpoint for a symbolic file.')
+    return result.response
 
 
 @app.post('/api/analyze', response_model=AnalysisResponse)

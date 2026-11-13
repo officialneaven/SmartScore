@@ -29,14 +29,25 @@ def main():
       'rmvpe_python': mod('rmvpe_onnx'),
       'torch_python': mod('torch'),
       'onnxruntime_python': mod('onnxruntime'),
+      # --- V5.5: the melody engine runs without any of the above ----------
+      'yin_backend': True,
+      'sheetsage_deps': mod('torch') and mod('transformers'),
+      'whisper_deps': mod('transformers'),
     }
     issues=[]
     if not checks['ffmpeg'] or not checks['ffprobe']:
         issues.append('FFmpeg/ffprobe missing')
+    # V5.5: the separator is only needed for full mixes — a pre-separated
+    # vocal stem goes straight to the melody engine — so it is a capability
+    # note, not a blocker. The same applies to RMVPE: YIN is always available.
     if not checks['audio_separator_cli']:
-        issues.append('audio-separator CLI missing')
+        checks['separator_note'] = 'mix separation unavailable; use a vocal stem'
     if not checks['rmvpe_python']:
-        issues.append('rmvpe-onnx missing')
+        checks['pitch_note'] = 'rmvpe-onnx missing; melody uses the numpy YIN backend'
+    if not checks['sheetsage_deps']:
+        checks['sheetsage_note'] = 'chords/structure off; see setup_optional_models.py'
+    if not checks['whisper_deps']:
+        checks['whisper_note'] = 'automatic lyrics off; paste lyrics or see setup_optional_models.py'
     if system=='Darwin' and arch=='arm64' and mac:
         try:
             major=int(mac.split('.')[0])
