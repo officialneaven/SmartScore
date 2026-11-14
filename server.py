@@ -6,12 +6,17 @@ Endpoints (all return AnalysisResponse, see schemas.py):
   GET  /api/health           - engine readiness + which engines are installed
   GET  /api/capabilities     - Sheet Sage 2 / Whisper / pitch backends + how to enable
   POST /api/analyze          - audio file (wav/mp3/flac) → vocal separate → pitch → notes
+                               (V5.4 threshold segmenter; kept for mixes / old clients)
   POST /api/analyze/stem     - pre-separated vocal stem → pitch → notes (faster, no separation)
   POST /api/session/analyze  - V5.5 one-file-one-session: audio (stem or mix) →
-                               melody events + tiers + rests + lyrics (Whisper/Sheet Sage 2)
+                               melody events + tiers + rests + lyrics (Whisper / Sheet Sage 2)
                                + chords/sections (Sheet Sage 2) → editable score
   POST /api/analyze/midi     - MIDI file → notes directly (no ML)
-                                 (legacy path: V5.4 lyric aligner, not the V5.5 tiers)
+                               (legacy path: V5.4 lyric aligner, not the V5.5 tiers)
+  POST /api/analyze/sheetsage2 - audio → SheetSage2 (MERT-v2-FullSong) → melody + chords
+                               + key + beats + structure (local checkpoints in models/)
+  POST /api/analyze/whisper  - audio → Whisper-small Vietnamese → timed lyrics
+  POST /api/analyze/combined - SheetSage2 + Whisper combined → score + Vietnamese lyrics
   POST /api/export/musicxml  - SSOT → MusicXML (rests, slides, lyric verses)
   POST /api/export/midi      - SSOT → SMF Type 1
   GET  /api/openapi.json     - auto-generated schema
@@ -44,7 +49,12 @@ from schemas import (
     NoteEvent, AudioMeta, PipelineInfo, QualityMetrics,
     AnalysisResponse, ErrorResponse, HealthResponse, HealthChecks, ErrorCode,
     ProjectMeta, TempoChange, LyricSyllable,
+    SheetSage2Response, WhisperResponse, CombinedResponse,
+    SheetSage2Note, SheetSage2Chord, SheetSage2Key, SheetSage2Structure, SheetSage2Beat,
+    WhisperSegment, WhisperWord,
 )
+from sheetsage2_adapter import transcribe_audio as ss2_transcribe, SheetSage2Engine
+from whisper_adapter import transcribe_audio as whisper_transcribe, WhisperLyricsEngine
 from midi_parser import parse_midi
 from lyric_align import align_lyrics
 import pipeline_v55
@@ -480,12 +490,44 @@ def health():
             checks.mpsAvailable = bool(getattr(torch.backends, 'mps', None) and torch.backends.mps.is_available())
     except Exception:
         issues.append('PyTorch unavailable')
+    # Check SheetSage2 + Whisper engine availability (V5.4)
+    try:
+        from sheetsage2_adapter import SheetSage2Engine
+        _ss2 = SheetSage2Engine()
+        if not _ss2.available:
+            issues.append('SheetSage2 model not found')
+    except Exception:
+        issues.append('SheetSage2 unavailable')
+    try:
+        from whisper_adapter import WhisperLyricsEngine
+        _whisper = WhisperLyricsEngine()
+        if not _whisper.available:
+            issues.append('Whisper model not found')
+    except Exception:
+        issues.append('Whisper unavailable')
     return HealthResponse(
         ok=not issues,
         ready=not issues,
         issues=issues,
         checks=checks,
     )
+
+
+
+def _has_module(name: str) -> bool:
+    import importlib.util
+    try:
+        return importlib.util.find_spec(name) is not None
+    except Exception:
+        return False
+
+
+def _weights_present(path: Path) -> bool:
+    """True only for real weights — a Git LFS pointer file is ~130 bytes."""
+    try:
+        return path.exists() and path.stat().st_size > 10_000_000
+    except OSError:
+        return False
 
 
 @app.get('/api/capabilities')
@@ -502,18 +544,31 @@ def capabilities():
         'version': '5.5.0',
         'pitchBackends': backends,
         'pitchBackendDefault': pitch_backends.resolve_backend(),
+        # V5.5.1: the checkpoints ship in models/ (Git LFS). Say whether the
+        # *weights* are here separately from whether the runtime is installed,
+        # because those need different fixes (`git lfs pull` vs `pip install`).
         'sheetsage2': {
             'available': ss_ok,
             'reason': ss_reason,
+            'weightsPresent': _weights_present(ROOT / 'models' / 'sheetsage2' / 'model.safetensors'),
             'model': sheetsage_adapter.SHEETSAGE_MODEL,
             'provides': ['melody notes (cross-check)', 'chords', 'structure', 'ABC lead sheet', 'lyric syllables'],
-            'enable': 'pip install -r requirements-sheetsage.txt && python setup_optional_models.py --sheetsage',
+            'enable': ('git lfs pull && pip install -r requirements-sheetsage.txt'
+                       if not _weights_present(ROOT / 'models' / 'sheetsage2' / 'model.safetensors')
+                       else 'pip install -r requirements-sheetsage.txt'),
         },
         'whisperLyrics': {
             'available': wx_ok,
+            'reason': ('ready' if wx_ok else
+                       'transformers missing — pip install -r requirements-sheetsage.txt'
+                       if not _has_module('transformers') else
+                       'weights not usable — run `git lfs pull` (models/whisper)'),
+            'weightsPresent': _weights_present(ROOT / 'models' / 'whisper' / 'model.safetensors'),
             'model': lyrics_aligner.WHISPER_MODEL,
             'language': 'vi',
-            'enable': 'pip install -r requirements-sheetsage.txt && python setup_optional_models.py --whisper',
+            'enable': ('git lfs pull && pip install -r requirements-sheetsage.txt'
+                       if not _weights_present(ROOT / 'models' / 'whisper' / 'model.safetensors')
+                       else 'pip install -r requirements-sheetsage.txt'),
         },
         'yin': {'available': True, 'note': 'numpy fallback, always on — the demo floor, not the accuracy target'},
         'separator': {'available': have_separator(), 'note': 'only needed for full mixes (/api/analyze)'},
@@ -754,6 +809,125 @@ async def analyze_midi(
         unassigned_syllables=unassigned_texts,
         lyric_method=lyric_method,
     )
+
+
+# ---------------------------------------------------------------------------
+# V5.4 SheetSage2 + Whisper endpoints (parallel engines)
+# ---------------------------------------------------------------------------
+
+@app.post('/api/analyze/sheetsage2', response_model=SheetSage2Response)
+async def analyze_sheetsage2(
+    audio: UploadFile = File(...),
+    max_seconds: Optional[float] = Form(None),
+    preset: str = Form('default'),
+    melody_only: str = Form('false'),
+):
+    """SheetSage2 full lead-sheet transcription: melody + chords + key + beats + structure + ABC + MIDI."""
+    job = WORK / str(uuid.uuid4())
+    job.mkdir(parents=True)
+    safe_name = 'source' + Path(audio.filename or '.wav').suffix.lower()
+    inp = job / safe_name
+    data = await audio.read()
+    inp.write_bytes(data)
+    try:
+        return ss2_transcribe(
+            inp,
+            max_seconds=max_seconds,
+            preset=preset,
+            melody_only=(melody_only.lower() == 'true'),
+        )
+    except Exception as e:
+        detail = f'{type(e).__name__}: {e}'
+        (job / 'engine_error.txt').write_text(detail, encoding='utf-8')
+        # Audit: a Git LFS stub / missing torch is an install problem, not a
+        # crash — classify on the message the adapter actually produces.
+        msg = str(e).lower()
+        if any(k in msg for k in ('not found', 'lfs', 'torch', 'transformers',
+                                  'missing', 'unavailable')):
+            code = ErrorCode.MODEL_MISSING
+        else:
+            code = ErrorCode.INTERNAL_ERROR
+        raise http_error(code, 'SheetSage2 transcription failed', 503, detail)
+
+
+@app.post('/api/analyze/whisper', response_model=WhisperResponse)
+async def analyze_whisper(
+    audio: UploadFile = File(...),
+    chunk_length_s: int = Form(30),
+):
+    """Whisper-small Vietnamese lyrics transcription with word timestamps."""
+    job = WORK / str(uuid.uuid4())
+    job.mkdir(parents=True)
+    safe_name = 'source' + Path(audio.filename or '.wav').suffix.lower()
+    inp = job / safe_name
+    data = await audio.read()
+    inp.write_bytes(data)
+    try:
+        return whisper_transcribe(inp, chunk_length_s=chunk_length_s)
+    except Exception as e:
+        detail = f'{type(e).__name__}: {e}'
+        (job / 'engine_error.txt').write_text(detail, encoding='utf-8')
+        # Audit: a Git LFS stub / missing torch is an install problem, not a
+        # crash — classify on the message the adapter actually produces.
+        msg = str(e).lower()
+        if any(k in msg for k in ('not found', 'lfs', 'torch', 'transformers',
+                                  'missing', 'unavailable')):
+            code = ErrorCode.MODEL_MISSING
+        else:
+            code = ErrorCode.INTERNAL_ERROR
+        raise http_error(code, 'Whisper transcription failed', 503, detail)
+
+
+@app.post('/api/analyze/combined', response_model=CombinedResponse)
+async def analyze_combined(
+    audio: UploadFile = File(...),
+    max_seconds: Optional[float] = Form(None),
+    preset: str = Form('default'),
+    melody_only: str = Form('false'),
+    chunk_length_s: int = Form(30),
+):
+    """SheetSage2 music + Whisper Vietnamese lyrics combined into one SSOT response."""
+    job = WORK / str(uuid.uuid4())
+    job.mkdir(parents=True)
+    safe_name = 'source' + Path(audio.filename or '.wav').suffix.lower()
+    inp = job / safe_name
+    data = await audio.read()
+    inp.write_bytes(data)
+    try:
+        ss2 = ss2_transcribe(
+            inp, max_seconds=max_seconds, preset=preset,
+            melody_only=(melody_only.lower() == 'true'),
+        )
+        wp = whisper_transcribe(inp, chunk_length_s=chunk_length_s)
+
+        # Merge into CombinedResponse (SSOT)
+        return CombinedResponse(
+            source_name=ss2.source_name,
+            duration_seconds=ss2.duration_seconds,
+            sample_rate=ss2.sample_rate,
+            bpm=ss2.bpm,
+            meter=ss2.meter,
+            key=ss2.key,
+            melody_notes=ss2.melody_notes,
+            chord_changes=ss2.chord_changes,
+            key_changes=ss2.key_changes,
+            structure_sections=ss2.structure_sections,
+            beats=ss2.beats,
+            abc=ss2.abc,
+            midi=ss2.midi,
+            whisper_text=wp.text,
+            whisper_segments=wp.segments,
+            whisper_language=wp.language,
+            engine_note=(
+                'SheetSage2 + Whisper ran 100% locally. '
+                'Audio never uploaded to cloud.'
+            ),
+        )
+    except Exception as e:
+        detail = f'{type(e).__name__}: {e}'
+        (job / 'engine_error.txt').write_text(detail, encoding='utf-8')
+        code = ErrorCode.INTERNAL_ERROR
+        raise http_error(code, 'Combined transcription failed', 503, detail)
 
 
 # ---------------------------------------------------------------------------

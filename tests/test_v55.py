@@ -311,7 +311,12 @@ class TestSessionApi:
         r = client.get("/api/capabilities")
         assert r.status_code == 200
         body = r.json()
-        assert body["sheetsage2"]["enable"].startswith("pip install")
+        # V5.5.1: checkpoints are vendored (Git LFS), so the hint may also need
+        # `git lfs pull` first; either way it must name a runnable command.
+        en = body["sheetsage2"]["enable"]
+        assert "pip install -r requirements-sheetsage.txt" in en, en
+        assert "weightsPresent" in body["sheetsage2"]
+        assert "weightsPresent" in body["whisperLyrics"]
         assert body["whisperLyrics"]["model"]
         assert body["pitchBackends"]["yin"] is True
         assert body["sheetsage2"]["available"] in (True, False)
@@ -604,6 +609,106 @@ class TestAuditMismatches:
         assert all(n.tier in ("probable", "certain") for n in corroborated)
         assert [c.symbol for c in resp.project.chords] == ["Am"]
         assert [s.label for s in resp.project.sections] == ["verse"]
+
+
+# --------------------------------------------------------------- MODELS-5.5.1
+class TestVendoredModels:
+    """The checkpoints live in models/ via Git LFS (upstream f972d3f).
+
+    Two failure modes matter and both used to be invisible:
+    an unpulled clone gives a 130-byte *pointer* that passes a naive exists()
+    check, and a hard-coded developer path made the engine think the model was
+    somewhere on someone else's Windows disk.
+    """
+
+    def test_lfs_pointer_is_not_a_model(self, tmp_path):
+        import sheetsage2_adapter as ssa2
+        d = tmp_path / "sheetsage2"
+        d.mkdir()
+        (d / "config.json").write_text("{}")
+        (d / "model.safetensors").write_text(
+            "version https://git-lfs.github.com/spec/v1\noid sha256:deadbeef\nsize 228738564\n")
+        eng = ssa2.SheetSage2Engine(model_dir=d)
+        assert eng.available is False
+        assert "lfs" in eng.status_note.lower() or "PyTorch" in eng.status_note
+
+    def test_whisper_pointer_is_not_a_model(self, tmp_path):
+        import whisper_adapter as wa
+        d = tmp_path / "whisper"
+        d.mkdir()
+        (d / "config.json").write_text("{}")
+        (d / "model.safetensors").write_text(
+            "version https://git-lfs.github.com/spec/v1\noid sha256:deadbeef\nsize 563189936\n")
+        eng = wa.WhisperLyricsEngine(model_dir=d)
+        assert eng.available is False
+
+    def test_default_model_paths_point_inside_the_repo(self):
+        import sheetsage2_adapter as ssa2
+        import whisper_adapter as wa
+        root = Path(ssa2.__file__).resolve().parent
+        assert str(ssa2.SHEETSAGE2_DIR).startswith(str(root)), ssa2.SHEETSAGE2_DIR
+        assert str(wa.WHISPER_DIR).startswith(str(root)), wa.WHISPER_DIR
+        assert (root / "models").is_dir()
+
+    def test_capabilities_says_weights_vs_runtime(self):
+        pytest.importorskip("fastapi")
+        from fastapi.testclient import TestClient
+        import server
+        body = TestClient(server.app).get("/api/capabilities").json()
+        for key in ("sheetsage2", "whisperLyrics"):
+            assert isinstance(body[key]["weightsPresent"], bool)
+            assert body[key]["reason"]
+
+    def test_whisper_word_timings_come_from_timestamp_tokens(self):
+        # The transformers chunker returns "<|0.00|>Lần <|0.42|>đầu"; the old
+        # code read a "timestamp_words" key that never exists, so every lyric
+        # lost its word timing and fell back to even distribution.
+        import whisper_adapter as wa
+        words = wa._split_chunk_words({"text": "<|0.00|> Lần <|0.42|> đầu <|1.10|>"}, (0.0, 1.5))
+        assert [w["word"] for w in words] == ["Lần", "đầu"]
+        assert words[0]["start"] == 0.0 and abs(words[0]["end"] - 0.42) < 1e-6
+        assert abs(words[1]["end"] - 1.10) < 1e-6
+
+    def test_whisper_without_word_timings_distributes_honestly(self):
+        import whisper_adapter as wa
+        words = wa._split_chunk_words({"text": "Lần đầu gặp nhau"}, (0.0, 1.5))
+        assert len(words) == 4
+        assert words[0]["start"] == 0.0 and abs(words[-1]["end"] - 1.5) < 1e-6
+        assert all(b["start"] >= a["start"] for a, b in zip(words, words[1:]))
+
+
+# --------------------------------------------------------------- MODELS-CHECK
+class TestCheckModelsCli:
+    """check_models.py must tell a real checkpoint from an LFS stub."""
+
+    def test_reports_pointer_state_for_this_checkout(self):
+        import subprocess
+        import sys as _sys
+        root = Path(__file__).resolve().parent.parent
+        r = subprocess.run([_sys.executable, "check_models.py", "--json"],
+                           cwd=root, capture_output=True, text=True)
+        import json as _json
+        body = _json.loads(r.stdout)
+        assert body["models"], "expected the vendored models to be listed"
+        states = {m["path"]: m["state"] for m in body["models"]}
+        assert "models/sheetsage2/model.safetensors" in states
+        assert all(s in {"ok", "lfs-pointer", "missing", "size-mismatch", "sha-mismatch"}
+                   for s in states.values())
+        # exit code must agree with the reported state
+        assert (r.returncode == 0) == body["ok"]
+
+    def test_pointer_detection_is_not_size_only(self, tmp_path):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "check_models", Path(__file__).resolve().parent.parent / "check_models.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        stub = tmp_path / "model.safetensors"
+        stub.write_text("version https://git-lfs.github.com/spec/v1\noid sha256:x\nsize 228738564\n")
+        assert mod._is_pointer(stub) is True
+        real = tmp_path / "real.bin"
+        real.write_bytes(b"\0" * 2048)
+        assert mod._is_pointer(real) is False
 
 
 # ------------------------------------------------------------------ EXPORT-1

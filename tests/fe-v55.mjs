@@ -242,6 +242,40 @@ const bb = runPage("return [window.__ss.timeToBarBeat(0).label, window.__ss.time
 check('AUDIT-FE-6 bar.beat counts in 3/4',
   JSON.stringify(bb) === JSON.stringify(['1.1','3.1','5.1']), JSON.stringify(bb));
 
+// AUDIT-FE-7: the combined SheetSage2+Whisper path must align through the
+// monotonic, rest-aware rule (it used to take "nearest note by midpoint",
+// letting two words share a note and one melisma swallow three).
+const al = runPage(`
+  state.project.source.sampleRate=1000;
+  const notes=[
+    {id:'a',startSample:0,endSample:400,midi:57,confidence:.9},
+    {id:'r',startSample:400,endSample:600,midi:60,confidence:1,isRest:true},
+    {id:'b',startSample:600,endSample:1000,midi:62,confidence:.9},
+    {id:'c',startSample:1000,endSample:1400,midi:64,confidence:.9}
+  ];
+  state.project.notes=notes;
+  const words=[
+    {start:0,end:0.4,word:'Lần'},{start:0.6,end:0.8,word:'đầu'},
+    {start:0.8,end:1.0,word:'này'},{start:1.0,end:1.4,word:'xa'},
+    {start:1.5,end:1.9,word:'quá'}
+  ].map(w=>({text:w.word,align_text:w.word.toLowerCase(),order:0,
+             whisperStart:w.start,whisperEnd:w.end}));
+  const res=window.__ss.alignSyllablesMonotonic(notes,words,1000,0.4);
+  return {assigned:res.assigned.map(s=>[s.text,s.note_id]),
+          unassigned:res.unassigned.map(s=>s.text)};
+`);
+check('AUDIT-FE-7a each word gets its own note, rests skipped',
+  JSON.stringify(al.assigned) === JSON.stringify([['Lần','a'],['đầu','b'],['này','c']]),
+  JSON.stringify(al.assigned));
+check('AUDIT-FE-7b surplus word stays unassigned (never dropped)',
+  JSON.stringify(al.unassigned) === JSON.stringify(['xa','quá']), JSON.stringify(al.unassigned));
+check('AUDIT-FE-7c no note receives two syllables',
+  al.assigned.length === new Set(al.assigned.map(a=>a[1])).size);
+check('AUDIT-FE-7d whisper segment → word syllables keeps order',
+  JSON.stringify(runPage(`return window.__ss.whisperSegmentsToSyllables(
+    [{start:0,end:0.5,text:'Lần đầu',words:[{start:0,end:0.2,word:'Lần'},{start:0.2,end:0.5,word:'đầu'}]}]
+  ).map(s=>s.text);`)) === JSON.stringify(['Lần','đầu']));
+
 fs.writeFileSync(path.join(outDir, 'v55-fe.json'), JSON.stringify(results, null, 2));
 const failed = results.filter(r => !r.ok).length;
 console.log(`\n${results.length - failed}/${results.length} passed`);

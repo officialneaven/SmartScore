@@ -1,0 +1,212 @@
+[
+  {
+    "name": "page scripts load without throwing",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "#scoreSvg present",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "#provenance panel present",
+    "ok": true,
+    "detail": "V5.5 evidence panel"
+  },
+  {
+    "name": "#sessionPill present",
+    "ok": true,
+    "detail": "1 file = 1 session indicator"
+  },
+  {
+    "name": "notes applied from session response",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "session id surfaced in the ribbon",
+    "ok": true,
+    "detail": "session 412f6ed3"
+  },
+  {
+    "name": "chords from Sheet Sage 2 on the project",
+    "ok": true,
+    "detail": "[\"G\",\"Em\"]"
+  },
+  {
+    "name": "sections on the project",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "key from Sheet Sage 2",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "whisper provenance shown",
+    "ok": true,
+    "detail": "pitch: yinSheetSage2 ✓lời: whisper (có timing)whisper-time-aligned"
+  },
+  {
+    "name": "evidence panel mentions rest/vibrato counts",
+    "ok": true,
+    "detail": "5 note · 1 slide · 1 vibrato · 1 repeat · 1 nghỉ\nCần soát: 1 / 5"
+  },
+  {
+    "name": "score renders note groups",
+    "ok": true,
+    "detail": "5 groups"
+  },
+  {
+    "name": "rest entity rendered in the score",
+    "ok": true,
+    "detail": "1 rest(s)"
+  },
+  {
+    "name": "glissando line rendered for the slide",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "vibrato mark rendered",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "re-articulation dot rendered",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "scoop mark rendered",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "section label rendered",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "tier dots for non-certain notes",
+    "ok": true,
+    "detail": "2"
+  },
+  {
+    "name": "export payload schema_version 3",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "export payload includes the rest entity",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "export payload includes tier/reason",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "export payload includes melody evidence + lyrics",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "rest entity is mutable (no crash)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AUDIT-FE-1 server syllables survive the binder",
+    "ok": true,
+    "detail": "[\"Lần\",\"đầu\",\"\"]"
+  },
+  {
+    "name": "AUDIT-FE-1b unassigned syllable stays an entity",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AUDIT-FE-2a piano roll ignores rests",
+    "ok": true,
+    "detail": "3"
+  },
+  {
+    "name": "AUDIT-FE-2b rest still rendered on the staff",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AUDIT-FE-2c payload marks the rest, not a pitch",
+    "ok": true,
+    "detail": "note_count=3 rests=1"
+  },
+  {
+    "name": "AUDIT-FE-3 cancelling an inline note edit keeps the note intact",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AUDIT-FE-3b note edits are undoable as one command",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AUDIT-FE-4 rests alone do not fake a score",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AUDIT-FE-5a export honours the project meter",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AUDIT-FE-5b export writes real note types, not always eighth",
+    "ok": true,
+    "detail": "<type>quarter</type>,<type>half</type>"
+  },
+  {
+    "name": "AUDIT-FE-5c export contains the rest",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AUDIT-FE-5d export contains verse 1 and verse 2",
+    "ok": true,
+    "detail": "v1=true v2=true"
+  },
+  {
+    "name": "AUDIT-FE-5e export is well-formed enough to parse",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AUDIT-FE-6 bar.beat counts in 3/4",
+    "ok": true,
+    "detail": "[\"1.1\",\"3.1\",\"5.1\"]"
+  },
+  {
+    "name": "AUDIT-FE-7a each word gets its own note, rests skipped",
+    "ok": true,
+    "detail": "[[\"Lần\",\"a\"],[\"đầu\",\"b\"],[\"này\",\"c\"]]"
+  },
+  {
+    "name": "AUDIT-FE-7b surplus word stays unassigned (never dropped)",
+    "ok": true,
+    "detail": "[\"xa\",\"quá\"]"
+  },
+  {
+    "name": "AUDIT-FE-7c no note receives two syllables",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "AUDIT-FE-7d whisper segment → word syllables keeps order",
+    "ok": true,
+    "detail": ""
+  }
+]

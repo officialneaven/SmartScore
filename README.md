@@ -17,12 +17,24 @@ python -m uvicorn server:app --host 0.0.0.0 --port 8765
 #  → http://127.0.0.1:8765 → Open → tests/fixtures/vocal-phrase-v55.wav
 ```
 
-Optional engines (chords, structure, automatic Vietnamese lyrics):
+Optional engines (chords, structure, automatic Vietnamese lyrics) — the
+checkpoints now live in this repo under `models/` (Git LFS):
 
 ```bash
-pip install -r requirements-sheetsage.txt
-python setup_optional_models.py --all        # Sheet Sage 2 (~2.8 GB, CC BY-NC) + Whisper small
+git lfs install && git lfs pull              # fetch models/ (~0.8 GB: Sheet Sage 2 229 MB + Whisper-small 563 MB)
+pip install -r requirements-sheetsage.txt    # torch + transformers + safetensors
+python check_models.py                       # are the WEIGHTS real? (catches LFS stubs)
+python check_engine.py                       # is the RUNTIME ready? (torch/transformers/ffmpeg)
 ```
+
+`check_models.py` exists because a clone without `git lfs pull` still has
+`models/sheetsage2/model.safetensors` — a 130-byte pointer file. Both engines
+now detect that and say `run git lfs pull` instead of a torch stack trace.
+The UI has an engine selector (Auto · SheetSage2 · Whisper · Combined) so you
+can run either engine alone on the same file and compare.
+
+If you prefer the Hugging Face cache instead of `models/`:
+`python setup_optional_models.py --all` (~2.8 GB download, CC BY-NC).
 
 - Everything runs locally. No audio leaves the machine.
 - Without those engines the app still produces a real score with the always-on

@@ -98,6 +98,12 @@ text.lyric-2{fill:#5a6470}
         <option value="AUDIO">Auto (mix → vocals → notes)</option>
         <option value="STEM">Pre-separated vocal stem</option>
       </select>
+      <select id="importEngineSelect" class="btn" title="Transcription engine" style="padding:4px 8px">
+        <option value="AUTO">Auto — phiên V5.5 (melody + lời + hợp âm)</option>
+        <option value="SHEETSAGE2">SheetSage2 (melody + chords + structure)</option>
+        <option value="WHISPER">Whisper-small (Vietnamese lyrics)</option>
+        <option value="COMBINED">SheetSage2 + Whisper (combined)</option>
+      </select>
       <button class="btn" id="loadLastBtn"><svg class="svg-icon" viewBox="0 0 24 24"><path d="M3.5 6.5h6l2 2h9v9.5h-17z"/></svg> Recent</button>
     </div>
   </header>
@@ -114,7 +120,9 @@ text.lyric-2{fill:#5a6470}
       <div class="section"><h3>Source audio</h3><div class="meta" id="meta"><div>File</div><div>—</div><div>Duration</div><div>—</div><div>Sample rate</div><div>—</div><div>Channels</div><div>—</div><div>Bitrate</div><div>—</div><div>SHA-256</div><div>—</div></div></div>
       <div class="section"><h3>Draft analysis</h3><div class="field"><label><span>BPM</span><span id="bpmConfidence">detected</span></label><input id="bpmInput" type="number" min="40" max="240" step=".1" value="120"></div><div class="field"><label><span>Time signature</span></label><select id="meterInput"><option>4/4</option><option>3/4</option><option>6/8</option></select></div><div class="field"><label><span>Raw lyrics</span><span>SSOT-preserved</span></label><textarea id="lyricsInput" rows="9" placeholder="Paste structured lyrics. Sections, /, //, sustain marks and performance directives are preserved."></textarea></div><button class="btn" id="remapLyricsBtn">Parse + Align lyrics</button></div>
       <div class="section"><h3>Project info</h3><div class="field"><label><span>Title</span></label><input id="projTitle" type="text" placeholder="Tên bài hát"></div><div class="field"><label><span>Composer / Artist</span></label><input id="projComposer" type="text" placeholder="Tác giả"></div><div class="field"><label><span>Tags</span><span>comma-separated</span></label><input id="projTags" type="text" placeholder="pop, ballad, V-pop"></div></div>
-      <div class="section"><h3>Tempo map</h3><div id="tempoMapList"></div><div class="field" style="margin-top:6px"><label><span>Add tempo change</span><span>(sample → BPM)</span></label><input id="tempoStartSample" type="number" placeholder="start sample" style="width:48%"><input id="tempoBpm" type="number" min="40" max="400" step=".1" placeholder="BPM" style="width:48%"></div><button class="btn" id="addTempoBtn" style="width:100%">+ Add tempo change</button></div>
+      <div class="section"><h3>Tempo map</h3><div id="tempoMapList"></div><div class="field" style="margin-top:6px"><label><span>Add tempo change</span><span>(sample → BPM)</span></label><input id="tempoStartSample" type="number" placeholder="start sample" style="width:48%"><input id="tempoBpm" type="number" min="40" max="400" step=".1" placeholder="BPM" style="width:48%"></div>
+      <div class="section"><h3>Detected chords (SheetSage2)</h3><div id="chordsList" style="max-height:120px;overflow-y:auto;font-size:10px"></div></div>
+      <div class="section"><h3>Structure (SheetSage2)</h3><div id="structureList" style="max-height:100px;overflow-y:auto;font-size:10px"></div></div><button class="btn" id="addTempoBtn" style="width:100%">+ Add tempo change</button></div>
       <div class="section"><h3>Lyrics structure</h3><div class="small" id="lyricsStats">No lyrics parsed.</div><div class="lyrics-nav" id="lyricsNav" style="margin-top:8px"></div></div>
       <div class="section"><h3>Evidence (V5.5)</h3><div class="provenance" id="provenance"></div><div class="small" id="evidenceText">Run an analysis to see which engines produced this score.</div><div class="tier-legend"><span><i style="background:#b3261e"></i>chắc chắn</span><span><i style="background:#b0742a"></i>nên soát</span><span><i style="background:#8a939e"></i>chắc</span></div></div>
       <div class="section"><h3>Analysis pipeline</h3><div class="small" id="pipelineText">Waiting for audio.</div><div class="small" style="margin-top:6px;color:#7b8492">V5 accuracy mode: localhost only · BS-RoFormer → RMVPE → note segmentation → beat quantization. No cloud upload.</div><div class="progress" style="margin-top:8px"><i id="progressBar"></i></div></div>
@@ -278,6 +286,52 @@ async function importAudio(file){
                       (mode==='STEM' ? 'Analyzing pre-separated vocal stem…' : 'Sending bytes to localhost analysis worker…');
   setProgress(7, progressMsg);
 
+  const engineMode = ($('#importEngineSelect')?.value) || 'AUTO'; // AUTO|SHEETSAGE2|WHISPER|COMBINED
+
+  // ---- Explicit engine choice: Sheet Sage 2 / Whisper / combined --------
+  // AUTO keeps the V5.5 session path below (melody + lyrics + harmony in one
+  // call). These three hit the V5.4 endpoints that expose one engine at a time,
+  // which is what you want when comparing engines on the same file.
+  if(!isMidi && engineMode !== 'AUTO'){
+    try{
+      const fd = new FormData();
+      fd.append('audio', file, file.name);
+      let endpoint = '/api/analyze/sheetsage2';
+      if(engineMode === 'WHISPER'){ endpoint = '/api/analyze/whisper'; fd.append('chunk_length_s','30'); }
+      else if(engineMode === 'COMBINED'){ endpoint = '/api/analyze/combined';
+        fd.append('max_seconds',''); fd.append('preset','default');
+        fd.append('melody_only','false'); fd.append('chunk_length_s','30'); }
+      setProgress(20, engineMode === 'SHEETSAGE2' ? 'SheetSage2 (MERT-v2-FullSong)…'
+                    : engineMode === 'WHISPER' ? 'Whisper-small (tiếng Việt)…'
+                    : 'SheetSage2 + Whisper…');
+      const resp = await fetch(endpoint,{method:'POST',body:fd});
+      if(!resp.ok){
+        let msg = `${engineMode} unavailable`;
+        try{ const j = await resp.json();
+          msg = j.detail && typeof j.detail === 'object'
+            ? `${j.detail.error||'ERROR'}: ${j.detail.message||''}` : (j.detail||msg);
+        }catch{}
+        throw new Error(msg);
+      }
+      const r = await resp.json();
+      if(engineMode === 'SHEETSAGE2') applySheetSage2Result(r);
+      else if(engineMode === 'WHISPER') applyWhisperResult(r);
+      else applyCombinedResult(r);
+      renderAll(); await saveProject();
+      setProgress(100, `${engineMode} · ${state.project.notes.filter(n=>!n.isRest).length} nốt · ${(state.project.syllables||[]).length} âm tiết`);
+      toast(`${engineMode} xong`);
+      return;
+    }catch(err){
+      state.project.status='ENGINE_REQUIRED';
+      state.project.analysis.engine=engineMode;
+      state.project.analysis.engineNote=String(err.message||err);
+      renderAll(); await saveProject();
+      setProgress(0,'Engine: '+String(err.message||err));
+      toast('Engine: '+String(err.message||err));
+      return;
+    }
+  }
+
   // ---- V5.5 primary path: /api/session/analyze for any audio/stem ----
   if(!isMidi){
     setProgress(9, mode==='STEM'
@@ -348,90 +402,7 @@ async function importAudio(file){
     }
     const result=await resp.json();
 
-    // V5.3 response shape: {schema_version, source, pipeline: {bpm, bpmConfidence, meter, key, pitchEngine, separator, engineNote}, notes, quality}
-    // V5.2 response shape: {source, analysis: {detectedBpm, bpmConfidence, meter, ...}, notes, quality}
-    // Handle BOTH for backward compat
-    const src = result.source || {};
-    const pipe = result.pipeline || result.analysis || {};
-    const engine = (pipe.pitchEngine && pipe.separator)
-      ? `${pipe.pitchEngine} + ${pipe.separator}`
-      : (pipe.engine || 'local');
-
-    state.project.analysis = {
-      ...state.project.analysis,
-      detectedBpm: pipe.bpm ?? pipe.detectedBpm ?? 120,
-      bpmConfidence: pipe.bpmConfidence ?? 0,
-      meter: pipe.meter || '4/4',
-      key: pipe.key || null,
-      pitchEngine: pipe.pitchEngine,
-      separator: pipe.separator,
-      engine,
-      engineNote: pipe.engineNote || ''
-    };
-    state.project.source = {
-      ...state.project.source,
-      ...src,
-      // For MIDI without audio buffer, derive duration from notes if not provided
-      duration: src.duration || duration || (result.notes?.length
-        ? Math.max(...result.notes.map(n => n.endSample)) / (src.sampleRate || 44100)
-        : 0)
-    };
-    // Map project metadata (composer, tags, title, tempoMap) from backend
-    if (result.project) {
-      state.project.project = {
-        ...state.project.project,
-        title: result.project.title || state.project.project.title,
-        subtitle: result.project.subtitle || state.project.project.subtitle || '',
-        composer: result.project.composer || state.project.project.composer,
-        lyricist: result.project.lyricist || state.project.project.lyricist || '',
-        tags: result.project.tags || state.project.project.tags,
-        meter: result.project.meter || state.project.project.meter,
-        key: result.project.key || state.project.project.key,
-        tempoMap: result.project.tempoMap || state.project.project.tempoMap,
-        chords: result.project.chords || state.project.project.chords || [],
-        dynamics: result.project.dynamics || state.project.project.dynamics || [],
-        sections: result.project.sections || state.project.project.sections || []
-      };
-    }
-    // V5.5: keep the evidence next to the score (specs.md §9.2a) so the
-    // sidebar can show which backend produced each note and what needs review.
-    state.project.melody = result.melody || null;
-    state.project.lyricsInfo = result.lyrics || null;
-    state.project.evidence = {
-      pitchBackend: result.melody?.pitchBackend || result.pipeline?.pitchEngine || '',
-      sheetsage: result.melody?.sheetsage || null,
-      sheetsageAgreement: result.melody?.sheetsageAgreement ?? null,
-      backendsAvailable: result.melody?.backendsAvailable || null
-    };
-    $('#projTitle').value = state.project.project.title;
-    $('#projComposer').value = state.project.project.composer;
-    $('#projTags').value = state.project.project.tags?.join(', ') || '';
-    state.project.notes = (result.notes || []).map(n => ({
-      ...n,
-      id: n.id || uuid(),
-      source: n.source || (isMidi ? 'MIDI_IMPORT' : (mode==='STEM' ? 'STEM_ANALYSIS' : 'AI_DRAFT')),
-      lyricSyllableId: null
-    }));
-    state.project.syllables = (result.syllables || []).map(s => ({...s, id: s.id || uuid()}));
-    state.project.lyricWarnings = result.lyric_warnings || [];
-    state.project.unassignedSyllables = result.unassigned_syllables || [];
-    state.project.lyricMethod = result.lyric_method || '';
-    state.project.status = result.quality?.draft_allowed === false ? 'REVIEW_REQUIRED' : 'AI_DRAFT';
-    state.project.melody = result.melody || null;
-    state.project.lyricsInfo = result.lyrics || null;
-    state.project.evidence = {
-      pitchBackend: result.melody?.pitchBackend || result.pipeline?.pitchEngine || '',
-      sheetsage: result.melody?.sheetsage || null,
-      sheetsageAgreement: result.melody?.sheetsageAgreement ?? null
-    };
-    $('#bpmInput').value = (state.project.analysis.detectedBpm || 120).toFixed(1);
-    setProgress(90, 'Binding structured lyrics to draft…');
-    // Audit fix: this path used to call mapLyrics(false) (the V5.4 naive
-    // syllable[i] -> note[i] mapping) AFTER storing the server's alignment,
-    // which silently overwrote the time-based SSOT — melisma, unassigned
-    // words and whisper timings were lost on every legacy read. The server
-    // syllables are now the only lyric truth on both paths.
-    bindSyllablesToNotes();
+    applyAnalysisResult(result, isMidi, mode);
     renderAll(); await saveProject();
 
     const inputLabel = isMidi ? 'MIDI' : (mode==='STEM' ? 'stem' : 'audio');
@@ -512,6 +483,177 @@ function setLyricForNote(n,text){const doc=ensureLyricsDocument();let syl=n.lyri
 /* V5.5 audit: ONE binder from server syllables (SSOT) onto notes, used by
    both /api/session/analyze and the legacy endpoints. A note whose syllable is
    unassigned/melisma keeps its text empty but the syllable entity survives. */
+function applyAnalysisResult(result, isMidi, mode){
+// V5.3 response shape: {schema_version, source, pipeline: {bpm, bpmConfidence, meter, key, pitchEngine, separator, engineNote}, notes, quality}
+// V5.2 response shape: {source, analysis: {detectedBpm, bpmConfidence, meter, ...}, notes, quality}
+// Handle BOTH for backward compat
+const src = result.source || {};
+const pipe = result.pipeline || result.analysis || {};
+const engine = (pipe.pitchEngine && pipe.separator)
+  ? `${pipe.pitchEngine} + ${pipe.separator}`
+  : (pipe.engine || 'local');
+
+state.project.analysis = {
+  ...state.project.analysis,
+  detectedBpm: pipe.bpm ?? pipe.detectedBpm ?? 120,
+  bpmConfidence: pipe.bpmConfidence ?? 0,
+  meter: pipe.meter || '4/4',
+  key: pipe.key || null,
+  pitchEngine: pipe.pitchEngine,
+  separator: pipe.separator,
+  engine,
+  engineNote: pipe.engineNote || ''
+};
+state.project.source = {
+  ...state.project.source,
+  ...src,
+  // For MIDI without audio buffer, derive duration from notes if not provided
+  duration: src.duration || duration || (result.notes?.length
+    ? Math.max(...result.notes.map(n => n.endSample)) / (src.sampleRate || 44100)
+    : 0)
+};
+// Map project metadata (composer, tags, title, tempoMap) from backend
+if (result.project) {
+  state.project.project = {
+    ...state.project.project,
+    title: result.project.title || state.project.project.title,
+    subtitle: result.project.subtitle || state.project.project.subtitle || '',
+    composer: result.project.composer || state.project.project.composer,
+    lyricist: result.project.lyricist || state.project.project.lyricist || '',
+    tags: result.project.tags || state.project.project.tags,
+    meter: result.project.meter || state.project.project.meter,
+    key: result.project.key || state.project.project.key,
+    tempoMap: result.project.tempoMap || state.project.project.tempoMap,
+    chords: result.project.chords || state.project.project.chords || [],
+    dynamics: result.project.dynamics || state.project.project.dynamics || [],
+    sections: result.project.sections || state.project.project.sections || []
+  };
+}
+// V5.5: keep the evidence next to the score (specs.md §9.2a) so the
+// sidebar can show which backend produced each note and what needs review.
+state.project.melody = result.melody || null;
+state.project.lyricsInfo = result.lyrics || null;
+state.project.evidence = {
+  pitchBackend: result.melody?.pitchBackend || result.pipeline?.pitchEngine || '',
+  sheetsage: result.melody?.sheetsage || null,
+  sheetsageAgreement: result.melody?.sheetsageAgreement ?? null,
+  backendsAvailable: result.melody?.backendsAvailable || null
+};
+$('#projTitle').value = state.project.project.title;
+$('#projComposer').value = state.project.project.composer;
+$('#projTags').value = state.project.project.tags?.join(', ') || '';
+state.project.notes = (result.notes || []).map(n => ({
+  ...n,
+  id: n.id || uuid(),
+  source: n.source || (isMidi ? 'MIDI_IMPORT' : (mode==='STEM' ? 'STEM_ANALYSIS' : 'AI_DRAFT')),
+  lyricSyllableId: null
+}));
+state.project.syllables = (result.syllables || []).map(s => ({...s, id: s.id || uuid()}));
+state.project.lyricWarnings = result.lyric_warnings || [];
+state.project.unassignedSyllables = result.unassigned_syllables || [];
+state.project.lyricMethod = result.lyric_method || '';
+state.project.status = result.quality?.draft_allowed === false ? 'REVIEW_REQUIRED' : 'AI_DRAFT';
+state.project.melody = result.melody || null;
+state.project.lyricsInfo = result.lyrics || null;
+state.project.evidence = {
+  pitchBackend: result.melody?.pitchBackend || result.pipeline?.pitchEngine || '',
+  sheetsage: result.melody?.sheetsage || null,
+  sheetsageAgreement: result.melody?.sheetsageAgreement ?? null
+};
+$('#bpmInput').value = (state.project.analysis.detectedBpm || 120).toFixed(1);
+setProgress(90, 'Binding structured lyrics to draft…');
+// Audit fix: this path used to call mapLyrics(false) (the V5.4 naive
+// syllable[i] -> note[i] mapping) AFTER storing the server's alignment,
+// which silently overwrote the time-based SSOT — melisma, unassigned
+// words and whisper timings were lost on every legacy read. The server
+// syllables are now the only lyric truth on both paths.
+bindSyllablesToNotes();
+}
+
+
+/* ---- Sheet Sage 2 / Whisper / combined result handlers -------------------
+   These back the explicit engine selector (importEngineSelect). They all end
+   at the same place: state.project.notes + state.project.syllables, so the
+   score, exports and Evidence panel behave identically whichever engine ran.
+   Audit: the combined path used to align by "nearest note midpoint", which let
+   two words share one note; it now uses alignSyllablesMonotonic(). */
+function applySheetSage2Result(r){
+  const p=state.project;
+  p.source={...p.source,duration:r.duration_seconds||p.source.duration,
+    sampleRate:r.sample_rate||24000,channels:1,codec:'sheetsage2',
+    bitrateKbps:null,bitDepth:null};
+  p.project={...p.project,
+    title:(r.source_name||'').replace(/\.[^.]+$/,'')||p.project.title,
+    meter:r.meter||'4/4',key:r.key||'C',
+    tempoMap:[{startSample:0,bpm:r.bpm||120,updatedAt:Date.now()}],
+    chords:(r.chord_changes||[]).map(c=>({id:uuid(),startSample:c.startSample,symbol:c.symbol})),
+    structure_sections:(r.structure_sections||[]).map(x=>({startSample:x.startSample,section:x.section,label:x.section})),
+    dynamics:[]};
+  p.analysis={...p.analysis,detectedBpm:r.bpm||120,bpmConfidence:r.bpm_confidence||0,
+    meter:r.meter||'4/4',key:r.key||'C',pitchEngine:'SheetSage2 (MERT-v2-FullSong)',
+    engine:'SheetSage2 (MERT-v2-FullSong)',engineNote:r.engine_note||'SheetSage2 ran 100% locally.'};
+  p.status='AI_DRAFT';
+  p.melody={pitchBackend:'sheetsage2',
+    sheetsage:{engine:r.engine,vocalNoteCount:r.vocal_note_count||0,
+      instrumentalNoteCount:r.instrumental_note_count||0,elapsedSeconds:r.elapsed_seconds||0},
+    sheetsageAgreement:null};
+  p.evidence={pitchBackend:'sheetsage2',sheetsage:p.melody.sheetsage,sheetsageAgreement:null};
+  // Nothing on this path measured vibrato/slides, so no note may claim "certain".
+  p.notes=(r.melody_notes||[]).map((n,idx)=>({id:uuid(),
+    startSample:n.startSample,endSample:n.endSample,midi:n.midi,pitchCents:0,
+    confidence:n.confidence??0.8,lyric:'',
+    source:n.source==='vocal'?'SHEETSAGE2_VOCAL':'SHEETSAGE2_INST',
+    velocity:80,channel:n.track||0,tier:'probable',
+    reason:'Sheet Sage 2 transcription (no vibrato/slide analysis on this path)',
+    createdRevision:1,order:idx,isRest:false,lyricSyllableId:null}))
+    .sort((a,b)=>a.startSample-b.startSample);
+  p.syllables=[];p.lyricWarnings=[];p.unassignedSyllables=[];p.lyricMethod='sheetsage2-melody-only';
+  if(p.lyricsDocument)stripAttachedNoteIds(p.lyricsDocument,null);
+  $('#bpmInput').value=(p.analysis.detectedBpm||120).toFixed(1);
+  if($('#meterInput'))$('#meterInput').value=p.analysis.meter;
+  $('#projTitle').value=p.project.title;$('#projComposer').value='';$('#projTags').value='';
+}
+
+function applyWhisperResult(r){
+  const p=state.project;
+  p.source={...p.source,duration:r.duration_seconds||p.source.duration,
+    sampleRate:r.sample_rate||16000,channels:1,codec:'whisper',bitrateKbps:null,bitDepth:null};
+  p.project={...p.project,title:(r.source_name||'').replace(/\.[^.]+$/,'')||p.project.title};
+  p.analysis={...p.analysis,pitchEngine:null,engine:'Whisper-small (Vietnamese lyrics)',
+    engineNote:r.engine_note||'Whisper ran 100% locally.'};
+  p.status='AI_DRAFT';
+  p.notes=[];                       // no melody on this path — say so, don't fake it
+  p.syllables=whisperSegmentsToSyllables(r.segments||[]).map((s,i)=>({
+    id:uuid(),text:s.text,align_text:s.align_text,order:i,section:'',
+    syllabic:'single',elision:false,extend:false,vocalise:false,
+    needs_review:true,note_id:null,unassigned:true}));
+  p.unassignedSyllables=p.syllables.map(s=>s.text);
+  p.lyricWarnings=['Whisper returned lyrics only (no melody on this path) — run the session analysis to align them to notes'];
+  p.lyricMethod='whisper-word-timestamps';
+  bindSyllablesToNotes();
+  $('#bpmInput').value='120';
+  $('#projTitle').value=p.project.title;$('#projComposer').value='';$('#projTags').value='';
+  renderLyricsNav();
+}
+
+function applyCombinedResult(r){
+  const p=state.project;
+  applySheetSage2Result(r);          // music first
+  p.analysis.engine='SheetSage2 + Whisper (combined)';
+  p.analysis.engineNote='SheetSage2 + Whisper ran 100% locally. Audio never uploaded.';
+  p.lyricMethod='whisper-word-timestamps';
+  const sr=p.source.sampleRate||24000;
+  const seq=whisperSegmentsToSyllables(r.whisper_segments||[]);
+  const res=alignSyllablesMonotonic(p.notes,seq,sr,medianDur(p.notes,sr));
+  const byId=new Map(p.notes.map(n=>[n.id,n]));
+  p.syllables=res.assigned.map(s=>({...s,id:uuid()}));
+  p.unassignedSyllables=res.unassigned.map(s=>s.text);
+  p.lyricWarnings=res.warnings;
+  for(const s of p.syllables){const n=byId.get(s.note_id||'');if(n){n.lyric=s.text;n.lyricSyllableId=s.id}}
+  bindSyllablesToNotes();
+  renderLyricsNav();
+}
+
 function bindSyllablesToNotes(){
   const p=state.project;if(!p)return;
   const syls=p.syllables||[];
@@ -546,6 +688,77 @@ function bindSyllablesToNotes(){
   p.lyricsText=p.lyricsText||(p.lyricsInfo?.text||'');
 }
 function mapLyrics(commit=true){if(!state.project)return;const text=$('#lyricsInput').value;const apply=()=>{state.project.lyricsText=text;state.project.lyricsDocument=parseLyrics(text);const sung=state.project.lyricsDocument.syllables.filter(s=>s.kind!=='PLACEHOLDER');for(const s of state.project.lyricsDocument.syllables)s.attachedNoteIds=[];state.project.notes.forEach((n,i)=>{const syl=sung[i]||null;n.lyricSyllableId=syl?.id||null;n.lyric=syl?.text||'';if(syl)syl.attachedNoteIds.push(n.id)})};if(commit)pushCommand('Parse + align lyrics',apply);else apply()}
+/* ---- whisper → syllables → notes (one implementation for the UI) --------
+   Audit: the combined-result path used to pick "nearest note by midpoint",
+   which let two words land on one note and one melisma swallow three. This is
+   the same rule the server's aligner uses: rests are skipped, words keep
+   document order, and a note takes at most one syllable. */
+function medianDur(notes,sr){
+  const d=(notes||[]).filter(n=>!n.isRest).map(n=>(n.endSample-n.startSample)/sr).sort((a,b)=>a-b);
+  return d.length?d[Math.floor(d.length/2)]:0.3;
+}
+function whisperSegmentsToSyllables(segments){
+  const out=[];
+  for(const seg of (segments||[])){
+    const words=(seg.words&&seg.words.length)?seg.words:[];
+    if(words.length){
+      for(const w of words){
+        const text=String(w.word||'').trim();if(!text)continue;
+        out.push({text,align_text:text.toLocaleLowerCase('vi'),order:out.length,
+          whisperStart:w.start??seg.start,whisperEnd:w.end??seg.end});
+      }
+    }else{
+      const text=String(seg.text||'').trim();if(!text)continue;
+      out.push({text,align_text:text.toLocaleLowerCase('vi'),order:out.length,
+        whisperStart:seg.start,whisperEnd:seg.end});
+    }
+  }
+  return out;
+}
+function alignSyllablesMonotonic(notes,seq,sr,median){
+  const pitched=(notes||[]).filter(n=>!n.isRest).sort((a,b)=>a.startSample-b.startSample);
+  const assigned=[],unassigned=[],warnings=[];
+  if(!pitched.length)return {assigned,unassigned:seq.slice(),warnings:['no pitched notes — every syllable stays unassigned']};
+  let cursor=0;
+  for(const s of seq){
+    if(Number.isFinite(s.whisperStart)&&Number.isFinite(s.whisperEnd)){
+      // time-based, monotonic: the first free note that starts at/after the
+      // word's start and before its end (or the one containing its midpoint).
+      const ws=Math.round(s.whisperStart*sr),we=Math.round((s.whisperEnd||s.whisperStart)*sr);
+      const mid=(ws+we)/2;
+      let idx=-1;
+      for(let i=cursor;i<pitched.length;i++){
+        const n=pitched[i];
+        if(n.startSample>we+sr*median*0.5)break;
+        if(n.endSample>=ws){idx=i;break}
+      }
+      if(idx<0){unassigned.push({...s,note_id:null,unassigned:true,needs_review:true});continue}
+      const n=pitched[idx];
+      assigned.push({...s,id:s.id,note_id:n.id,unassigned:false,needs_review:false,
+        syllabic:'single',elision:false,extend:false,vocalise:false});
+      cursor=idx+1;
+    }else{
+      // no timing (pasted lyrics): sequential, never past the end.
+      if(cursor>=pitched.length){unassigned.push({...s,note_id:null,unassigned:true,needs_review:true});continue}
+      const n=pitched[cursor];
+      assigned.push({...s,id:s.id,note_id:n.id,unassigned:false,needs_review:false,
+        syllabic:'single',elision:false,extend:false,vocalise:false});
+      cursor++;
+    }
+  }
+  if(unassigned.length)warnings.push(`${unassigned.length} syllable(s) had no free note — kept as unassigned, nothing dropped`);
+  return {assigned,unassigned,warnings};
+}
+function stripAttachedNoteIds(doc,noteId){
+  // Sheet Sage 2 / Whisper replace the note list wholesale; the lyric document
+  // must let go of ids that no longer exist instead of pointing at ghosts.
+  if(!doc)return doc;
+  for(const s of doc.syllables||[]){
+    if(Array.isArray(s.attachedNoteIds)&&s.attachedNoteIds.includes(noteId))s.attachedNoteIds=[];
+  }
+  return doc;
+}
+
 function renderLyricsNav(){const nav=$('#lyricsNav'),stats=$('#lyricsStats');if(!nav||!stats)return;const doc=ensureLyricsDocument();if(!doc||(!doc.syllables.length&&!doc.cues.length)){stats.textContent='No lyrics parsed.';nav.innerHTML='';return}const linked=doc.syllables.filter(s=>s.attachedNoteIds?.length).length;stats.innerHTML=`<span class="semantic-count">${doc.sections.length} sections · ${doc.phrases.length} phrases · ${doc.syllables.length} vocal tokens · ${linked} aligned</span>`;nav.innerHTML='';for(const sec of doc.sections){const wrap=document.createElement('div');wrap.className='lyrics-section';const head=document.createElement('div');head.textContent=sec.name+(sec.directive?' · '+sec.directive:'');wrap.appendChild(head);for(const pid of sec.phraseIds){const p=doc.phrases.find(x=>x.id===pid);if(!p)continue;const ss=p.syllableIds.map(getSyllable).filter(Boolean),attached=ss.filter(x=>x.attachedNoteIds?.length).length;const row=document.createElement('div');row.className='lyric-phrase '+(attached===ss.length&&ss.length?'aligned':attached?'partial':'unassigned');const mark=document.createElement('span');mark.className='mark';mark.textContent=attached===ss.length&&ss.length?'✓':attached?'◐':'○';const text=document.createElement('span');text.textContent=p.raw.trim();row.append(mark,text);row.onclick=()=>{const first=ss.flatMap(x=>x.attachedNoteIds||[]).map(id=>getNote(id)).find(Boolean);if(first){state.selectedId=first.id;audio.currentTime=first.startSample/state.project.source.sampleRate;renderAll()}};wrap.appendChild(row)}for(const cid of sec.cueIds){const c=doc.cues.find(x=>x.id===cid);if(c){const el=document.createElement('div');el.className='lyric-cue';el.textContent='['+c.text+']';wrap.appendChild(el)}}nav.appendChild(wrap)}}
 
 /* Bars/beats for the go-to-time box and the score header. Uses the project
@@ -580,7 +793,21 @@ function timeToBarBeat(sec){
 }
 function bpm(){return +(state.project?.analysis.manualBpm||state.project?.analysis.detectedBpm||120)}
 function renderTempoMap(){const p=state.project;if(!p)return;const list=$('#tempoMapList');const tm=p.project?.tempoMap||[];list.innerHTML='';if(!tm.length){list.innerHTML='<div class="small">No tempo changes. Using single BPM.</div>';return}for(const [i,t] of tm.entries()){const row=document.createElement('div');row.style.display='flex';row.style.gap='6px';row.style.alignItems='center';row.style.padding='4px 8px';row.style.border='1px solid var(--line)';row.style.borderRadius='6px';row.style.marginBottom='4px';row.style.background='#fff';const sIn=document.createElement('input');sIn.type='number';sIn.value=t.startSample;sIn.style.width='70px';sIn.style.fontSize='10px';const bIn=document.createElement('input');bIn.type='number';bIn.value=t.bpm;bIn.step='.1';bIn.style.width='60px';bIn.style.fontSize='10px';const del=document.createElement('button');del.textContent='✕';del.style.fontSize='10px';del.style.padding='1px 6px';del.onclick=()=>pushCommand('Delete tempo change',()=>{state.project.project.tempoMap.splice(i,1);renderTempoMap();renderScore()});sIn.onchange=()=>pushCommand('Edit tempo start',()=>{t.startSample=Math.max(0,+sIn.value||0);state.project.project.tempoMap.sort((a,b)=>a.startSample-b.startSample);renderTempoMap();renderScore()});bIn.onchange=()=>pushCommand('Edit tempo BPM',()=>{t.bpm=Math.max(20,Math.min(400,+bIn.value||120));renderTempoMap();renderScore()});row.append(sIn,bIn,del);list.appendChild(row)}}
-function renderAll(){renderMeta();renderEvidence();renderTempoMap();renderScore();renderInspector();renderReview();renderLyricsNav();renderV54Meta();renderPageFoot();renderPianoRoll();$('#undoBtn').disabled=!state.history.length;$('#redoBtn').disabled=!state.future.length}
+function renderChords(){const p=state.project;if(!p)return;const list=$('#chordsList');if(!list)return;
+  const chords=p.project?.chords||[];list.innerHTML='';
+  if(!chords.length){list.innerHTML='<div class="small">No chords detected.</div>';return}
+  for(const c of chords){const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;align-items:center;padding:4px 8px;border:1px solid var(--line);border-radius:6px;margin-bottom:4px;background:#fff';
+    const sym=document.createElement('span');sym.textContent=c.symbol;sym.style.fontWeight='700';sym.style.minWidth='36px';
+    const t=document.createElement('span');t.textContent=((c.startSample||0)/(p.source.sampleRate||44100)).toFixed(2)+'s';t.style.cssText='color:var(--muted);font-size:9px';
+    row.append(sym,t);list.appendChild(row)}}
+function renderStructure(){const p=state.project;if(!p)return;const list=$('#structureList');if(!list)return;
+  const secs=p.project?.structure_sections||[];list.innerHTML='';
+  if(!secs.length){list.innerHTML='<div class="small">No structure detected.</div>';return}
+  for(const s of secs){const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;align-items:center;padding:4px 8px;border:1px solid var(--line);border-radius:6px;margin-bottom:4px;background:#fff';
+    const name=document.createElement('span');name.textContent=s.section||s.label||'';name.style.fontWeight='700';name.style.minWidth='44px';
+    const t=document.createElement('span');t.textContent=((s.startSample||0)/(p.source.sampleRate||44100)).toFixed(2)+'s';t.style.cssText='color:var(--muted);font-size:9px';
+    row.append(name,t);list.appendChild(row)}}
+function renderAll(){renderMeta();renderEvidence();renderTempoMap();renderChords();renderStructure();renderScore();renderInspector();renderReview();renderLyricsNav();renderV54Meta();renderPageFoot();renderPianoRoll();$('#undoBtn').disabled=!state.history.length;$('#redoBtn').disabled=!state.future.length}
 function renderMeta(){const p=state.project;if(!p)return;const s=p.source,proj=p.project||{};$('#songTitle').textContent=p.lyricsDocument?.title||proj.title||s.name.replace(/\.[^.]+$/,'');$('#scoreMeta').textContent=`Draft Revision #${p.revision} · ${bpm().toFixed(1)} BPM · ${p.analysis.meter} · ${p.notes.filter(n=>!n.isRest).length} notes · ${p.notes.filter(n=>n.isRest).length} rests`;$('#draftBadge').textContent=p.status;$('#bpmConfidence').textContent=`${Math.round((p.analysis.bpmConfidence||0)*100)}% confidence`;$('#meterInput').value=p.analysis.meter||'4/4';if(!p.lyricsDocument&&p.lyricsText)p.lyricsDocument=parseLyrics(p.lyricsText);$('#lyricsInput').value=p.lyricsDocument?.rawSource??p.lyricsText??$('#lyricsInput').value;const rows=[['File',s.name],['Title',proj.title||'—'],['Composer',proj.composer||'—'],['Tags',proj.tags?.join(', ')||'—'],['Duration',fmtTime(s.duration)],['Sample rate',s.sampleRate?s.sampleRate+' Hz':'—'],['Channels',s.channels||'—'],['Bitrate',s.bitrateKbps?s.bitrateKbps+' kbps':'—'],['SHA-256',s.sha256?s.sha256.slice(0,12)+'…':'—']];
 const metaEl=$('#meta');metaEl.textContent='';
 for(const r of rows){const a=document.createElement('div');a.textContent=r[0];const b=document.createElement('div');b.textContent=r[1];b.title=r[1];metaEl.append(a,b)}$('#empty').style.display='none';$('#scoreSvg').style.display='block';$('#seek').max=s.duration||1;
@@ -1444,7 +1671,7 @@ window.addEventListener('afterprint',()=>{
 /* Test hook (F-18): expose state + SSOT export builder so Playwright can
    assert real content (piano-roll blocks, export-after-edit, syllable
    sync) instead of only 'canvas present' / 'string present'. */
-window.__ss={get project(){return state.project},get state(){return state},projectToAnalysisResponse,applySessionResult,renderAll,renderEvidence,editSectionLabel,openNoteEditor,bindSyllablesToNotes,renderScore,renderPianoRoll,mapLyrics,commitLyric,startSynthScheduler,scheduleSynth,pushCommand,undo,redo,buildMusicXML,exportMusicXML,timeToBarBeat};
+window.__ss={get project(){return state.project},get state(){return state},projectToAnalysisResponse,applySessionResult,renderAll,renderEvidence,editSectionLabel,openNoteEditor,bindSyllablesToNotes,alignSyllablesMonotonic,whisperSegmentsToSyllables,renderScore,renderPianoRoll,mapLyrics,commitLyric,startSynthScheduler,scheduleSynth,pushCommand,undo,redo,buildMusicXML,exportMusicXML,timeToBarBeat};
 requestAnimationFrame(tick);renderAll();
 })();
 </script></body></html>

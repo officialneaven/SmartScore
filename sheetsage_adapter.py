@@ -94,13 +94,29 @@ def sheetsage_available() -> tuple[bool, str]:
         return False, "PyTorch is not installed (pip install -r requirements-sheetsage.txt)"
     if not _spec("transformers"):
         return False, "transformers is not installed (pip install -r requirements-sheetsage.txt)"
+    # V5.5.1: the checkpoints are vendored in this repo (models/, Git LFS), so
+    # look there first; the Hugging Face cache remains the fallback for people
+    # who ran setup_optional_models.py instead.
+    vendored = Path(__file__).resolve().parent / "models" / "sheetsage2"
+    if (vendored / "config.json").exists():
+        wts = vendored / "model.safetensors"
+        if not wts.exists():
+            return False, f"Sheet Sage 2 weights missing at {wts}"
+        try:
+            if wts.stat().st_size < 10_000_000:
+                return False, ("Sheet Sage 2 weights in models/ are Git LFS pointers — "
+                               "run `git lfs pull` (≈229 MB)")
+        except OSError as exc:
+            return False, f"Sheet Sage 2 weights unreadable: {exc}"
+        return True, "ready (vendored in models/sheetsage2)"
     try:
         from transformers.utils import cached_file  # noqa: PLC0415
         cached_file(SHEETSAGE_MODEL, "config.json", local_files_only=True)
     except Exception:  # noqa: BLE001
-        return False, (f"{SHEETSAGE_MODEL} weights are not cached — run "
-                       f"`python setup_optional_models.py --sheetsage` (≈2.8 GB, one time)")
-    return True, "ready"
+        return False, (f"{SHEETSAGE_MODEL} weights are not cached — clone with "
+                       f"`git lfs pull`, or run `python setup_optional_models.py --sheetsage` "
+                       f"(≈2.8 GB, one time)")
+    return True, "ready (Hugging Face cache)"
 
 
 # ---------------------------------------------------------------------------

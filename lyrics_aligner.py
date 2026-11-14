@@ -36,6 +36,8 @@ are surfaced on the response for review.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import os
 import re
 from dataclasses import dataclass, field
@@ -69,6 +71,14 @@ def whisper_available() -> bool:
             return False
     except Exception:  # noqa: BLE001
         return False
+    # V5.5.1: vendored checkpoints first (models/whisper, Git LFS).
+    vendored = Path(__file__).resolve().parent / "models" / "whisper"
+    if (vendored / "config.json").exists():
+        wts = vendored / "model.safetensors"
+        try:
+            return wts.exists() and wts.stat().st_size > 10_000_000
+        except OSError:
+            return False   # LFS pointer / unreadable -> not usable
     try:
         from transformers.utils import cached_file  # noqa: PLC0415
         cached_file(WHISPER_MODEL, "config.json", local_files_only=True)

@@ -235,8 +235,34 @@ Thêm 2 lỗ nhỏ cùng vòng: nút huỷ popup sửa nốt vẫn kịp ghi (mu
 đóng) và đổi tốc độ khi đang phát làm scheduler đặt nốt trùng. Cả hai đã khoá
 test.
 
-**Bằng chứng:** `pytest tests/ -q` → **84 passed, 2 failed** (2 fail là
-`TestSeparatorCli`, lỗi môi trường, đã ghi ở §4); `tests/fe-v55.mjs` → **38/38**.
+**Bằng chứng:** `pytest tests/ -q` → **92 passed, 2 failed** (2 fail là
+`TestSeparatorCli`, lỗi môi trường, đã ghi ở §4); `tests/fe-v55.mjs` → **42/42**.
+
+---
+
+## 4c. V5.5.1 — merge `master` (models + upstream V5.4.x), 2026-11-13
+
+`origin/master` moved to `f972d3f` ("Add all model files via Git LFS") while this
+branch was at `9c2836c`. Merge result and what had to be repaired:
+
+| Việc | Kết quả |
+|---|---|
+| `models/sheetsage2` (229 MB), `models/whisper` (563 MB), `models/separator` | có trong repo, **qua Git LFS** — phải `git lfs pull` |
+| `sheetsage2_adapter.py` / `whisper_adapter.py` | nhận từ upstream, nhưng **`import torch` ở module scope** làm *toàn bộ* `server.py` không import được khi thiếu torch → mọi endpoint 500. Đã chuyển sang import mềm |
+| Đường dẫn model | upstream hard-code `E:\Work Hold\KiAm\...` → đổi sang `models/…` trong repo |
+| Kiểm tra "đã cài model" | trước chỉ `.exists()` nên **file con trỏ LFS 130 B vẫn được coi là model**. Giờ kiểm tra magic LFS + kích thước, và nói đúng: `run git lfs pull` |
+| Word timings của Whisper | adapter đọc key `timestamp_words` — key này **không tồn tại** trong output của transformers, nên mọi timing từ đều rỗng; đã đọc `<\|0.00\|>` trong `chunk.text` |
+| UI engine selector | upstream có `importEngineSelect` (Auto/SheetSage2/Whisper/Combined) nhưng branch này dùng đường `applySessionResult`; đã nối cả hai: AUTO → phiên V5.5, 3 engine kia gọi endpoint riêng và cùng đổ về `notes` + `syllables` |
+| Panel hợp âm / cấu trúc | `renderChords`/`renderStructure` từ upstream đã thêm vào sidebar (trước đó Sheet Sage 2 trả hợp âm mà UI không hiển thị ở đâu) |
+| Căn lời ở đường combined | upstream chọn "nốt gần nhất theo midpoint", cho phép 2 từ vào 1 nốt; đã thay bằng `alignSyllablesMonotonic()` (bỏ rest, 1-1, từ dư → unassigned) |
+| `check_models.py` | **mới**: phân biệt weights thật / LFS stub / thiếu file, `--json`, `--deep` (sha256), `--fix` |
+
+**Trạng thái trên máy này (nói thẳng):** sandbox không tải được binary git-lfs
+(`release-assets.githubusercontent.com` bị chặn), nên 3 file `.safetensors/.ckpt`
+vẫn là con trỏ. `check_models.py` báo đúng `lfs-pointer`; `/api/capabilities`
+trả `weightsPresent:false` + `reason`; `/api/analyze/sheetsage2` trả **503
+MODEL_MISSING** với lý do cụ thể (không phải 500). Trên máy bạn, sau
+`git lfs pull` + `pip install -r requirements-sheetsage.txt`, hai engine sẽ chạy.
 
 ---
 

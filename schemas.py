@@ -317,3 +317,145 @@ class HealthResponse(BaseModel):
     checks: HealthChecks
     engine: str = 'ScoreLocal V5.5 local'
     server_version: str = '5.5.0'
+
+# =============================================================================
+# SheetSage2 entities (V5.4, parallel engine alongside BS-RoFormer + RMVPE)
+# =============================================================================
+
+class SheetSage2Note(BaseModel):
+    """One melody note from SheetSage2. Track 0 = vocal, Track 1 = instrumental."""
+    model_config = ConfigDict(extra='ignore')
+    startSample: int = Field(ge=0)
+    endSample: int = Field(ge=0)
+    midi: int = Field(ge=0, le=127)
+    track: int = Field(default=0, ge=0, le=1, description="0 = vocal melody, 1 = instrumental melody")
+    source: str = Field(default='vocal', description="'vocal' or 'instrumental'")
+    confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+
+
+class SheetSage2Chord(BaseModel):
+    """Chord change detected by SheetSage2, positioned by sample."""
+    model_config = ConfigDict(extra='ignore')
+    startSample: int = Field(ge=0)
+    symbol: str = Field(default='', description="e.g. 'Am7', 'Gmaj7', 'F'")
+    key: str = Field(default='', description="Local key at this chord (for enharmonic spelling)")
+
+
+class SheetSage2Key(BaseModel):
+    """Key signature change detected by SheetSage2."""
+    model_config = ConfigDict(extra='ignore')
+    startSample: int = Field(ge=0)
+    key: str = Field(default='C', description="e.g. 'C', 'Em', 'Gm'")
+
+
+class SheetSage2Structure(BaseModel):
+    """Structure section (verse, chorus, bridge, etc.) detected by SheetSage2."""
+    model_config = ConfigDict(extra='ignore')
+    startSample: int = Field(ge=0)
+    section: str = Field(default='', description="e.g. 'Verse', 'Chorus', 'Bridge', 'Intro'")
+
+
+class SheetSage2Beat(BaseModel):
+    """Beat / downbeat event from SheetSage2 rhythm detection."""
+    model_config = ConfigDict(extra='ignore')
+    time: float = Field(ge=0.0, description="Time in seconds")
+    meter: list[int] = Field(default_factory=lambda: [4, 4], description="[numerator, denominator]")
+    eighth_position: Optional[int] = Field(default=None, description="Eighth-note position in bar")
+
+
+class SheetSage2Response(BaseModel):
+    """Full SheetSage2 transcription response — parallel to AnalysisResponse."""
+    model_config = ConfigDict(extra='ignore')
+    schema_version: str = Field(default='5.4')
+    engine: str = Field(default='SheetSage2 (MERT-v2-FullSong)')
+    source_name: str = Field(default='', description="Original audio filename")
+    duration_seconds: float = Field(ge=0.0)
+    sample_rate: int = Field(default=24000)
+    bpm: float = Field(ge=0, default=120.0)
+    bpm_confidence: float = Field(ge=0.0, le=1.0, default=0.5)
+    meter: str = Field(default='4/4')
+    key: str = Field(default='C')
+    melody_notes: list[SheetSage2Note] = Field(default_factory=list)
+    chord_changes: list[SheetSage2Chord] = Field(default_factory=list)
+    key_changes: list[SheetSage2Key] = Field(default_factory=list)
+    structure_sections: list[SheetSage2Structure] = Field(default_factory=list)
+    beats: list[SheetSage2Beat] = Field(default_factory=list)
+    abc: str = Field(default='', description="ABC notation text")
+    midi: bytes = Field(default=b'', description="MIDI bytes (SMF Type 1)")
+    playback: dict = Field(default_factory=dict)
+    events: list[dict] = Field(default_factory=list, description="Raw decoded SheetSage2 events")
+    vocal_note_count: int = Field(default=0, ge=0)
+    instrumental_note_count: int = Field(default=0, ge=0)
+    elapsed_seconds: float = Field(default=0.0, ge=0.0)
+    warnings: list[str] = Field(default_factory=list)
+    engine_note: str = Field(
+        default='SheetSage2 transcription ran 100% locally on MERT-v2-FullSong. Audio never uploaded.',
+    )
+
+
+# =============================================================================
+# Whisper Vietnamese lyrics entities (V5.4)
+# =============================================================================
+
+class WhisperWord(BaseModel):
+    """One word with timestamp from Whisper."""
+    model_config = ConfigDict(extra='ignore')
+    start: float = Field(ge=0.0, description="Start time in seconds")
+    end: float = Field(ge=0.0, description="End time in seconds")
+    word: str = Field(default='', description="Word text")
+
+
+class WhisperSegment(BaseModel):
+    """One segment (phrase/sentence) with words."""
+    model_config = ConfigDict(extra='ignore')
+    start: float = Field(ge=0.0)
+    end: float = Field(ge=0.0)
+    text: str = Field(default='')
+    words: list[WhisperWord] = Field(default_factory=list)
+
+
+class WhisperResponse(BaseModel):
+    """Whisper Vietnamese lyrics transcription response."""
+    model_config = ConfigDict(extra='ignore')
+    schema_version: str = Field(default='5.4')
+    engine: str = Field(default='Whisper-small (Vietnamese lyrics)')
+    source_name: str = Field(default='')
+    language: str = Field(default='vi')
+    text: str = Field(default='', description="Full transcription text")
+    segments: list[WhisperSegment] = Field(default_factory=list)
+    total_words: int = Field(default=0, ge=0)
+    duration_seconds: float = Field(ge=0.0, default=0.0)
+    elapsed_seconds: float = Field(ge=0.0, default=0.0)
+    engine_note: str = Field(
+        default='Whisper-small Vietnamese lyrics transcription ran 100% locally. Audio never uploaded.',
+    )
+
+
+# =============================================================================
+# Combined response (SheetSage2 + Whisper)
+# =============================================================================
+
+class CombinedResponse(BaseModel):
+    """SheetSage2 music + Whisper lyrics combined into one SSOT response."""
+    model_config = ConfigDict(extra='ignore')
+    schema_version: str = Field(default='5.4')
+    source_name: str = Field(default='')
+    duration_seconds: float = Field(ge=0.0, default=0.0)
+    sample_rate: int = Field(default=24000)
+    bpm: float = Field(ge=0, default=120.0)
+    meter: str = Field(default='4/4')
+    key: str = Field(default='C')
+    melody_notes: list[SheetSage2Note] = Field(default_factory=list)
+    chord_changes: list[SheetSage2Chord] = Field(default_factory=list)
+    key_changes: list[SheetSage2Key] = Field(default_factory=list)
+    structure_sections: list[SheetSage2Structure] = Field(default_factory=list)
+    beats: list[SheetSage2Beat] = Field(default_factory=list)
+    abc: str = Field(default='')
+    midi: bytes = Field(default=b'')
+    whisper_text: str = Field(default='')
+    whisper_segments: list[WhisperSegment] = Field(default_factory=list)
+    whisper_language: str = Field(default='vi')
+    engine_note: str = Field(
+        default='SheetSage2 + Whisper ran 100% locally. Audio never uploaded.',
+    )
+
