@@ -25,6 +25,8 @@ numpy alone. Enable with ``pip install -r requirements-sheetsage.txt`` then
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import importlib.util
 import re
 from dataclasses import dataclass, field

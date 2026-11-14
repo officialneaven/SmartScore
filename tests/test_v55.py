@@ -425,7 +425,10 @@ class TestSheetSageAdapter:
         ok, reason = sheetsage_adapter.sheetsage_available()
         assert isinstance(ok, bool)
         if not ok:
-            assert "setup_optional_models" in reason or "pip install" in reason
+            # V5.5.1: the reason must name the *fix* — either pull the vendored
+            # LFS weights, install the runtime, or fetch from Hugging Face.
+            assert any(k in reason for k in
+                       ("git lfs pull", "pip install", "setup_optional_models")), reason
 
     def test_unavailable_does_not_raise(self):
         res = sheetsage_adapter.transcribe(np.zeros(SR, dtype=np.float32), SR, 1.0)
