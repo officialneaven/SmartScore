@@ -7,6 +7,7 @@ Endpoints (all return AnalysisResponse, see schemas.py):
   POST /api/analyze          - audio → BS-RoFormer + RMVPE → notes
   POST /api/analyze/stem     - pre-separated vocal stem → pitch → notes
   POST /api/analyze/midi     - MIDI file → notes directly (no ML)
+  POST /api/analyze/reference-midi - audio playback + user-provided MIDI score
   POST /api/analyze/sheetsage2 - audio → SheetSage2 (MERT-v2-FullSong) → melody + chords + key + beats + structure
   POST /api/analyze/whisper    - audio → Whisper-small Vietnamese → timed lyrics
   POST /api/analyze/combined   - SheetSage2 + Whisper combined → score + Vietnamese lyrics
@@ -28,8 +29,10 @@ import hashlib
 import platform
 import sys
 import importlib.util
+import unicodedata
 from pathlib import Path
 from typing import Optional
+from urllib.parse import quote
 
 import numpy as np
 # NOTE (V5.4): librosa is imported lazily inside rmvpe_track()/robust_bpm()
@@ -197,6 +200,76 @@ def rmvpe_track(vocal_path: Path):
     if len(time) != len(freq):
         time = np.arange(len(freq), dtype=float) * 0.01
     return y, sr, time, freq, conf
+
+
+def estimate_midi_timing_shift(audio_path: Path, notes: list[NoteEvent], sample_rate: int,
+                               window_seconds: float = 24.0) -> tuple[float, float, int, str]:
+    """Estimate one fixed MIDI/audio offset from the opening vocal phrase.
+
+    The returned shift is added to MIDI note times. This compares RMVPE pitch
+    frames from a short audio window with the supplied MIDI notes; it does not
+    detect or alter BPM, key, or tempo changes.
+    """
+    if not notes:
+        return 0.0, 0.0, 0, 'No MIDI notes to align.'
+    try:
+        import librosa
+        from rmvpe_onnx import RMVPE
+        y, sr = librosa.load(audio_path, sr=16000, mono=True, duration=window_seconds)
+        if len(y) < int(sr * 2):
+            return 0.0, 0.0, 0, 'Audio is too short for MIDI timing alignment.'
+        time, freq, confidence, *_ = RMVPE().predict(audio=y, sr=sr)
+        time = np.asarray(time, dtype=float)
+        freq = np.asarray(freq, dtype=float)
+        confidence = np.asarray(confidence, dtype=float)
+    except Exception as exc:
+        return 0.0, 0.0, 0, f'MIDI timing alignment unavailable: {type(exc).__name__}.'
+
+    step = 0.01
+    limit = min(window_seconds, len(y) / sr)
+    grid_count = int(math.ceil(limit / step)) + 1
+    midi_grid: list[list[int]] = [[] for _ in range(grid_count)]
+    for note in notes:
+        start = max(0.0, note.startSample / max(1, sample_rate))
+        end = min(limit, note.endSample / max(1, sample_rate))
+        if end <= start:
+            continue
+        first = max(0, int(math.ceil(start / step - 1e-7)))
+        stop = min(grid_count, int(math.ceil(end / step - 1e-7)))
+        for ix in range(first, stop):
+            midi_grid[ix].append(int(note.midi))
+
+    voiced = (freq >= 65) & (freq <= 1200) & (confidence >= 0.15) & (time < limit)
+    frame_ids = np.flatnonzero(voiced)
+    if len(frame_ids) < 100 or not any(midi_grid):
+        return 0.0, 0.0, 0, 'Not enough overlapping vocal pitch and MIDI frames to align.'
+    audio_midi = midi_from_hz(freq)
+    offsets = np.arange(-0.80, 0.8001, step)
+    scores: list[tuple[float, float, int, float]] = []
+    for offset in offsets:
+        errors: list[float] = []
+        for frame in frame_ids:
+            grid_ix = int(round((time[frame] + offset) / step))
+            if 0 <= grid_ix < grid_count and midi_grid[grid_ix]:
+                errors.append(min(abs(float(audio_midi[frame]) - pitch)
+                                  for pitch in midi_grid[grid_ix]))
+        if len(errors) >= 100:
+            error_array = np.asarray(errors)
+            scores.append((float(np.median(error_array)),
+                           float(np.mean(error_array <= 1.0)), len(errors), float(offset)))
+    if not scores:
+        return 0.0, 0.0, 0, 'Not enough overlapping vocal pitch and MIDI frames to align.'
+
+    best = min(scores, key=lambda item: (item[0], -item[1], -item[2]))
+    baseline = min(scores, key=lambda item: abs(item[3]))
+    moved = -best[3]  # note times move opposite the lookup offset
+    improvement = (best[1] - baseline[1] >= 0.04 or
+                   baseline[0] - best[0] >= 0.15)
+    if abs(best[3]) > 0.75 or best[1] < 0.65 or best[0] > 0.9 or not improvement:
+        return 0.0, round(best[1], 3), best[2], 'No reliable fixed MIDI/audio timing offset detected.'
+    if abs(moved) < 0.08:
+        return 0.0, round(best[1], 3), best[2], 'MIDI timing already matches the vocal.'
+    return round(moved, 3), round(best[1], 3), best[2], 'MIDI timing aligned to vocal pitch.'
 
 
 def robust_bpm(path: Path) -> tuple[float, float]:
@@ -637,6 +710,117 @@ async def analyze_midi(
     )
 
 
+@app.post('/api/analyze/reference-midi', response_model=AnalysisResponse)
+async def analyze_reference_midi(
+    audio: UploadFile = File(...),
+    midi: UploadFile = File(...),
+    lyrics: str = Form(''),
+    meter: str = Form('4/4'),
+    key: str = Form(''),
+    align_midi: bool = Form(False),
+):
+    """Use supplied MIDI as the note source and audio as the playback clock.
+
+    BPM/key are read from the provided MIDI (or explicit form overrides); no
+    audio BPM or key detector runs on this path. Lyrics remain user-provided.
+    """
+    job = WORK / str(uuid.uuid4())
+    job.mkdir(parents=True)
+    audio_name = 'source' + Path(audio.filename or '.wav').suffix.lower()
+    midi_name = 'reference' + Path(midi.filename or '.mid').suffix.lower()
+    if not midi_name.endswith(('.mid', '.midi')):
+        raise http_error(ErrorCode.UNSUPPORTED_FORMAT,
+                         f'Expected .mid or .midi, got {midi_name}', 415)
+    audio_path = job / audio_name
+    midi_path = job / midi_name
+    audio_data = await audio.read()
+    midi_data = await midi.read()
+    audio_path.write_bytes(audio_data)
+    midi_path.write_bytes(midi_data)
+    try:
+        notes, pipeline, quality = parse_midi(midi_path)
+        media = ffprobe(audio_path)
+        sample_rate = int(media.get('sampleRate') or DEFAULT_SR)
+        if sample_rate != DEFAULT_SR:
+            scale = sample_rate / DEFAULT_SR
+            for note in notes:
+                note.startSample = int(round(note.startSample * scale))
+                note.endSample = max(note.startSample + 1, int(round(note.endSample * scale)))
+        timing_note = ''
+        if align_midi:
+            shift_seconds, timing_confidence, matched_frames, timing_note = estimate_midi_timing_shift(
+                audio_path, notes, sample_rate
+            )
+            if shift_seconds:
+                shift_samples = int(round(shift_seconds * sample_rate))
+                for note in notes:
+                    note.startSample = max(0, note.startSample + shift_samples)
+                    note.endSample = max(note.startSample + 1, note.endSample + shift_samples)
+            pipeline.midiTimingShiftSeconds = shift_seconds
+            pipeline.midiTimingConfidence = timing_confidence
+            pipeline.midiTimingMatchedFrames = matched_frames
+            if shift_seconds:
+                timing_note = f' Vocal pitch match applied a {shift_seconds:+.3f}s MIDI timing shift.'
+            else:
+                timing_note = f' Vocal pitch match: {timing_note}'
+        if meter:
+            pipeline.meter = meter
+        if key.strip():
+            pipeline.key = key.strip()
+        duration = max(
+            float(media.get('duration') or 0),
+            max((n.endSample for n in notes), default=0) / sample_rate,
+        )
+        source = AudioMeta(
+            duration=duration,
+            sampleRate=sample_rate,
+            channels=int(media.get('channels') or 1),
+            codec=media.get('codec'),
+            bitrateKbps=media.get('bitrateKbps'),
+            bitDepth=media.get('bitDepth'),
+            sha256=hashlib.sha256(audio_data).hexdigest(),
+        )
+        project = ProjectMeta(
+            title=Path(audio.filename or 'Untitled').stem or 'Untitled',
+            meter=pipeline.meter,
+            key=pipeline.key,
+            tempoMap=[TempoChange(startSample=0, bpm=pipeline.bpm)],
+        )
+        syllables_out: list[LyricSyllable] = []
+        lyric_warnings: list[str] = []
+        unassigned_texts: list[str] = []
+        lyric_method = None
+        if lyrics.strip():
+            aligned = align_lyrics(notes, lyrics, sample_rate)
+            lyric_warnings = aligned.warnings
+            lyric_method = aligned.method
+            unassigned_texts = [s.text for s in aligned.unassigned]
+            for s in aligned.syllables:
+                syllables_out.append(LyricSyllable(
+                    text=s.text, align_text=s.align_text, order=s.order,
+                    section=s.section, syllabic=s.syllabic, elision=s.elision,
+                    extend=s.extend, vocalise=s.vocalise,
+                    needs_review=s.needs_review, note_id=s.note_id,
+                    unassigned=s.unassigned,
+                ))
+        pipeline.engineNote = (
+            'User-provided MIDI supplies notes, tempo, and key; the audio is retained '
+            'as the playback timeline. No audio BPM/key detector ran.' + timing_note
+        )
+        return AnalysisResponse(
+            source=source, project=project, pipeline=pipeline, notes=notes,
+            quality=quality, syllables=syllables_out,
+            lyric_warnings=lyric_warnings,
+            unassigned_syllables=unassigned_texts,
+            lyric_method=lyric_method,
+        )
+    except Exception as e:
+        detail = f'{type(e).__name__}: {e}'
+        (job / 'engine_error.txt').write_text(detail, encoding='utf-8')
+        raise http_error(ErrorCode.MIDI_PARSE_ERROR,
+                         'Could not build score from the supplied MIDI guide', 400, detail)
+
+
 # ---------------------------------------------------------------------------
 # V5.4 SheetSage2 + Whisper endpoints (parallel engines)
 # ---------------------------------------------------------------------------
@@ -754,6 +938,17 @@ async def analyze_combined(
 # V5.4 exports (R6) — project from the same SSOT as preview/piano roll
 # ---------------------------------------------------------------------------
 
+def _export_attachment_header(title: str | None, extension: str) -> str:
+    """Build an RFC 5987 attachment filename while preserving Vietnamese titles."""
+    stem = (title or 'score').strip() or 'score'
+    unicode_name = f'{stem}.{extension}'
+    ascii_stem = unicodedata.normalize('NFKD', stem).encode('ascii', 'ignore').decode('ascii')
+    safe_stem = ''.join(c if c.isascii() and (c.isalnum() or c in ('-', '_')) else '_' for c in ascii_stem)
+    safe_stem = safe_stem.strip('_') or 'score'
+    ascii_name = f'{safe_stem}.{extension}'
+    return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(unicode_name, safe='')}"
+
+
 @app.post('/api/export/musicxml')
 async def export_musicxml_endpoint(analysis: AnalysisResponse):
     """AnalysisResponse JSON → MusicXML file (lyrics with syllabic/elision/extend)."""
@@ -762,12 +957,11 @@ async def export_musicxml_endpoint(analysis: AnalysisResponse):
     except Exception as e:
         raise http_error(ErrorCode.INTERNAL_ERROR, 'MusicXML export failed', 500,
                          f'{type(e).__name__}: {e}')
-    name = ((analysis.project.title if analysis.project else '') or 'score')
-    safe = ''.join(c if c.isalnum() or c in ('-', '_') else '_' for c in name) or 'score'
+    title = analysis.project.title if analysis.project else ''
     return Response(
         content=xml.encode('utf-8'),
         media_type='application/vnd.recordare.musicxml+xml',
-        headers={'Content-Disposition': f'attachment; filename="{safe}.musicxml"'},
+        headers={'Content-Disposition': _export_attachment_header(title, 'musicxml')},
     )
 
 
@@ -779,12 +973,11 @@ async def export_midi_endpoint(analysis: AnalysisResponse):
     except Exception as e:
         raise http_error(ErrorCode.INTERNAL_ERROR, 'MIDI export failed', 500,
                          f'{type(e).__name__}: {e}')
-    name = ((analysis.project.title if analysis.project else '') or 'score')
-    safe = ''.join(c if c.isalnum() or c in ('-', '_') else '_' for c in name) or 'score'
+    title = analysis.project.title if analysis.project else ''
     return Response(
         content=data,
         media_type='audio/midi',
-        headers={'Content-Disposition': f'attachment; filename="{safe}.mid"'},
+        headers={'Content-Disposition': _export_attachment_header(title, 'mid')},
     )
 
 

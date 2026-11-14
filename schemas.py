@@ -12,6 +12,7 @@ Robustness:
 - Backward compatible: extra fields ignored, missing optional fields defaulted
 """
 from __future__ import annotations
+import base64
 import json
 import math
 import platform
@@ -23,7 +24,7 @@ from pathlib import Path
 from typing import Optional, Literal
 
 import numpy as np
-from pydantic import BaseModel, Field, ConfigDict, field_validator
+from pydantic import BaseModel, Field, ConfigDict, field_serializer, field_validator
 
 # ---------------------------------------------------------------------------
 # NoteEvent — canonical entity (SSOT)
@@ -82,6 +83,9 @@ class PipelineInfo(BaseModel):
     bpmConfidence: float = Field(ge=0.0, le=1.0)
     meter: str = Field(default='4/4', description="Time signature, e.g. '4/4', '3/4'")
     key: Optional[str] = Field(default=None, description="Detected key signature, e.g. 'C', 'Gm'")
+    midiTimingShiftSeconds: float = Field(default=0.0, description="Constant timing correction applied to supplied MIDI notes, in seconds")
+    midiTimingConfidence: float = Field(default=0.0, ge=0.0, le=1.0, description="Pitch-match confidence for the MIDI/audio timing correction")
+    midiTimingMatchedFrames: int = Field(default=0, ge=0, description="Voiced pitch frames used to estimate MIDI/audio timing")
     engineNote: str = Field(
         default='All inference ran on localhost. Audio never uploaded.',
         description="User-facing privacy/attribution note"
@@ -318,6 +322,11 @@ class SheetSage2Response(BaseModel):
         default='SheetSage2 transcription ran 100% locally on MERT-v2-FullSong. Audio never uploaded.',
     )
 
+    @field_serializer('midi', when_used='json')
+    def serialize_midi(self, value: bytes) -> str:
+        """Expose binary SMF as JSON-safe base64."""
+        return base64.b64encode(value).decode('ascii')
+
 
 # =============================================================================
 # Whisper Vietnamese lyrics entities (V5.4)
@@ -384,4 +393,9 @@ class CombinedResponse(BaseModel):
     engine_note: str = Field(
         default='SheetSage2 + Whisper ran 100% locally. Audio never uploaded.',
     )
+
+    @field_serializer('midi', when_used='json')
+    def serialize_midi(self, value: bytes) -> str:
+        """Expose binary SMF as JSON-safe base64."""
+        return base64.b64encode(value).decode('ascii')
 

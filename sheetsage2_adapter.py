@@ -1,4 +1,4 @@
-"""
+r"""
 ScoreLocal V5.4 — SheetSage2 Adapter
 ====================================
 
@@ -161,6 +161,7 @@ class SheetSage2Engine:
         def report(stage: str, **fields):
             progress_events.append(dict(stage=stage, **fields))
 
+        partial_warnings: list[str] = []
         try:
             result = self._model.transcribe(
                 str(audio_path),
@@ -171,43 +172,24 @@ class SheetSage2Engine:
                 progress=report,
             )
         except ValueError as exc:
-            # Model loaded but token decoding failed (grammar constraint violation
-            # during generation). Return empty result with warning instead of crash.
-            elapsed = time.monotonic() - started
-            return SheetSage2Response(
-                schema_version="5.4",
-                engine="SheetSage2 (MERT-v2-FullSong)",
-                source_name=Path(audio_path).name,
-                duration_seconds=0.0,
-                sample_rate=DEFAULT_SAMPLE_RATE,
-                bpm=120.0,
-                bpm_confidence=0.0,
-                meter="4/4",
-                key="C",
-                melody_notes=[],
-                chord_changes=[],
-                key_changes=[],
-                structure_sections=[],
-                beats=[],
-                abc="",
-                midi=b"",
-                playback={},
-                events=[],
-                vocal_note_count=0,
-                instrumental_note_count=0,
-                elapsed_seconds=round(elapsed, 2),
-                warnings=[f"SheetSage2 token-decode failed: {exc}"],
-            engine_note=(
-                "SheetSage2 model loaded but token decoding failed. "
-                "Model may need full MERT-v2 parent weights merged. "
-                "Audio never leaves this machine."
-            ),
-        )
+            # A token grammar/decode failure must not masquerade as a successful
+            # empty transcription.
+            raise RuntimeError(f"SheetSage2 token-decode failed: {exc}") from exc
+        except RuntimeError as exc:
+            # SheetSage2 can finish decoding useful events while declining to
+            # build ABC because rhythm output is too sparse. Keep those events
+            # for the editable score; report the notation limitation explicitly.
+            partial = getattr(exc, "result", None)
+            if not isinstance(partial, dict) or not partial.get("events"):
+                raise
+            result = partial
+            reason = result.get("abc_error") or str(exc)
+            partial_warnings.append(f"ABC unavailable; decoded events retained: {reason}")
 
         elapsed = time.monotonic() - started
 
         # ---- Convert SheetSage2 events → ScoreLocal SSOT entities ----
-        events = result.get("events", [])
+        events = result.get("events") or []
         duration = float(result.get("duration_seconds", 0.0))
         sr = DEFAULT_SAMPLE_RATE
 
@@ -234,8 +216,8 @@ class SheetSage2Engine:
                 if end_sample <= start_sample:
                     end_sample = start_sample + int(round(0.04 * sr))
                 sn = SheetSage2Note(
-                    start_sample=start_sample,
-                    end_sample=end_sample,
+                    startSample=start_sample,
+                    endSample=end_sample,
                     midi=pitch,
                     track=track,
                     source="vocal" if track == 0 else "instrumental",
@@ -250,7 +232,7 @@ class SheetSage2Engine:
             # Chord changes
             if "chord" in values:
                 chord_changes.append(SheetSage2Chord(
-                    start_sample=int(round(t * sr)),
+                    startSample=int(round(t * sr)),
                     symbol=str(values["chord"]),
                     key=str(values.get("key", "")),
                 ))
@@ -258,14 +240,14 @@ class SheetSage2Engine:
             # Key changes
             if "key" in values and values["key"]:
                 key_changes.append(SheetSage2Key(
-                    start_sample=int(round(t * sr)),
+                    startSample=int(round(t * sr)),
                     key=str(values["key"]),
                 ))
 
             # Structure sections
             if "structure" in values and values["structure"]:
                 structure_sections.append(SheetSage2Structure(
-                    start_sample=int(round(t * sr)),
+                    startSample=int(round(t * sr)),
                     section=str(values["structure"]),
                 ))
 
@@ -313,14 +295,14 @@ class SheetSage2Engine:
             key_changes=key_changes,
             structure_sections=structure_sections,
             beats=beats,
-            abc=result.get("abc", ""),
-            midi=result.get("midi", b""),
-            playback=result.get("playback", {}),
+            abc=result.get("abc") or "",
+            midi=result.get("midi") or b"",
+            playback=result.get("playback") or {},
             events=events,
             vocal_note_count=vocal_count,
             instrumental_note_count=inst_count,
             elapsed_seconds=round(elapsed, 2),
-            warnings=result.get("warnings", []),
+            warnings=[*(result.get("warnings") or []), *partial_warnings],
             engine_note=(
                 "SheetSage2 transcription ran 100% locally on MERT-v2-FullSong. "
                 "Audio never leaves this machine."

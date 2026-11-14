@@ -14,6 +14,9 @@ from __future__ import annotations
 import sys
 import time
 import uuid
+import statistics
+from bisect import bisect_right
+from collections import defaultdict, deque
 from pathlib import Path
 from typing import Optional
 
@@ -70,12 +73,9 @@ def parse_midi(path: str | Path) -> tuple[list[NoteEvent], PipelineInfo, Quality
     Returns:
         (notes, pipeline_info, quality_metrics)
 
-    Algorithm:
-        1. Read all tracks; prefer tracks with note_on events
-        2. For each track, walk events with running time accumulator
-        3. Pair note_on(vel>0) with matching note_off (or note_on vel=0)
-        4. Emit NoteEvent with tick-based timing; convert to samples at 44100 Hz
-        5. Take first tempo and time_signature as project defaults
+    All note tracks are retained. Tempo events are global MIDI data and often
+    live on a separate metadata track, so event ticks are converted through a
+    shared tempo map before being stored as audio-aligned samples.
     """
     path = Path(path)
     if not path.exists():
@@ -90,75 +90,71 @@ def parse_midi(path: str | Path) -> tuple[list[NoteEvent], PipelineInfo, Quality
         raise ValueError('MIDI file has no tracks')
 
     tpb = mf.ticks_per_beat
-    # ScoreLocal uses 44100 Hz as default project sample rate for sample-based timing
+    # ScoreLocal uses 44100 Hz as default project sample rate for sample-based timing.
     SAMPLE_RATE = 44100
-    seconds_per_tick_base = (60.0 / 120.0) / tpb  # will be scaled by tempo
-
     notes: list[NoteEvent] = []
-    bpm = 120.0
-    bpm_conf = 1.0
     meter = '4/4'
     key = None
+    tempo_events: list[tuple[int, int]] = []
     tempos_seen: list[float] = []
-    has_tempo = False
+    time_signatures: list[tuple[int, int, int]] = []
+    for track in mf.tracks:
+        tick = 0
+        for msg in track:
+            tick += msg.time
+            if msg.type == 'set_tempo' and msg.tempo > 0:
+                tempo_events.append((tick, msg.tempo))
+                tempos_seen.append(mido.tempo2bpm(msg.tempo))
+            elif msg.type == 'key_signature' and key is None:
+                key = msg.key
+            elif msg.type == 'time_signature':
+                time_signatures.append((tick, msg.numerator, msg.denominator))
+    if time_signatures:
+        _, numerator, denominator = min(time_signatures)
+        meter = f'{numerator}/{denominator}'
 
-    # Pick the track with the most note_on events for note parsing
-    best_track = max(mf.tracks, key=lambda t: sum(1 for m in t if m.type == 'note_on' and m.velocity > 0))
+    # Accumulate a piecewise tempo map. Duplicate events at the same tick use
+    # the last value, as specified by their order in the merged MIDI stream.
+    tempo_events.sort(key=lambda item: item[0])
+    tempo_map: list[tuple[int, float, int]] = [(0, 0.0, 500000)]
+    current_tick, current_sec, current_tempo = 0, 0.0, 500000
+    for event_tick, event_tempo in tempo_events:
+        if event_tick > current_tick:
+            current_sec += mido.tick2second(event_tick - current_tick, tpb, current_tempo)
+            current_tick = event_tick
+        current_tempo = event_tempo
+        if tempo_map[-1][0] == event_tick:
+            tempo_map[-1] = (event_tick, current_sec, current_tempo)
+        else:
+            tempo_map.append((event_tick, current_sec, current_tempo))
+    tempo_ticks = [item[0] for item in tempo_map]
 
-    # Search ALL tracks for global metadata (key sig lives in metadata track,
-    # not the notes track in SUNO exports)
-    for t in mf.tracks:
-        for m in t:
-            if m.type == 'key_signature' and key is None:
-                key = m.key
-            if m.type == 'time_signature' and meter == '4/4':
-                meter = f'{m.numerator}/{m.denominator}'
+    def tick_to_seconds(tick: int) -> float:
+        idx = max(0, bisect_right(tempo_ticks, tick) - 1)
+        start_tick, start_sec, tempo = tempo_map[idx]
+        return start_sec + mido.tick2second(tick - start_tick, tpb, tempo)
 
-    # Walk events with running time
-    active: dict[tuple[int, int], tuple[int, int, int]] = {}  # (note, ch) -> (start_tick, vel, ch)
-    abs_tick = 0
-    last_event_was_note = False
-
-    for msg in best_track:
-        abs_tick += msg.time
-
-        if msg.type == 'set_tempo':
-            bpm = mido.tempo2bpm(msg.tempo)
-            tempos_seen.append(bpm)
-            has_tempo = True
-        elif msg.type == 'time_signature':
-            meter = f'{msg.numerator}/{msg.denominator}'
-        elif msg.type == 'key_signature':
-            key = msg.key
-        elif msg.type == 'note_on':
-            key_tuple = (msg.note, msg.channel)
-            if msg.velocity > 0:
-                # Note start
-                active[key_tuple] = (abs_tick, msg.velocity, msg.channel)
-                last_event_was_note = True
-            else:
-                # velocity=0 means note_off in many MIDI files
-                if key_tuple in active:
-                    st, vel, ch = active.pop(key_tuple)
-                    _emit_note(notes, st, abs_tick, msg.note, vel, ch, bpm, tpb, SAMPLE_RATE)
-                    last_event_was_note = True
-        elif msg.type == 'note_off':
-            key_tuple = (msg.note, msg.channel)
-            if key_tuple in active:
-                st, vel, ch = active.pop(key_tuple)
-                _emit_note(notes, st, abs_tick, msg.note, vel, ch, bpm, tpb, SAMPLE_RATE)
-                last_event_was_note = True
-        elif msg.type == 'end_of_track':
-            # Close any dangling notes
-            for (n, ch), (st, vel, _) in list(active.items()):
-                _emit_note(notes, st, abs_tick, n, vel, ch, bpm, tpb, SAMPLE_RATE)
-            active.clear()
-
-    # Close any still-active notes at end of track
-    if active:
-        for (n, ch), (st, vel, _) in list(active.items()):
-            _emit_note(notes, st, abs_tick, n, vel, ch, bpm, tpb, SAMPLE_RATE)
-        active.clear()
+    # Pair notes within each track so a note-off in one track cannot close a
+    # same-pitch note from another. Keep every note-bearing track.
+    for track in mf.tracks:
+        active: dict[tuple[int, int], deque[tuple[int, int, int]]] = defaultdict(deque)
+        abs_tick = 0
+        for msg in track:
+            abs_tick += msg.time
+            if msg.type == 'note_on' and msg.velocity > 0:
+                active[(msg.channel, msg.note)].append((abs_tick, msg.velocity, msg.channel))
+            elif msg.type == 'note_off' or (msg.type == 'note_on' and msg.velocity == 0):
+                key_tuple = (msg.channel, msg.note)
+                if active[key_tuple]:
+                    start_tick, velocity, channel = active[key_tuple].popleft()
+                    _emit_note_seconds(notes, tick_to_seconds(start_tick), tick_to_seconds(abs_tick),
+                                       msg.note, velocity, channel, current_tempo, tpb, SAMPLE_RATE)
+        # Close malformed dangling notes at their track's final tick.
+        for (channel, pitch), pending in active.items():
+            while pending:
+                start_tick, velocity, _ = pending.popleft()
+                _emit_note_seconds(notes, tick_to_seconds(start_tick), tick_to_seconds(abs_tick),
+                                   pitch, velocity, channel, current_tempo, tpb, SAMPLE_RATE)
 
     # Sort by start time
     notes.sort(key=lambda x: (x.startSample, x.midi))
@@ -170,7 +166,7 @@ def parse_midi(path: str | Path) -> tuple[list[NoteEvent], PipelineInfo, Quality
 
     # BPM: take median across all tempo events (SUNO exports many micro-changes
     # for humanization; the median is the "intended" tempo)
-    import statistics
+    has_tempo = bool(tempos_seen)
     if not has_tempo:
         bpm = 120.0
         bpm_conf = 0.5
@@ -209,13 +205,10 @@ def parse_midi(path: str | Path) -> tuple[list[NoteEvent], PipelineInfo, Quality
     return notes, pipeline, quality
 
 
-def _emit_note(notes: list[NoteEvent], start_tick: int, end_tick: int,
-               midi: int, velocity: int, channel: int,
-               bpm: float, tpb: int, sr: int) -> None:
-    """Convert tick timing to samples and append a NoteEvent."""
-    sec_per_tick = (60.0 / bpm) / tpb
-    start_sec = start_tick * sec_per_tick
-    end_sec = end_tick * sec_per_tick
+def _emit_note_seconds(notes: list[NoteEvent], start_sec: float, end_sec: float,
+                       midi: int, velocity: int, channel: int,
+                       bpm: float, tpb: int, sr: int) -> None:
+    """Append a NoteEvent whose timing has been converted through tempo map."""
     if end_sec <= start_sec:
         end_sec = start_sec + (60.0 / bpm) / 4  # at least a 16th note
     notes.append(NoteEvent(

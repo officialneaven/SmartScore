@@ -469,6 +469,41 @@ class TestLyricsWiring:
             assert r2.content[:4] == b"MThd"
 
 
+class TestMidiTempoAndTracks:
+    def test_metadata_track_tempo_and_all_note_tracks_are_used(self, tmp_path):
+        """MIDI guides often store tempo/key separately from their note tracks."""
+        pytest.importorskip("mido")
+        import mido
+        from midi_parser import parse_midi
+
+        mid = mido.MidiFile(type=1, ticks_per_beat=480)
+        meta = mido.MidiTrack()
+        meta.append(mido.MetaMessage("set_tempo", tempo=mido.bpm2tempo(84), time=0))
+        meta.append(mido.MetaMessage("key_signature", key="B", time=0))
+        mid.tracks.append(meta)
+
+        first = mido.MidiTrack()
+        first.append(mido.Message("note_on", note=59, velocity=80, time=480))
+        first.append(mido.Message("note_off", note=59, velocity=0, time=480))
+        mid.tracks.append(first)
+
+        second = mido.MidiTrack()
+        second.append(mido.Message("note_on", note=64, velocity=80, time=960))
+        second.append(mido.Message("note_off", note=64, velocity=0, time=480))
+        mid.tracks.append(second)
+
+        path = tmp_path / "multi_track.mid"
+        mid.save(path)
+        notes, pipeline, _ = parse_midi(path)
+
+        assert len(notes) == 2
+        assert pipeline.bpm == pytest.approx(84.0, abs=0.01)
+        assert pipeline.key == "B"
+        assert [n.midi for n in notes] == [59, 64]
+        assert notes[0].startSample / 44100 == pytest.approx(60 / 84, abs=1 / 44100)
+        assert notes[1].startSample / 44100 == pytest.approx(120 / 84, abs=1 / 44100)
+
+
 class TestSeparatorCli:
     """F-09-mix: /api/analyze (mix fallback) must find the audio-separator CLI.
 

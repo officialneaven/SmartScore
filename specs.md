@@ -1,6 +1,6 @@
 # ScoreLocal V5.4 — Active product specification and plan
 
-**Updated:** 2026-11-13. This is the active product plan for the local score editor. The folder name `ScoreLocal_V5_2_macOS` is historical. The previous V5.2 blueprint has been removed from this active document; repository history retains prior revisions.
+**Updated:** 2026-11-14. This is the active product plan for the local score editor. The folder name `ScoreLocal_V5_2_macOS` is historical. The previous V5.2 blueprint has been removed from this active document; repository history retains prior revisions.
 
 ## 1. Product priorities
 
@@ -14,17 +14,21 @@ Success is measured with annotated real vocal stems and musician review. Synthet
 
 The local app reports V5.4.0 in `server.py` and `schemas.py`. The editor is a single-page SVG score UI with a FastAPI backend, sample-based project data, BS-RoFormer vocal separation, RMVPE pitch extraction, heuristic note segmentation, and MIDI/MusicXML export.
 
-The current worktree also contains SheetSage2 and Whisper adapters, response models, dependencies, and `/api/analyze/sheetsage2`, `/api/analyze/whisper`, and `/api/analyze/combined` endpoints. They return separate response shapes. Source inspection shows no connection from those responses into the SVG editor's `AnalysisResponse` project state. The combined endpoint sends the same uploaded audio to both models and does not separate vocals first. These endpoints have not been validated in this review and are not evidence of professional vocal-stem transcription.
+SheetSage2 and Whisper have separate response adapters and editor result handlers. A new **Transcribe lyrics · Whisper** action overlays Whisper lyric tokens on the current stem score while preserving its note events. The 2026-11-14 real-audio API run returned Vietnamese text and 569 timestamped segments over 538.2 seconds in 115 seconds on this CPU environment, with no word-level timestamps. In the real Edge flow, the button produced 569 tokens, marked 504 aligned and 65 for review, retained all 649 score notes, and showed local save completion at revision #2. Manual visual review found the Vietnamese transcript badly garbled, so automatic lyric quality failed review; persistence of that specific Whisper overlay remains unverified. A separate run pasted the source lyrics into the editor, aligned them over the same note draft, saved revision #3, and restored the audio, 649 notes and source lyrics after reload. Token times are estimated within Whisper segments before nearest-onset matching. The combined endpoint sends the same uploaded audio to both models and does not separate vocals first.
+
+Recorded real-audio baseline: `Bông Hoa Mới Acapella.wav` (9:03.069, 48 kHz stereo) produced 649 RMVPE stem note events at a detected 117.5 BPM; 55 notes were low confidence. This is a working draft only. It is not a precision/recall result, and the reported BPM confidence is not calibrated against ground truth.
+
+The SheetSage2 endpoint was exercised on the first 20 seconds of this stem after fixing its event-start grammar. It completed in 189.81 seconds on CPU and returned HTTP 200, but produced **0 melody notes, 19 chord changes, 0 beats and no key changes**, with warnings for token-limit coverage, an empty event and unavailable ABC. The adapter retains such partial results and marks them for review. This is evidence that the route runs, but it fails the P0 melody requirement. Headless Edge via DevTools verified the new input selector is visible and that STEM mode disables Whisper/combined engine choices; the warning result path was not exercised in the browser.
 
 | Area | Existing capability | P0 gap |
 |---|---|---|
-| Melody | Full mix or pre-separated stem → BS-RoFormer/RMVPE → sample-timed notes with MIDI pitch, cents and confidence | Heuristic segmentation; no retained pitch/onset track, expressive gesture entity, annotated real-vocal benchmark, or measured professional accuracy |
+| Melody | Pre-separated stem → RMVPE → sample-timed note draft with pitch and confidence; real 9:03 stem produced 649 notes. SheetSage2 stem route is selectable and returns partial events | SheetSage2 produced 0 melody notes in the bounded 20-second run; token coverage hit its limit. RMVPE remains heuristic; no retained pitch/onset track, expressive gesture entity, annotated real-vocal benchmark, or measured professional accuracy; 55 RMVPE notes need review |
 | Notation | SVG treble-staff score; MIDI and MusicXML exports | No explicit score-event model for rests, ties/slurs, grace notes, tuplets, voice/staff or notated duration; engraving quality unverified |
-| Editor | Note pitch/time editing, split/merge/add/delete; lyric editing/drag; chord/dynamic/tempo and metadata editing; undo/redo; IndexedDB autosave/reopen-last | Full object coverage is not established; note-duration resize and portable project-file import/export are not established |
-| Lyrics | `LyricSyllable` links text to notes and represents extension/review flags; mismatch warnings exist | Current alignment is draft/time-based; Whisper route and combined result are not connected to score preview; Vietnamese quality/alignment unmeasured |
-| SSOT/export | Sample-based note timeline and shared `AnalysisResponse`; server-side MIDI/MusicXML export | Parallel model responses need conversion into editor SSOT; expressive evidence needs schema/migration/export policy |
+| Editor | View/Edit modes; a note was dragged in the real score UI and the edit was undone; playback advanced in Edge; duration handle implemented; input selector is visible in Headless Edge and toggles supported engines | Partial-result warning display, duration persistence/export and full object coverage are not established; portable project-file import/export need acceptance coverage |
+| Lyrics | Whisper endpoint/button ran on the real stem (569 tokens, 504 heuristic matches, 65 review items); source lyrics were parsed/aligned onto the 649-note score and restored after reload as revision #3 | Whisper transcript was badly garbled; automatic recognition and musical alignment fail acceptance; heuristic matches need listening review |
+| SSOT/export | Sample-based note timeline and shared `AnalysisResponse`; SheetSage2/Whisper adapters map results into editor state; server-side MIDI/MusicXML export | Cross-engine SSOT/export behavior needs acceptance coverage; expressive evidence needs schema/migration/export policy |
 
-This baseline is a source review, not a test or inference result. V5.4 audit artifacts are historical and cover only their stated release scope.
+This baseline combines a bounded source review, a real Edge UI smoke test, RMVPE and SheetSage2 stem inferences, and a Whisper API inference. It does not establish musical accuracy or release readiness. V5.4 audit artifacts are historical and cover only their stated release scope.
 
 ## 3. User flow and failure handling
 
@@ -69,6 +73,7 @@ Double-clicking an existing object edits it; double-clicking an empty valid posi
 ## 6. P0 acceptance criteria
 
 - Every audible vocal phrase maps to score events or a visibly flagged uncertain/unvoiced span; no unexplained omission.
+- Progress-bar scrubbing and playback share the audio sample timeline with the score playhead; seeking navigates to the corresponding measure/page, including silence, and playback follows the active system when Follow score is enabled.
 - Event boundaries follow attacks/reattacks, not every pitch fluctuation. Sustained vibrato remains one note plus evidence unless re-attacked.
 - User can review source pitch/ornament evidence and correct pitch, onset, duration, rests, lyrics, annotations and layout in preview without editing JSON/code.
 - Every supported operation survives save/reopen and updates playback and applicable exports; stale exports are not presented as current.
@@ -79,22 +84,24 @@ Double-clicking an existing object edits it; double-clicking an empty valid posi
 
 | Step | Deliverable | Status / dependency |
 |---|---|---|
-| A. Baseline audit | Code-to-requirement audit of V5.4 pipeline, schemas, renderer, edits and QA artifacts | Initial audit drafted; per-SVG-object coverage remains open |
+| A. Baseline audit | Code-to-requirement audit plus local real-audio, SheetSage2 and Edge UI smoke checks | ◐ In progress; a real Edge browser check with a 60 s synthetic audio track and 100 measures verified manual seek across pages and playback auto-follow across a page boundary with no JS exceptions. Recheck against the full 9:03 score; bounded SheetSage2 run returned 0 melody notes, and partial-result warning display remains unverified |
 | B. Product/notation contract | User flow, event/evidence semantics, edit matrix and acceptance rules | Draft in this document; musician review and notation examples remain |
 | C. Evaluation data | Provenance-checked vocal-stem manifest and adjudicated event/gesture labels | Protocol drafted in `MELODY_EVAL_PROTOCOL.md`; eligible corpus and labels not done |
 | D. Benchmark | Compare RMVPE segmentation and suitable candidates, including SheetSage2 on vocal stems, using frozen held-out recordings | Not done; depends on C |
 | E. Melody improvement | Better event reconstruction, retained evidence/uncertainty and readable engraving | Not done; depends on measured D results |
-| F. Editor completion | Stable entity/action map; close resize/CRUD/coverage gaps with SSOT commands | Existing editor is partial against this contract; full P0 not done |
-| G. Lyrics | Connect Whisper result to editor timeline and editable syllable alignment | API prototype exists; inference quality and UI integration are unverified; after E/F contracts |
+| F. Editor completion | Stable entity/action map; close resize/CRUD/coverage gaps with SSOT commands | ◐ Partial; View/Edit, note drag and undo were observed in Edge; progress-bar seek now maps to score measures and pages, and playback follows the system across pages. Duration handle and visible input-type selection are implemented; full object coverage and real-song seek QA remain open |
+| G. Lyrics | Connect Whisper result to editor timeline and editable syllable alignment | ◐ Source-lyrics parse/align/save/reopen passed on the real score; SheetSage2 handler aligns entered lyrics when melody notes exist; Whisper recognition failed review and its overlay restore is unconfirmed. Whisper remains a separate overlay action and nearest-onset matches need listening QA |
 | H. Release gate | Regression and independent forward/backward evidence audit | Historical V5.4 checks are not this gate; not done |
 
 For each work item record WHAT, WHERE, WHEN, HOW/evidence and one WHO owner; report Missing, Bottleneck (with owner) and OK. Do not invent ship dates or model thresholds without a corpus and measured runtime/quality baseline.
 
-## 8. Next work item — dataset eligibility
+## 8. Next work item — SheetSage2 melody, Whisper accuracy and full editor coverage
 
-**WHAT:** verify provenance and create the first eligible-recording manifest. **WHERE:** project-local evaluation data area, created only for sources with confirmed use/retention rights. **HOW:** review provenance, source type and license/consent; hash eligible files; then annotate with `MELODY_EVAL_PROTOCOL.md`. **WHO:** Data owner with BA/Architect and musician review.
+**WHAT:** fix SheetSage2's zero-melody/token-limit behavior on vocal stems; improve Whisper's sung-Vietnamese result; verify Whisper save/reopen; expand score editing coverage. **WHERE:** SheetSage2 generation/pipeline, its ScoreLocal adapter and `index.html`, using the real stem and source lyrics. **WHEN:** next demo gate; no ship date is set. **HOW:** retain inspectable token traces, count pitch/rhythm/timestamp/chord token types, and check whether the time cutoff is missed when no timestamp reaches the requested duration; then compare with RMVPE and source lyrics. Also verify Whisper text/timing and exercise drag, resize, double-click create/edit, delete, undo and export for supported entities. **WHO:** pipeline/FE owner plus independent music/QC reviewer.
 
-**Missing:** verified rights, gold annotations, musician-approved ornament examples and per-object editor coverage map. **Bottleneck:** no eligible annotated vocal-stem corpus is verified, so model comparisons and numeric thresholds cannot be grounded. **OK:** current architecture, P0 contract and annotation protocol are documented.
+**Missing:** SheetSage2 melody notes on the tested stem, accurate Whisper transcript, Whisper-overlay restore, phrase-level timing audit, complete score-object interaction coverage, and musician review. **Bottleneck:** SheetSage2 emitted no melody notes in the bounded run and hit its token limit; sung-Vietnamese recognition is visibly inaccurate; lyric-to-onset matching is heuristic. **OK:** RMVPE source-lyrics draft saved/reopened with 649 notes; Whisper overlay preserved those notes and reported 569 tokens / 504 matched / 65 for review. The patched playhead survived bounded Edge playback, and the earlier post-fix reload showed no DevTools console messages.
+
+After this acceptance, continue with dataset eligibility: verify provenance, create an eligible-recording manifest, then annotate using `MELODY_EVAL_PROTOCOL.md`.
 
 ## 9. Evaluation protocol
 

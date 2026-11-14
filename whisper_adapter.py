@@ -95,22 +95,38 @@ class WhisperLyricsEngine:
         segments: list[WhisperSegment] = []
         total_words = 0
 
+        previous_end = 0.0
         for chunk in chunks:
-            seg_start = float(chunk.get("timestamp", [0.0, 0.0])[0] or 0.0)
-            seg_end = float(chunk.get("timestamp", [0.0, 0.0])[1] or 0.0)
+            timestamp = chunk.get("timestamp", [previous_end, previous_end]) or [previous_end, previous_end]
+            seg_start = float(timestamp[0]) if len(timestamp) > 0 and timestamp[0] is not None else previous_end
+            seg_end = float(timestamp[1]) if len(timestamp) > 1 and timestamp[1] is not None else seg_start
             seg_text = str(chunk.get("text", ""))
 
             words: list[WhisperWord] = []
             for w in chunk.get("timestamp_words", []) or []:
                 w_start = float(w[0]) if w[0] is not None else seg_start
                 w_end = float(w[1]) if w[1] is not None else seg_end
-                w_text = str(w[2])
+                w_text = str(w[2]).strip()
+                if w_text:
+                    words.append(WhisperWord(
+                        start=round(w_start, 3),
+                        end=round(w_end, 3),
+                        word=w_text,
+                    ))
+
+            # Transformers' `return_timestamps="word"` emits one `{text, timestamp}`
+            # chunk per word. V5.4 used `timestamp_words`, which is not a Transformers
+            # output key, so the old adapter returned hundreds of segments but zero
+            # timed words. Preserve that native word-level timestamp as a real word.
+            word_text = seg_text.strip()
+            if not words and word_text and seg_end >= seg_start:
                 words.append(WhisperWord(
-                    start=round(w_start, 3),
-                    end=round(w_end, 3),
-                    word=w_text,
+                    start=round(seg_start, 3),
+                    end=round(seg_end, 3),
+                    word=word_text,
                 ))
-                total_words += 1
+            total_words += len(words)
+            previous_end = max(previous_end, seg_end)
 
             segments.append(WhisperSegment(
                 start=round(seg_start, 3),
