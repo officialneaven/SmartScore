@@ -41,16 +41,21 @@ env/
 Thumbs.db
 
 # ScoreLocal data
-models/separator/*.ckpt
-models/separator/*.yaml
-models/separator/download_checks.json
 local_data/
 logs/
-*.wav
-*.mid
-*.midi
-*.musicxml
-*.json
+# Test artifacts only
+test_analyze.py
+test_py.bat
+test_*.wav
+test_*.mid
+test_*.midi
+test_*.musicxml
+test_*.json
+tests/fixtures/
+# Model files tracked via Git LFS (NOT ignored)
+models/separator/download_checks.json
+# Logs
+*.log
 
 # Logs
 *.log
