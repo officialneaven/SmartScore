@@ -1,0 +1,860 @@
+"""Folder-first, portable storage for ScoreLocal sessions.
+
+Each session is a self-contained folder named by its immutable ID. SQLite is
+the fast local index; the project snapshot and hidden manifest travel with the
+folder, so copying a session folder back into ``sessions/`` restores it.
+
+    sessions/<session-id>/
+      .scorelocal/session.json
+      .scorelocal/files.json
+      session.sqlite3
+      project.json
+      audio/vocal/<source audio>
+      midi/<source and final .mid files>
+      lyrics/source.md
+      exports/...
+
+The directory scanner follows the same folder-backed sync pattern as Denoise:
+discover existing folders, reconcile their files, and rebuild the DB index if
+the folder was copied without its database.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import sqlite3
+import uuid
+from contextlib import closing
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from refined_output import SCHEMA as REFINED_OUTPUT_SCHEMA, prepare_project_for_storage
+
+
+class SessionStoreError(Exception):
+    def __init__(self, message: str, status_code: int = 400):
+        super().__init__(message)
+        self.status_code = status_code
+
+
+class LocalSessionStore:
+    DB_FILENAME = "session.sqlite3"
+    PROJECT_FILENAME = "project.json"
+    MANIFEST_DIR = ".scorelocal"
+    MANIFEST_FILENAME = "session.json"
+    FILES_FILENAME = "files.json"
+    SESSION_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+    INVALID_NAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+    RESERVED_NAMES = {
+        "CON", "PRN", "AUX", "NUL",
+        *(f"COM{i}" for i in range(1, 10)),
+        *(f"LPT{i}" for i in range(1, 10)),
+    }
+
+    def __init__(self, root: Path, legacy_roots: list[Path] | None = None):
+        self.root = Path(root).resolve()
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.legacy_roots = [Path(path).resolve() for path in (legacy_roots or [])]
+        self._syncing = False
+
+    @staticmethod
+    def _input_path(kind: str, filename: str) -> Path:
+        if kind == "audio":
+            return Path("audio/vocal") / filename
+        if kind == "source_audio":
+            return Path("audio/source") / filename
+        if kind == "midi":
+            path = Path(filename)
+            return Path("midi") / (path.stem + ".mid")
+        if kind == "lyrics":
+            return Path("lyrics/source.md")
+        return Path("inputs") / kind / filename
+
+    @staticmethod
+    def _atomic_json(path: Path, value: Any) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        encoded = json.dumps(value, ensure_ascii=False, indent=2) + "\n"
+        try:
+            if path.read_text(encoding="utf-8") == encoded:
+                return
+        except OSError:
+            pass
+        temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+        temporary.write_text(encoded, encoding="utf-8")
+        os.replace(temporary, path)
+
+    @staticmethod
+    def _atomic_text(path: Path, value: str) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            if path.read_text(encoding="utf-8") == value:
+                return
+        except OSError:
+            pass
+        temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+        temporary.write_text(value, encoding="utf-8")
+        os.replace(temporary, path)
+
+    @staticmethod
+    def _file_record(path: Path, kind: str, original_name: str | None = None) -> dict[str, Any]:
+        stat = path.stat()
+        digest = hashlib.sha256()
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        return {
+            "kind": kind,
+            "name": original_name or path.name,
+            "path": path.as_posix(),
+            "size": stat.st_size,
+            "mtimeNs": stat.st_mtime_ns,
+            "sha256": digest.hexdigest(),
+        }
+
+    @staticmethod
+    def _now() -> str:
+        return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+    @classmethod
+    def validate_session_id(cls, session_id: str) -> str:
+        value = str(session_id or "").strip()
+        if not cls.SESSION_ID_PATTERN.fullmatch(value):
+            raise SessionStoreError("Invalid session ID", 400)
+        return value
+
+    @classmethod
+    def validate_session_name(cls, name: str) -> str:
+        value = str(name or "").strip()
+        if not value:
+            raise SessionStoreError("Session name cannot be empty", 422)
+        if len(value) > 120:
+            raise SessionStoreError("Session name must be 120 characters or fewer", 422)
+        if value in {".", ".."} or value.endswith((".", " ")):
+            raise SessionStoreError("Session name cannot end with a dot or space", 422)
+        if cls.INVALID_NAME_CHARS.search(value):
+            raise SessionStoreError("Session name contains a character that cannot be used in a folder name", 422)
+        if value.split(".", 1)[0].upper() in cls.RESERVED_NAMES:
+            raise SessionStoreError("Session name is reserved by Windows", 422)
+        return value
+
+    def _connect(self, db_path: Path) -> sqlite3.Connection:
+        conn = sqlite3.connect(db_path, timeout=30)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS session_info (
+                session_id TEXT PRIMARY KEY,
+                session_name TEXT NOT NULL,
+                folder_name TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                project_title TEXT NOT NULL DEFAULT '',
+                project_json TEXT
+            );
+            CREATE TABLE IF NOT EXISTS session_inputs (
+                kind TEXT PRIMARY KEY CHECK(kind IN ('audio', 'midi', 'lyrics', 'source_audio', 'accompaniment', 'harmonic_instruments', 'chord_candidate')),
+                original_name TEXT NOT NULL,
+                relative_path TEXT NOT NULL,
+                mime_type TEXT NOT NULL DEFAULT '',
+                size_bytes INTEGER NOT NULL DEFAULT 0,
+                sha256 TEXT NOT NULL DEFAULT '',
+                file_mtime_ns INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_session_inputs_kind ON session_inputs(kind);
+            """
+        )
+        schema = conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='session_inputs'"
+        ).fetchone()
+        schema_sql = (schema[0] if schema else "") or ""
+        required_kinds = ("source_audio", "accompaniment", "harmonic_instruments", "chord_candidate")
+        if any(kind not in schema_sql for kind in required_kinds):
+            # Migrate older per-session databases without dropping their inputs.
+            conn.execute("DROP INDEX IF EXISTS idx_session_inputs_kind")
+            conn.execute("ALTER TABLE session_inputs RENAME TO session_inputs_legacy")
+            conn.execute(
+                "CREATE TABLE session_inputs ("
+                "kind TEXT PRIMARY KEY CHECK(kind IN ('audio', 'midi', 'lyrics', 'source_audio', 'accompaniment', 'harmonic_instruments', 'chord_candidate'))," 
+                "original_name TEXT NOT NULL, relative_path TEXT NOT NULL, mime_type TEXT NOT NULL DEFAULT '', "
+                "size_bytes INTEGER NOT NULL DEFAULT 0, sha256 TEXT NOT NULL DEFAULT '', "
+                "file_mtime_ns INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)"
+            )
+            conn.execute(
+                "INSERT INTO session_inputs(kind, original_name, relative_path, mime_type, size_bytes, sha256, updated_at) "
+                "SELECT kind, original_name, relative_path, mime_type, size_bytes, sha256, updated_at FROM session_inputs_legacy"
+            )
+            conn.execute("DROP TABLE session_inputs_legacy")
+            conn.execute("CREATE INDEX idx_session_inputs_kind ON session_inputs(kind)")
+        input_columns = {row[1] for row in conn.execute("PRAGMA table_info(session_inputs)")}
+        if "file_mtime_ns" not in input_columns:
+            conn.execute("ALTER TABLE session_inputs ADD COLUMN file_mtime_ns INTEGER NOT NULL DEFAULT 0")
+        conn.commit()
+        return conn
+
+    def _session_paths(self) -> list[Path]:
+        paths = []
+        for folder in self.root.iterdir():
+            if folder.is_dir() and not folder.is_symlink():
+                db_path = folder / self.DB_FILENAME
+                if db_path.is_file():
+                    paths.append(db_path)
+        return paths
+
+    def _read_manifest(self, folder: Path) -> dict[str, Any] | None:
+        candidates = (
+            folder / self.MANIFEST_DIR / self.MANIFEST_FILENAME,
+            folder / "manifest.json",
+        )
+        for path in candidates:
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    return data
+            except (OSError, json.JSONDecodeError):
+                continue
+        return None
+
+    def _restore_database(self, folder: Path, manifest: dict[str, Any]) -> bool:
+        """Rebuild the SQLite index from portable files when a session folder is copied back."""
+        sid = folder.name
+        try:
+            self.validate_session_id(sid)
+            if str(manifest.get("sessionId") or manifest.get("id") or "") != sid:
+                return False
+            name = self.validate_session_name(str(manifest.get("name") or sid))
+            created = str(manifest.get("createdAt") or self._now())
+            updated = str(manifest.get("updatedAt") or created)
+            project = None
+            project_path = folder / self.PROJECT_FILENAME
+            if project_path.is_file():
+                value = json.loads(project_path.read_text(encoding="utf-8"))
+                if isinstance(value, dict):
+                    project = value
+            db_path = folder / self.DB_FILENAME
+            with closing(self._connect(db_path)) as conn:
+                conn.execute(
+                    "INSERT OR REPLACE INTO session_info(session_id, session_name, folder_name, created_at, updated_at, project_title, project_json) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (sid, name, sid, created, updated,
+                     str((project or {}).get("project", {}).get("title") or manifest.get("projectTitle") or ""),
+                     json.dumps(project, ensure_ascii=False, separators=(",", ":")) if project else None),
+                )
+                conn.commit()
+            self._sync_external_assets(folder, force_hash=True)
+            return True
+        except (OSError, ValueError, TypeError, sqlite3.DatabaseError):
+            return False
+
+    def _sync_external_assets(self, folder: Path, force_hash: bool = False) -> None:
+        """Reconcile input files with the DB index without copying or renaming user files."""
+        db_path = folder / self.DB_FILENAME
+        if not db_path.is_file():
+            return
+        manifest = self._read_manifest(folder) or {}
+        manifest_inputs = manifest.get("inputs") if isinstance(manifest.get("inputs"), dict) else {}
+        specs = {
+            "audio": (folder / "audio" / "vocal", {".wav", ".mp3", ".flac", ".m4a", ".aiff", ".aif", ".ogg"}),
+            "source_audio": (folder / "audio" / "source", {".wav", ".mp3", ".flac", ".m4a", ".aiff", ".aif", ".ogg"}),
+            "midi": (folder / "midi", {".mid", ".midi"}),
+            "lyrics": (folder / "lyrics", {".md"}),
+        }
+        project_changed = False
+        with closing(self._connect(db_path)) as conn:
+            for kind, (directory, extensions) in specs.items():
+                pinned = manifest_inputs.get(kind) if isinstance(manifest_inputs, dict) else None
+                pinned_path = pinned.get("path") if isinstance(pinned, dict) else None
+                candidates = sorted(
+                    (path for path in directory.glob("*") if path.is_file() and path.suffix.lower() in extensions),
+                    key=lambda path: (path.name != Path(str(pinned_path or "")).name, path.name.casefold()),
+                ) if directory.is_dir() else []
+                selected = next((path for path in candidates if path.relative_to(folder).as_posix() == pinned_path), None) if pinned_path else None
+                selected = selected or (candidates[0] if candidates else None)
+                existing = conn.execute("SELECT * FROM session_inputs WHERE kind = ?", (kind,)).fetchone()
+                if selected is None:
+                    if existing and (folder / existing["relative_path"]).resolve().parent.is_relative_to(folder.resolve()):
+                        conn.execute("DELETE FROM session_inputs WHERE kind = ?", (kind,))
+                    continue
+                stat = selected.stat()
+                relative = selected.relative_to(folder).as_posix()
+                original_name = "source lyrics" if kind == "lyrics" else selected.name
+                unchanged = (existing and existing["relative_path"] == relative
+                             and int(existing["size_bytes"]) == stat.st_size
+                             and int(existing["file_mtime_ns"] or 0) == stat.st_mtime_ns)
+                if unchanged and not force_hash:
+                    continue
+                if not unchanged and existing and existing["relative_path"] == relative and int(existing["size_bytes"]) == stat.st_size and int(existing["file_mtime_ns"] or 0) == stat.st_mtime_ns:
+                    continue
+                digest = hashlib.sha256()
+                with selected.open("rb") as stream:
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        digest.update(chunk)
+                mime = "text/markdown; charset=utf-8" if kind == "lyrics" else (
+                    "audio/midi" if kind == "midi" else "audio/wav" if selected.suffix.lower() == ".wav" else "application/octet-stream"
+                )
+                conn.execute(
+                    "INSERT INTO session_inputs(kind, original_name, relative_path, mime_type, size_bytes, sha256, file_mtime_ns, updated_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(kind) DO UPDATE SET "
+                    "original_name=excluded.original_name, relative_path=excluded.relative_path, mime_type=excluded.mime_type, "
+                    "size_bytes=excluded.size_bytes, sha256=excluded.sha256, file_mtime_ns=excluded.file_mtime_ns, updated_at=excluded.updated_at",
+                    (kind, original_name, relative, mime, stat.st_size, digest.hexdigest(), stat.st_mtime_ns, self._now()),
+                )
+                if kind == "lyrics":
+                    try:
+                        lyrics_text = selected.read_text(encoding="utf-8")
+                        project_row = conn.execute(
+                            "SELECT project_json FROM session_info WHERE session_id = ?",
+                            (folder.name,),
+                        ).fetchone()
+                        if project_row and project_row["project_json"]:
+                            project = json.loads(project_row["project_json"])
+                            project["lyricsText"] = lyrics_text
+                            if isinstance(project.get("lyricsDocument"), dict):
+                                project["lyricsDocument"]["rawSource"] = lyrics_text
+                            conn.execute(
+                                "UPDATE session_info SET project_json = ?, updated_at = ? WHERE session_id = ?",
+                                (json.dumps(project, ensure_ascii=False, separators=(",", ":")), self._now(), folder.name),
+                            )
+                            project_changed = True
+                    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                        pass
+            conn.commit()
+        if project_changed:
+            self._write_project_snapshot(folder.name)
+
+    def sync_from_folders(self) -> dict[str, int]:
+        """Discover ID folders and refresh the local index; safe to call on every session-list load."""
+        if self._syncing:
+            return {"discovered": 0, "restored": 0, "updated": 0}
+        self._syncing = True
+        discovered = restored = updated = 0
+        try:
+            for folder in self.root.iterdir():
+                if not folder.is_dir() or folder.is_symlink() or folder.name.startswith("."):
+                    continue
+                try:
+                    self.validate_session_id(folder.name)
+                except SessionStoreError:
+                    continue
+                db_path = folder / self.DB_FILENAME
+                if not db_path.is_file():
+                    manifest = self._read_manifest(folder)
+                    if not manifest or not self._restore_database(folder, manifest):
+                        continue
+                    restored += 1
+                    discovered += 1
+                    continue
+                discovered += 1
+                try:
+                    with closing(self._connect(db_path)) as conn:
+                        row = conn.execute("SELECT session_id, updated_at FROM session_info LIMIT 1").fetchone()
+                    if not row or row["session_id"] != folder.name:
+                        manifest = self._read_manifest(folder)
+                        if not manifest or not self._restore_database(folder, manifest):
+                            continue
+                    before = db_path.stat().st_mtime_ns
+                    # Normalize legacy paths before scanning the canonical input
+                    # directories. Scanning first would mistake legacy assets
+                    # under inputs/ for deleted files and remove their index rows.
+                    self._migrate_layout(folder)
+                    self._sync_external_assets(folder)
+                    after = db_path.stat().st_mtime_ns
+                    if after != before:
+                        updated += 1
+                    self._write_portable_metadata(folder.name)
+                except (OSError, sqlite3.DatabaseError, ValueError, json.JSONDecodeError):
+                    continue
+        finally:
+            self._syncing = False
+        return {"discovered": discovered, "restored": restored, "updated": updated}
+
+    def _migrate_layout(self, folder: Path) -> None:
+        """Move legacy input paths into the portable v2 layout and update the index."""
+        db_path = folder / self.DB_FILENAME
+        with closing(self._connect(db_path)) as conn:
+            rows = conn.execute("SELECT * FROM session_inputs").fetchall()
+            for row in rows:
+                kind = row["kind"]
+                if kind not in {"audio", "source_audio", "midi", "lyrics"}:
+                    continue
+                old_relative = Path(row["relative_path"])
+                old_path = (folder / old_relative).resolve()
+                if folder.resolve() not in old_path.parents or not old_path.is_file():
+                    continue
+                filename = "source.md" if kind == "lyrics" else self._safe_original_filename(row["original_name"])
+                if kind == "midi":
+                    filename = Path(filename).stem + ".mid"
+                target_relative = self._input_path(kind, filename)
+                target = folder / target_relative
+                if old_path == target:
+                    continue
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if target.exists():
+                    old_digest = hashlib.sha256(old_path.read_bytes()).hexdigest()
+                    target_digest = hashlib.sha256(target.read_bytes()).hexdigest()
+                    if old_digest == target_digest:
+                        old_path.unlink()
+                    else:
+                        target = target.with_name(f"{target.stem}-{uuid.uuid4().hex[:8]}{target.suffix}")
+                        target_relative = target.relative_to(folder)
+                        os.replace(old_path, target)
+                else:
+                    os.replace(old_path, target)
+                stat = target.stat()
+                digest = hashlib.sha256()
+                with target.open("rb") as stream:
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        digest.update(chunk)
+                conn.execute(
+                    "UPDATE session_inputs SET relative_path = ?, size_bytes = ?, sha256 = ?, file_mtime_ns = ?, updated_at = ? WHERE kind = ?",
+                    (target_relative.as_posix(), stat.st_size, digest.hexdigest(), stat.st_mtime_ns, self._now(), kind),
+                )
+            conn.execute("UPDATE session_info SET folder_name = ? WHERE folder_name != ?", (folder.name, folder.name))
+            conn.commit()
+        legacy_inputs = folder / "inputs"
+        if legacy_inputs.is_dir():
+            for directory in sorted(legacy_inputs.rglob("*"), reverse=True):
+                if directory.is_dir():
+                    try:
+                        directory.rmdir()
+                    except OSError:
+                        pass
+            try:
+                legacy_inputs.rmdir()
+            except OSError:
+                pass
+
+    def _write_portable_metadata(self, session_id: str) -> None:
+        try:
+            db_path, _ = self._find_without_sync(session_id)
+        except SessionStoreError:
+            return
+        folder = db_path.parent
+        with closing(self._connect(db_path)) as conn:
+            row = conn.execute("SELECT * FROM session_info WHERE session_id = ?", (session_id,)).fetchone()
+            inputs = self._asset_rows(conn)
+            project = json.loads(row["project_json"]) if row["project_json"] else None
+        if project is not None and not (folder / self.PROJECT_FILENAME).is_file():
+            self._atomic_json(folder / self.PROJECT_FILENAME, project)
+        normalized_inputs = {
+            kind: {
+                "name": item["name"], "path": item["path"], "mimeType": item["mimeType"],
+                "size": item["size"], "sha256": item["sha256"], "updatedAt": item["updatedAt"],
+            }
+            for kind, item in inputs.items()
+        }
+        manifest = {
+            "schemaVersion": 1,
+            "sessionId": row["session_id"],
+            "name": row["session_name"],
+            "folderName": session_id,
+            "createdAt": row["created_at"],
+            "updatedAt": row["updated_at"],
+            "projectTitle": row["project_title"],
+            "projectFile": self.PROJECT_FILENAME if project is not None else None,
+            "inputs": normalized_inputs,
+        }
+        inventory = []
+        for kind, item in inputs.items():
+            inventory.append({"kind": kind, **item})
+        for relative in ("midi", "exports"):
+            directory = folder / relative
+            if not directory.is_dir():
+                continue
+            for path in sorted(directory.glob("*")):
+                if not path.is_file() or any(item.get("path") == path.relative_to(folder).as_posix() for item in inventory):
+                    continue
+                stat = path.stat()
+                inventory.append({
+                    "kind": "output" if relative == "midi" and path.name == "final_kiam.mid" else "export",
+                    "name": path.name,
+                    "path": path.relative_to(folder).as_posix(),
+                    "size": stat.st_size,
+                    "mtimeNs": stat.st_mtime_ns,
+                })
+        meta = folder / self.MANIFEST_DIR
+        self._atomic_json(meta / self.MANIFEST_FILENAME, manifest)
+        self._atomic_json(meta / self.FILES_FILENAME, {"schemaVersion": 1, "files": inventory})
+
+    def _write_project_snapshot(self, session_id: str) -> None:
+        try:
+            db_path, _ = self._find_without_sync(session_id)
+        except SessionStoreError:
+            return
+        with closing(self._connect(db_path)) as conn:
+            row = conn.execute("SELECT project_json FROM session_info WHERE session_id = ?", (session_id,)).fetchone()
+        if row and row["project_json"]:
+            self._atomic_text(db_path.parent / self.PROJECT_FILENAME, row["project_json"] + "\n")
+
+    def _find_without_sync(self, session_id: str) -> tuple[Path, sqlite3.Row]:
+        sid = self.validate_session_id(session_id)
+        for db_path in self._session_paths():
+            try:
+                with closing(self._connect(db_path)) as conn:
+                    row = conn.execute("SELECT * FROM session_info WHERE session_id = ?", (sid,)).fetchone()
+                    if row:
+                        return db_path, row
+            except sqlite3.DatabaseError:
+                continue
+        raise SessionStoreError("Session not found", 404)
+
+    def migrate_legacy_folders(self) -> dict[str, int]:
+        """Migrate old name-based folders into ID folders, preserving their session IDs."""
+        moved = skipped = 0
+        for legacy_root in self.legacy_roots:
+            if not legacy_root.is_dir() or legacy_root == self.root:
+                continue
+            for old_folder in legacy_root.iterdir():
+                db_path = old_folder / self.DB_FILENAME
+                if not old_folder.is_dir() or not db_path.is_file():
+                    continue
+                try:
+                    with closing(self._connect(db_path)) as conn:
+                        row = conn.execute("SELECT * FROM session_info LIMIT 1").fetchone()
+                    if not row:
+                        skipped += 1
+                        continue
+                    sid = self.validate_session_id(row["session_id"])
+                    target = self.root / sid
+                    if old_folder.resolve() == target.resolve():
+                        self._migrate_layout(target)
+                        self._write_portable_metadata(sid)
+                        continue
+                    if target.exists():
+                        # Never overwrite a folder with a different session or unsynced user data.
+                        existing_db = target / self.DB_FILENAME
+                        with closing(self._connect(existing_db)) as conn:
+                            existing = conn.execute("SELECT session_id FROM session_info LIMIT 1").fetchone()
+                        if existing and existing["session_id"] == sid:
+                            skipped += 1
+                            continue
+                        skipped += 1
+                        continue
+                    staging = self.root / f".migrate-{sid}-{uuid.uuid4().hex[:8]}"
+                    shutil.copytree(old_folder, staging)
+                    with closing(self._connect(staging / self.DB_FILENAME)) as conn:
+                        copied = conn.execute("SELECT session_id FROM session_info LIMIT 1").fetchone()
+                    if not copied or copied["session_id"] != sid:
+                        shutil.rmtree(staging, ignore_errors=True)
+                        skipped += 1
+                        continue
+                    os.replace(staging, target)
+                    self._migrate_layout(target)
+                    self._write_portable_metadata(sid)
+                    shutil.rmtree(old_folder)
+                    moved += 1
+                except (OSError, sqlite3.DatabaseError, SessionStoreError):
+                    skipped += 1
+        return {"moved": moved, "skipped": skipped}
+
+    def _find(self, session_id: str) -> tuple[Path, sqlite3.Row]:
+        try:
+            return self._find_without_sync(session_id)
+        except SessionStoreError:
+            if not self._syncing:
+                self.sync_from_folders()
+            return self._find_without_sync(session_id)
+
+    @staticmethod
+    def _asset_rows(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
+        return {
+            row["kind"]: {
+                "kind": row["kind"],
+                "name": row["original_name"],
+                "path": row["relative_path"].replace("\\", "/"),
+                "mimeType": row["mime_type"],
+                "size": row["size_bytes"],
+                "sha256": row["sha256"],
+                "updatedAt": row["updated_at"],
+            }
+            for row in conn.execute("SELECT * FROM session_inputs ORDER BY kind")
+        }
+
+    def create(self, name: str | None = None, session_id: str | None = None) -> dict[str, Any]:
+        sid = self.validate_session_id(session_id) if session_id else str(uuid.uuid4())
+        session_name = self.validate_session_name(name or sid)
+        folder = self.root / sid
+        if folder.exists():
+            # A same-name folder can only be reused if it is this session.
+            for existing_db in self._session_paths():
+                if existing_db.parent.resolve() == folder.resolve():
+                    with closing(self._connect(existing_db)) as conn:
+                        row = conn.execute("SELECT session_id FROM session_info").fetchone()
+                        if row and row["session_id"] == sid:
+                            return self.get(sid)
+            raise SessionStoreError("A session folder with this name already exists", 409)
+
+        folder.mkdir(parents=True, exist_ok=False)
+        now = self._now()
+        db_path = folder / self.DB_FILENAME
+        try:
+            with closing(self._connect(db_path)) as conn:
+                conn.execute(
+                    "INSERT INTO session_info(session_id, session_name, folder_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+                    (sid, session_name, sid, now, now),
+                )
+                conn.commit()
+        except Exception:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
+        for relative in ("audio/vocal", "audio/source", "midi", "lyrics", "exports", self.MANIFEST_DIR):
+            (folder / relative).mkdir(parents=True, exist_ok=True)
+        self._write_portable_metadata(sid)
+        return self.get(sid)
+
+    def list(self) -> list[dict[str, Any]]:
+        self.sync_from_folders()
+        sessions: list[dict[str, Any]] = []
+        for db_path in self._session_paths():
+            try:
+                with closing(self._connect(db_path)) as conn:
+                    row = conn.execute("SELECT * FROM session_info").fetchone()
+                    if not row:
+                        continue
+                    inputs = self._asset_rows(conn)
+                    project = json.loads(row["project_json"]) if row["project_json"] else None
+                    sessions.append({
+                        "id": row["session_id"],
+                        "name": row["session_name"],
+                        "folderName": row["folder_name"],
+                        "createdAt": row["created_at"],
+                        "updatedAt": row["updated_at"],
+                        "projectTitle": row["project_title"],
+                        "noteCount": len((project or {}).get("notes") or []),
+                        "duration": ((project or {}).get("source") or {}).get("duration", 0),
+                        "inputs": inputs,
+                    })
+            except (sqlite3.DatabaseError, json.JSONDecodeError):
+                continue
+        return sorted(sessions, key=lambda item: item["updatedAt"], reverse=True)
+
+    def get(self, session_id: str) -> dict[str, Any]:
+        db_path, row = self._find(session_id)
+        snapshot_changed = False
+        with closing(self._connect(db_path)) as conn:
+            row = conn.execute("SELECT * FROM session_info WHERE session_id = ?", (session_id,)).fetchone()
+            inputs = self._asset_rows(conn)
+            project = json.loads(row["project_json"]) if row["project_json"] else None
+            if project:
+                canonical = prepare_project_for_storage(project, session_id)
+                if canonical != project:
+                    project = canonical
+                    conn.execute(
+                        "UPDATE session_info SET project_json = ? WHERE session_id = ?",
+                        (json.dumps(project, ensure_ascii=False, separators=(",", ":")), session_id),
+                    )
+                    conn.commit()
+                    snapshot_changed = True
+        if snapshot_changed:
+            self._write_project_snapshot(session_id)
+        return {
+            "id": row["session_id"],
+            "name": row["session_name"],
+            "folderName": row["folder_name"],
+            "folderPath": str(db_path.parent),
+            "databasePath": str(db_path),
+            "createdAt": row["created_at"],
+            "updatedAt": row["updated_at"],
+            "projectTitle": row["project_title"],
+            "project": project,
+            "inputs": inputs,
+        }
+
+    def rename(self, session_id: str, new_name: str) -> dict[str, Any]:
+        db_path, row = self._find(session_id)
+        name = self.validate_session_name(new_name)
+        with closing(self._connect(db_path)) as conn:
+            conn.execute(
+                "UPDATE session_info SET session_name = ?, folder_name = ?, updated_at = ? WHERE session_id = ?",
+                (name, row["session_id"], self._now(), row["session_id"]),
+            )
+            conn.commit()
+        self._write_portable_metadata(row["session_id"])
+        return self.get(row["session_id"])
+
+    @staticmethod
+    def _safe_original_filename(filename: str) -> str:
+        value = str(filename or "input").replace("\\", "/").split("/")[-1].strip()
+        value = LocalSessionStore.INVALID_NAME_CHARS.sub("_", value).rstrip(". ")
+        return value[:180] or "input"
+
+    def save_input(self, session_id: str, kind: str, original_name: str,
+                   data: bytes, mime_type: str = "") -> dict[str, Any]:
+        if kind not in {"audio", "midi", "lyrics", "source_audio", "accompaniment", "harmonic_instruments", "chord_candidate"}:
+            raise SessionStoreError("Unsupported session input type", 400)
+        db_path, _ = self._find(session_id)
+        folder = db_path.parent
+        name = "source lyrics" if kind == "lyrics" else self._safe_original_filename(original_name)
+        relative = self._input_path(kind, "source.md" if kind == "lyrics" else name)
+        if kind == "midi":
+            name = Path(name).stem + ".mid"
+        destination = folder / relative
+        now = self._now()
+        record_name = "source lyrics" if kind == "lyrics" else name
+        digest = hashlib.sha256(data).hexdigest()
+        with closing(self._connect(db_path)) as conn:
+            previous = conn.execute(
+                "SELECT original_name, relative_path, mime_type, size_bytes, sha256, file_mtime_ns, updated_at "
+                "FROM session_inputs WHERE kind = ?", (kind,)
+            ).fetchone()
+            if (previous and previous["sha256"] == digest
+                    and previous["original_name"] == record_name
+                    and previous["mime_type"] == mime_type and destination.is_file()):
+                return {
+                    "kind": kind,
+                    "name": previous["original_name"],
+                    "path": previous["relative_path"].replace("\\", "/"),
+                    "mimeType": previous["mime_type"],
+                    "size": previous["size_bytes"],
+                    "sha256": previous["sha256"],
+                    "updatedAt": previous["updated_at"],
+                }
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            temp = destination.with_name(f".{destination.name}.{uuid.uuid4().hex}.tmp")
+            temp.write_bytes(data)
+            os.replace(temp, destination)
+            if kind == "lyrics":
+                info = conn.execute(
+                    "SELECT project_json FROM session_info WHERE session_id = ?", (session_id,)
+                ).fetchone()
+                if info and info["project_json"]:
+                    project = json.loads(info["project_json"])
+                    project["lyricsText"] = data.decode("utf-8")
+                    document = project.get("lyricsDocument")
+                    if isinstance(document, dict):
+                        document["rawSource"] = project["lyricsText"]
+                    conn.execute(
+                        "UPDATE session_info SET project_json = ? WHERE session_id = ?",
+                        (json.dumps(project, ensure_ascii=False, separators=(",", ":")), session_id),
+                    )
+            conn.execute(
+                "INSERT INTO session_inputs(kind, original_name, relative_path, mime_type, size_bytes, sha256, file_mtime_ns, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(kind) DO UPDATE SET "
+                "original_name=excluded.original_name, relative_path=excluded.relative_path, "
+                "mime_type=excluded.mime_type, size_bytes=excluded.size_bytes, sha256=excluded.sha256, file_mtime_ns=excluded.file_mtime_ns, updated_at=excluded.updated_at",
+                (kind, record_name, relative.as_posix(), mime_type, len(data), digest, destination.stat().st_mtime_ns, now),
+            )
+            conn.execute("UPDATE session_info SET updated_at = ? WHERE session_id = ?", (now, session_id))
+            conn.commit()
+        if kind == "lyrics":
+            self._write_project_snapshot(session_id)
+        if previous and previous["relative_path"] != relative.as_posix():
+            old_path = (folder / Path(previous["relative_path"])).resolve()
+            if folder.resolve() in old_path.parents and old_path.is_file():
+                old_path.unlink()
+        self._write_portable_metadata(session_id)
+        return {
+            "kind": kind,
+            "name": record_name,
+            "path": relative.as_posix(),
+            "mimeType": mime_type,
+            "size": len(data),
+            "sha256": digest,
+            "updatedAt": now,
+        }
+
+    def get_input(self, session_id: str, kind: str) -> dict[str, Any]:
+        if kind not in {"audio", "midi", "lyrics", "source_audio", "accompaniment", "harmonic_instruments", "chord_candidate"}:
+            raise SessionStoreError("Unsupported session input type", 400)
+        db_path, _ = self._find(session_id)
+        with closing(self._connect(db_path)) as conn:
+            row = conn.execute("SELECT * FROM session_inputs WHERE kind = ?", (kind,)).fetchone()
+        if not row:
+            raise SessionStoreError(f"Session has no {kind} input", 404)
+        path = (db_path.parent / Path(row["relative_path"])).resolve()
+        if db_path.parent.resolve() not in path.parents or not path.is_file():
+            raise SessionStoreError("Session input file is missing", 404)
+        return {"path": path, "name": row["original_name"], "mimeType": row["mime_type"]}
+
+    def delete_input(self, session_id: str, kind: str) -> None:
+        if kind not in {"audio", "midi", "lyrics", "source_audio", "accompaniment", "harmonic_instruments", "chord_candidate"}:
+            raise SessionStoreError("Unsupported session input type", 400)
+        db_path, _ = self._find(session_id)
+        with closing(self._connect(db_path)) as conn:
+            row = conn.execute("SELECT relative_path FROM session_inputs WHERE kind = ?", (kind,)).fetchone()
+            conn.execute("DELETE FROM session_inputs WHERE kind = ?", (kind,))
+            conn.execute("UPDATE session_info SET updated_at = ? WHERE session_id = ?", (self._now(), session_id))
+            conn.commit()
+        if row:
+            path = (db_path.parent / Path(row["relative_path"])).resolve()
+            if db_path.parent.resolve() in path.parents and path.is_file():
+                path.unlink()
+        self._write_portable_metadata(session_id)
+
+    def save_project(self, session_id: str, project: dict[str, Any]) -> dict[str, Any]:
+        db_path, _ = self._find(session_id)
+        now = self._now()
+        project_copy = prepare_project_for_storage(project, session_id)
+        encoded = json.dumps(project_copy, ensure_ascii=False, separators=(",", ":"))
+        title = str((project_copy.get("project") or {}).get("title") or "")
+        lyrics = project_copy.get("lyricsText")
+        lyrics_digest = hashlib.sha256(lyrics.encode("utf-8")).hexdigest() if isinstance(lyrics, str) else None
+        with closing(self._connect(db_path)) as conn:
+            lyrics_changed = False
+            if lyrics_digest is not None:
+                asset = conn.execute(
+                    "SELECT sha256, relative_path FROM session_inputs WHERE kind = 'lyrics'"
+                ).fetchone()
+                lyrics_changed = (not asset or asset["sha256"] != lyrics_digest
+                                  or not (db_path.parent / asset["relative_path"]).is_file())
+            conn.execute(
+                "UPDATE session_info SET project_json = ?, project_title = ?, updated_at = ? WHERE session_id = ?",
+                (encoded, title, now, session_id),
+            )
+            conn.commit()
+        self._write_project_snapshot(session_id)
+        if lyrics_changed and isinstance(lyrics, str):
+            self.save_input(session_id, "lyrics", "source lyrics", lyrics.encode("utf-8"), "text/markdown; charset=utf-8")
+        else:
+            self._write_portable_metadata(session_id)
+        return {
+            "id": session_id,
+            "projectTitle": title,
+            "updatedAt": now,
+            "revision": project_copy.get("revision"),
+            "refinedRevision": (project_copy.get("refinedOutput") or {}).get("revision"),
+            "project": project_copy,
+            "canonicalSchema": REFINED_OUTPUT_SCHEMA,
+            "saved": True,
+        }
+
+    def save_output_file(self, session_id: str, relative_path: str, data: bytes) -> dict[str, Any]:
+        db_path, _ = self._find(session_id)
+        folder = db_path.parent.resolve()
+        relative = Path(str(relative_path).replace("\\", "/"))
+        if relative.is_absolute() or ".." in relative.parts or relative.parts[0] not in {"midi", "exports"}:
+            raise SessionStoreError("Output path must stay inside the session midi or exports folder", 400)
+        destination = (folder / relative).resolve()
+        if folder not in destination.parents:
+            raise SessionStoreError("Output path is outside the session folder", 400)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        temporary = destination.with_name(f".{destination.name}.{uuid.uuid4().hex}.tmp")
+        temporary.write_bytes(data)
+        os.replace(temporary, destination)
+        with closing(self._connect(db_path)) as conn:
+            conn.execute("UPDATE session_info SET updated_at = ? WHERE session_id = ?", (self._now(), session_id))
+            conn.commit()
+        self._write_portable_metadata(session_id)
+        return {"path": relative.as_posix(), "size": len(data), "saved": True}
+
+    def delete(self, session_id: str) -> None:
+        db_path, _ = self._find(session_id)
+        folder = db_path.parent.resolve()
+        if folder.parent != self.root or folder == self.root:
+            raise SessionStoreError("Refusing to delete a path outside the session root", 400)
+        shutil.rmtree(folder)
+
+
+_repo_root = Path(__file__).resolve().parent
+_legacy_data_root = Path(os.environ.get("SCORE_ENGINE_DATA_DIR", _repo_root / "local_data"))
+_session_root = Path(os.environ.get("SCORE_ENGINE_SESSION_DIR", _repo_root / "sessions"))
+session_store = LocalSessionStore(
+    _session_root,
+    legacy_roots=[_legacy_data_root / "sessions"],
+)

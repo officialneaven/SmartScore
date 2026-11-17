@@ -30,6 +30,7 @@ import platform
 import sys
 import importlib.util
 import unicodedata
+import base64
 from pathlib import Path
 from typing import Optional
 from urllib.parse import quote
@@ -37,9 +38,12 @@ from urllib.parse import quote
 import numpy as np
 # NOTE (V5.4): librosa is imported lazily inside rmvpe_track()/robust_bpm()
 # so the MIDI + export endpoints work on machines without librosa installed.
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request, Body
 from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.concurrency import run_in_threadpool
 
 from schemas import (
     NoteEvent, AudioMeta, PipelineInfo, QualityMetrics,
@@ -55,16 +59,52 @@ from midi_parser import parse_midi
 from lyric_align import align_lyrics
 from export_musicxml import build_musicxml
 from export_midi import build_midi
+from session_store import session_store, SessionStoreError
 
 ROOT = Path(__file__).resolve().parent
-WORK = ROOT / 'local_data'
-MODELS = ROOT / 'models'
+WORK = Path(os.environ.get('SCORE_ENGINE_DATA_DIR', ROOT / 'local_data'))
+MODELS = Path(os.environ.get('SCORELOCAL_MODELS_DIR', ROOT / 'models'))
 WORK.mkdir(exist_ok=True)
 MODELS.mkdir(exist_ok=True)
+
+
+def _analysis_job(session_id: str = '') -> tuple[Path, bool]:
+    """Keep session-scoped processing scratch beside the session and remove it after use."""
+    if session_id:
+        detail = session_store.get(session_id)
+        parent = Path(detail['folderPath']) / '.processing'
+        parent.mkdir(parents=True, exist_ok=True)
+        job = parent / str(uuid.uuid4())
+        job.mkdir()
+        return job, True
+    job = WORK / str(uuid.uuid4())
+    job.mkdir(parents=True)
+    return job, False
+
+
+def _cleanup_analysis_job(job: Path, session_scoped: bool) -> None:
+    if not session_scoped:
+        return
+    shutil.rmtree(job, ignore_errors=True)
+    try:
+        job.parent.rmdir()
+    except OSError:
+        pass
 app = FastAPI(
     title='ScoreLocal V5.4 Multi-format Engine',
     version='5.4.0',
     description='Local-first vocal transcription & sheet music workstation. WAV/MP3/MIDI → score.',
+)
+app.add_middleware(
+    TrustedHostMiddleware,
+    allowed_hosts=['127.0.0.1', 'localhost', 'testserver'],
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=['http://127.0.0.1:5173', 'http://localhost:5173'],
+    allow_credentials=False,
+    allow_methods=['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allow_headers=['*'],
 )
 
 BS_MODEL = 'model_bs_roformer_ep_317_sdr_12.9755.ckpt'
@@ -272,6 +312,174 @@ def estimate_midi_timing_shift(audio_path: Path, notes: list[NoteEvent], sample_
     return round(moved, 3), round(best[1], 3), best[2], 'MIDI timing aligned to vocal pitch.'
 
 
+def cross_modal_audio_features(audio_path: Path, midi_notes: list[dict], lyric_words: list[dict]) -> dict:
+    """Create a compact, time-aligned pitch × spectrum × energy evidence map.
+
+    MIDI and lyric events remain authoritative inputs. RMVPE pitch, the audio
+    spectrum and RMS are evidence only; this function never edits score events.
+    The spectral surface is quantized to 8-bit semitone bands to keep transfers
+    small enough for a local interactive inspector.
+    """
+    try:
+        import librosa
+        from rmvpe_onnx import RMVPE
+    except Exception as exc:
+        raise RuntimeError(f'Cross-modal analysis requires librosa and RMVPE: {type(exc).__name__}') from exc
+
+    sample_rate = 16000
+    hop = 1600  # 10 evidence frames per second
+    n_fft = 4096
+    y, _ = librosa.load(audio_path, sr=sample_rate, mono=True)
+    if len(y) < sample_rate:
+        raise ValueError('Audio must be at least one second long for cross-modal analysis.')
+
+    frame_count = max(1, int(math.ceil(len(y) / hop)))
+    frame_times = np.arange(frame_count, dtype=np.float32) * (hop / sample_rate)
+    stft = np.abs(librosa.stft(y=y, n_fft=n_fft, hop_length=hop, center=True)).astype(np.float32)
+    frequencies = librosa.fft_frequencies(sr=sample_rate, n_fft=n_fft)
+    # One band per equal-tempered pitch from C2 through B6. The surface's Y axis
+    # is therefore musically readable and can be compared directly with MIDI.
+    midi_bins = np.arange(36, 96, dtype=int)
+    spectral = np.zeros((len(midi_bins), stft.shape[1]), dtype=np.float32)
+    for row, midi in enumerate(midi_bins):
+        low = 440.0 * (2.0 ** ((midi - 0.5 - 69) / 12.0))
+        high = 440.0 * (2.0 ** ((midi + 0.5 - 69) / 12.0))
+        band = np.flatnonzero((frequencies >= low) & (frequencies < high))
+        if not len(band):
+            band = np.asarray([int(np.argmin(np.abs(frequencies - 440.0 * (2.0 ** ((midi - 69) / 12.0)))))])
+        spectral[row] = np.max(stft[band], axis=0)
+    spectral_db = 20.0 * np.log10(np.maximum(spectral, 1e-8))
+    peak_db = float(np.max(spectral_db)) if spectral_db.size else 0.0
+    spectral_u8 = np.rint(np.clip((spectral_db - (peak_db - 60.0)) / 60.0, 0.0, 1.0) * 255).astype(np.uint8)
+    # Return a frame-major byte matrix: each frame stores 60 pitch-band values.
+    spectral_u8 = spectral_u8[:, :frame_count]
+    if spectral_u8.shape[1] < frame_count:
+        spectral_u8 = np.pad(spectral_u8, ((0, 0), (0, frame_count - spectral_u8.shape[1])))
+    spectral_b64 = base64.b64encode(spectral_u8.T.copy(order='C').tobytes()).decode('ascii')
+
+    rms = librosa.feature.rms(y=y, frame_length=n_fft, hop_length=hop, center=True)[0]
+    rms_db = 20.0 * np.log10(np.maximum(rms, 1e-6))
+    rms_db = np.interp(frame_times, np.arange(len(rms_db)) * hop / sample_rate, rms_db)
+    rms_norm = np.clip((rms_db - max(float(np.max(rms_db)) - 54.0, -72.0)) / 54.0, 0.0, 1.0)
+
+    times, freq, conf, *_ = RMVPE().predict(audio=y, sr=sample_rate)
+    times = np.asarray(times, dtype=np.float32)
+    freq = np.asarray(freq, dtype=np.float32)
+    conf = np.asarray(conf, dtype=np.float32)
+    pitch = np.zeros(frame_count, dtype=np.float32)
+    confidence = np.zeros(frame_count, dtype=np.float32)
+    valid_f0 = (freq >= 55.0) & (freq <= 1250.0) & np.isfinite(freq)
+    if len(times) == len(freq) and len(freq):
+        raw_midi = np.where(valid_f0, midi_from_hz(np.maximum(freq, 1e-6)), 0.0)
+        pitch = np.interp(frame_times, times, raw_midi, left=0.0, right=0.0).astype(np.float32)
+        confidence = np.interp(frame_times, times, conf, left=0.0, right=0.0).astype(np.float32)
+        pitch[(pitch < 36.0) | (pitch > 96.0) | (confidence < 0.08)] = 0.0
+
+    flux = np.mean(np.maximum(0.0, np.diff(spectral[:, :frame_count], axis=1, prepend=spectral[:, :1])), axis=0)
+    flux_scale = float(np.percentile(flux, 98)) if len(flux) else 0.0
+    flux_norm = np.clip(flux / max(flux_scale, 1e-8), 0.0, 1.0)
+
+    words_by_note: dict[str, list[dict]] = {}
+    unlinked_words = []
+    for word in lyric_words[:10000]:
+        text = str(word.get('text') or '').strip()
+        ids = [str(value) for value in word.get('noteIds', []) if value]
+        if not ids:
+            unlinked_words.append(text)
+        for note_id in ids:
+            words_by_note.setdefault(note_id, []).append({
+                'text': text,
+                'whisperStart': word.get('whisperStart'),
+                'whisperEnd': word.get('whisperEnd'),
+            })
+
+    note_reports = []
+    matched_notes = 0
+    for note in midi_notes[:20000]:
+        note_id = str(note.get('id') or '')
+        midi = int(note.get('midi') or 0)
+        start = max(0.0, float(note.get('start') or 0.0))
+        end = max(start, float(note.get('end') or start))
+        first = max(0, int(np.searchsorted(frame_times, start, side='left')))
+        stop = min(frame_count, max(first + 1, int(np.searchsorted(frame_times, end, side='left'))))
+        local_pitch = pitch[first:stop]
+        local_conf = confidence[first:stop]
+        voiced = (local_pitch > 0) & (local_conf >= 0.18)
+        coverage = float(np.mean(voiced)) if len(voiced) else 0.0
+        detected = float(np.median(local_pitch[voiced])) if np.any(voiced) else None
+        pitch_delta = (detected - midi) if detected is not None else None
+        match_rate = float(np.mean(np.abs(local_pitch[voiced] - midi) <= 1.0)) if np.any(voiced) else 0.0
+        energy = float(np.mean(rms_norm[first:stop])) if stop > first else 0.0
+        search_left = max(0, int(np.searchsorted(frame_times, max(0.0, start - 0.45), side='left')))
+        search_right = min(frame_count, int(np.searchsorted(frame_times, min(frame_times[-1], start + 0.55), side='right')))
+        attack_candidates = np.arange(search_left, max(search_left, search_right), dtype=int)
+        spectral_attack_frame = int(attack_candidates[np.argmax(flux_norm[attack_candidates])]) if len(attack_candidates) else None
+        spectral_attack_delta = float(frame_times[spectral_attack_frame] - start) if spectral_attack_frame is not None else None
+        evidence_left = max(0, int(np.searchsorted(frame_times, max(0.0, start - 0.45), side='left')))
+        evidence_right = min(frame_count, int(np.searchsorted(frame_times, min(frame_times[-1], end + 0.55), side='right')))
+        evidence_pitch = pitch[evidence_left:evidence_right]
+        evidence_conf = confidence[evidence_left:evidence_right]
+        evidence_times = frame_times[evidence_left:evidence_right]
+        same_pitch = (evidence_pitch > 0) & (evidence_conf >= 0.18) & (np.abs(evidence_pitch - midi) <= 1.5)
+        observed_start = float(evidence_times[np.flatnonzero(same_pitch)[0]]) if np.any(same_pitch) else None
+        observed_end = float(evidence_times[np.flatnonzero(same_pitch)[-1]]) if np.any(same_pitch) else None
+        start_delta = observed_start - start if observed_start is not None else None
+        end_delta = observed_end - end if observed_end is not None else None
+        timing_mismatch = ((start_delta is not None and abs(start_delta) > 0.22) or
+                           (end_delta is not None and abs(end_delta) > 0.28))
+        matched = detected is not None and abs(pitch_delta) <= 1.0 and coverage >= 0.2
+        evidence_label = ('low-voicing' if coverage < 0.2 else
+                          'pitch-mismatch' if pitch_delta is not None and abs(pitch_delta) > 1.0 else
+                          'timing-mismatch' if timing_mismatch else 'matched')
+        matched_notes += int(matched)
+        linked_words = words_by_note.get(note_id, [])
+        whisper_deltas = [start - float(word['whisperStart']) for word in linked_words
+                          if word.get('whisperStart') is not None]
+        note_reports.append({
+            'id': note_id, 'start': start, 'end': end, 'midi': midi,
+            'detectedMidi': round(detected, 2) if detected is not None else None,
+            'pitchDelta': round(pitch_delta, 2) if pitch_delta is not None else None,
+            'pitchMatchRate': round(match_rate, 3), 'voicedCoverage': round(coverage, 3),
+            'energy': round(energy, 3), 'words': [word['text'] for word in linked_words],
+            'spectralAttackDeltaSeconds': round(spectral_attack_delta, 3) if spectral_attack_delta is not None else None,
+            'voicedStartDeltaSeconds': round(start_delta, 3) if start_delta is not None else None,
+            'voicedEndDeltaSeconds': round(end_delta, 3) if end_delta is not None else None,
+            'whisperWordStartDeltaSeconds': round(float(np.median(whisper_deltas)), 3) if whisper_deltas else None,
+            'evidence': evidence_label,
+        })
+
+    return {
+        'durationSeconds': round(len(y) / sample_rate, 3),
+        'frameStepSeconds': hop / sample_rate,
+        'frameCount': frame_count,
+        'pitchRange': [36, 95],
+        'pitchMidi': np.round(pitch, 2).tolist(),
+        'pitchConfidence': np.round(confidence, 3).tolist(),
+        'energy': np.round(rms_norm, 3).tolist(),
+        'spectralFlux': np.round(flux_norm, 3).tolist(),
+        'spectralBandsB64': spectral_b64,
+        'spectralBandCount': len(midi_bins),
+        'midiNotes': note_reports,
+        'summary': {
+            'midiNoteCount': len(note_reports),
+            'pitchMatchedNotes': matched_notes,
+            'pitchMatchRate': round(matched_notes / max(1, len(note_reports)), 3),
+            'unlinkedLyrics': len(unlinked_words),
+            'unlinkedLyricExamples': unlinked_words[:12],
+            'lowEvidenceNotes': sum(item['evidence'] == 'low-voicing' for item in note_reports),
+            'pitchMismatchNotes': sum(item['evidence'] == 'pitch-mismatch' for item in note_reports),
+            'timingMismatchNotes': sum(item['evidence'] == 'timing-mismatch' for item in note_reports),
+        },
+        'provenance': {
+            'pitch': 'RMVPE frame F0 and confidence',
+            'spectrum': 'STFT magnitude aggregated into MIDI semitone bands',
+            'energy': 'RMS waveform envelope',
+            'score': 'Supplied canonical MIDI events; never modified by this analysis',
+            'lyrics': 'Supplied canonical lyric-to-note links; never inferred as new wording',
+        },
+    }
+
+
 def robust_bpm(path: Path) -> tuple[float, float]:
     try:
         import librosa
@@ -297,8 +505,13 @@ def midi_from_hz(f):
     return 69 + 12 * np.log2(np.maximum(f, 1e-9) / 440.0)
 
 
-def segment_notes(times, freq, conf, duration, sr_out, bpm) -> list[NoteEvent]:
-    """Accuracy-first note segmentation. Returns list of NoteEvent objects."""
+def segment_notes(times, freq, conf, duration, sr_out) -> list[NoteEvent]:
+    """Segment audio evidence into note events without moving their audio times.
+
+    ``times`` comes from the source-audio pitch track. Keep those boundaries on
+    that timeline; tempo/bar-grid quantization belongs to notation projection,
+    never to the audio-derived event record.
+    """
     voiced = (freq >= 65) & (freq <= 1200) & (conf >= 0.08)
     midi = midi_from_hz(freq)
     sm = midi.copy()
@@ -357,32 +570,11 @@ def segment_notes(times, freq, conf, duration, sr_out, bpm) -> list[NoteEvent]:
         if i == st:
             i += 1
 
-    # Merge same-pitch neighbors
-    merged = []
-    for s in segs:
-        if merged and s['midi'] == merged[-1]['midi'] and s['start'] - merged[-1]['end'] < 0.09:
-            a = merged[-1]
-            dur1 = a['end'] - a['start']
-            dur2 = s['end'] - s['start']
-            a['end'] = s['end']
-            a['confidence'] = round((a['confidence'] * dur1 + s['confidence'] * dur2) / (dur1 + dur2), 4)
-        else:
-            merged.append(s)
-
-    # Gentle beat quantization
-    beat = 60 / max(1e-6, bpm)
-    grid = beat / 4
-    for s in merged:
-        for k in ('start', 'end'):
-            q = round(s[k] / grid) * grid
-            delta = q - s[k]
-            if abs(delta) <= 0.055 and s['confidence'] >= 0.18:
-                s[k] = q
-        if s['end'] <= s['start'] + .045:
-            s['end'] = s['start'] + .05
-
     notes = []
-    for s in merged:
+    # Keep separate same-pitch events separate. The old 90 ms merge could erase
+    # a repeated vocal attack and turn two note/word events into one. A tie is a
+    # notation relationship, not a pitch-tracker segmentation heuristic.
+    for s in segs:
         notes.append(NoteEvent(
             startSample=int(round(s['start'] * sr_out)),
             endSample=int(round(s['end'] * sr_out)),
@@ -424,7 +616,7 @@ def audio_pipeline(inp: Path, job: Path, skip_separation: bool = False,
     y16, sr16, t, f, c = rmvpe_track(vocal)
     if not duration:
         duration = float(len(y16) / sr16)
-    notes = segment_notes(t, f, c, duration, sr_out, bpm)
+    notes = segment_notes(t, f, c, duration, sr_out)
 
     # --- V5.4 lyrics (R2/R3): normalise + time-align onto the notes ---
     syllables_out: list[LyricSyllable] = []
@@ -442,6 +634,7 @@ def audio_pipeline(inp: Path, job: Path, skip_separation: bool = False,
                 section=s.section, syllabic=s.syllabic, elision=s.elision,
                 extend=s.extend, vocalise=s.vocalise,
                 needs_review=s.needs_review, note_id=s.note_id,
+                note_ids=[s.note_id] if s.note_id else [],
                 unassigned=s.unassigned,
             ))
 
@@ -575,7 +768,7 @@ async def analyze(
     inp = job / safe_name
     inp.write_bytes(await audio.read())
     try:
-        resp = audio_pipeline(inp, job, skip_separation=False, lyrics=lyrics)
+        resp = await run_in_threadpool(audio_pipeline, inp, job, skip_separation=False, lyrics=lyrics)
         # Override meter from form if provided
         if meter and meter != '4/4':
             resp.pipeline.meter = meter
@@ -605,15 +798,15 @@ async def analyze_stem(
     audio: UploadFile = File(...),
     lyrics: str = Form(''),
     meter: str = Form('4/4'),
+    session_id: str = Form(''),
 ):
     """Pre-separated vocal stem → pitch → notes. Skips vocal separation step."""
-    job = WORK / str(uuid.uuid4())
-    job.mkdir(parents=True)
+    job, session_scoped = _analysis_job(session_id)
     safe_name = 'stem' + Path(audio.filename or '.wav').suffix.lower()
     inp = job / safe_name
     inp.write_bytes(await audio.read())
     try:
-        resp = audio_pipeline(inp, job, skip_separation=True, lyrics=lyrics)
+        resp = await run_in_threadpool(audio_pipeline, inp, job, skip_separation=True, lyrics=lyrics)
         if meter and meter != '4/4':
             resp.pipeline.meter = meter
         return resp
@@ -622,6 +815,8 @@ async def analyze_stem(
         (job / 'engine_error.txt').write_text(detail, encoding='utf-8')
         code = ErrorCode.RMVPE_MISSING if 'rmvpe' in str(e).lower() else ErrorCode.PITCH_FAILED
         raise http_error(code, 'Stem analysis failed', 503, detail)
+    finally:
+        _cleanup_analysis_job(job, session_scoped)
 
 
 @app.post('/api/analyze/midi', response_model=AnalysisResponse)
@@ -695,6 +890,7 @@ async def analyze_midi(
                 section=s.section, syllabic=s.syllabic, elision=s.elision,
                 extend=s.extend, vocalise=s.vocalise,
                 needs_review=s.needs_review, note_id=s.note_id,
+                note_ids=[s.note_id] if s.note_id else [],
                 unassigned=s.unassigned,
             ))
     return AnalysisResponse(
@@ -718,14 +914,14 @@ async def analyze_reference_midi(
     meter: str = Form('4/4'),
     key: str = Form(''),
     align_midi: bool = Form(False),
+    session_id: str = Form(''),
 ):
     """Use supplied MIDI as the note source and audio as the playback clock.
 
     BPM/key are read from the provided MIDI (or explicit form overrides); no
     audio BPM or key detector runs on this path. Lyrics remain user-provided.
     """
-    job = WORK / str(uuid.uuid4())
-    job.mkdir(parents=True)
+    job, session_scoped = _analysis_job(session_id)
     audio_name = 'source' + Path(audio.filename or '.wav').suffix.lower()
     midi_name = 'reference' + Path(midi.filename or '.mid').suffix.lower()
     if not midi_name.endswith(('.mid', '.midi')):
@@ -738,18 +934,13 @@ async def analyze_reference_midi(
     audio_path.write_bytes(audio_data)
     midi_path.write_bytes(midi_data)
     try:
-        notes, pipeline, quality = parse_midi(midi_path)
         media = ffprobe(audio_path)
         sample_rate = int(media.get('sampleRate') or DEFAULT_SR)
-        if sample_rate != DEFAULT_SR:
-            scale = sample_rate / DEFAULT_SR
-            for note in notes:
-                note.startSample = int(round(note.startSample * scale))
-                note.endSample = max(note.startSample + 1, int(round(note.endSample * scale)))
+        notes, pipeline, quality = parse_midi(midi_path, sample_rate=sample_rate)
         timing_note = ''
         if align_midi:
-            shift_seconds, timing_confidence, matched_frames, timing_note = estimate_midi_timing_shift(
-                audio_path, notes, sample_rate
+            shift_seconds, timing_confidence, matched_frames, timing_note = await run_in_threadpool(
+                estimate_midi_timing_shift, audio_path, notes, sample_rate
             )
             if shift_seconds:
                 shift_samples = int(round(shift_seconds * sample_rate))
@@ -801,6 +992,7 @@ async def analyze_reference_midi(
                     section=s.section, syllabic=s.syllabic, elision=s.elision,
                     extend=s.extend, vocalise=s.vocalise,
                     needs_review=s.needs_review, note_id=s.note_id,
+                    note_ids=[s.note_id] if s.note_id else [],
                     unassigned=s.unassigned,
                 ))
         pipeline.engineNote = (
@@ -819,6 +1011,58 @@ async def analyze_reference_midi(
         (job / 'engine_error.txt').write_text(detail, encoding='utf-8')
         raise http_error(ErrorCode.MIDI_PARSE_ERROR,
                          'Could not build score from the supplied MIDI guide', 400, detail)
+    finally:
+        _cleanup_analysis_job(job, session_scoped)
+
+
+@app.post('/api/analyze/cross-modal')
+async def analyze_cross_modal(
+    audio: UploadFile = File(...),
+    canonical_notes: str = Form('[]'),
+    lyric_words: str = Form('[]'),
+):
+    """Compare canonical MIDI/lyrics with vocal pitch, spectrum and waveform energy.
+
+    The returned evidence is read-only: it never replaces note or lyric SSOT.
+    The client uses the same sample-time events to draw an interactive time ×
+    pitch × spectral-energy view and to seek the score/audio together.
+    """
+    try:
+        notes_payload = json.loads(canonical_notes or '[]')
+        words_payload = json.loads(lyric_words or '[]')
+        if not isinstance(notes_payload, list) or not isinstance(words_payload, list):
+            raise ValueError('Canonical notes and lyric words must be JSON arrays.')
+        normalized_notes = []
+        for item in notes_payload[:20000]:
+            if not isinstance(item, dict):
+                continue
+            start, end, midi = float(item.get('start') or 0), float(item.get('end') or 0), int(item.get('midi') or 0)
+            if not (0 <= start < end and 0 <= midi <= 127):
+                continue
+            normalized_notes.append({
+                'id': str(item.get('id') or ''), 'start': start, 'end': end,
+                'midi': midi,
+            })
+        if not normalized_notes:
+            raise ValueError('Load a MIDI guide or create score notes before running cross-modal analysis.')
+        if not audio.filename:
+            raise ValueError('No audio file was supplied.')
+
+        job = WORK / str(uuid.uuid4())
+        job.mkdir(parents=True)
+        audio_path = job / ('source' + Path(audio.filename).suffix.lower())
+        audio_path.write_bytes(await audio.read())
+        try:
+            return await run_in_threadpool(cross_modal_audio_features, audio_path, normalized_notes, words_payload)
+        finally:
+            shutil.rmtree(job, ignore_errors=True)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise http_error(ErrorCode.PITCH_FAILED, 'Cross-modal audio analysis is unavailable', 503, str(exc)) from exc
+    except Exception as exc:
+        raise http_error(ErrorCode.INTERNAL_ERROR, 'Cross-modal comparison failed', 500,
+                         f'{type(exc).__name__}: {exc}') from exc
 
 
 # ---------------------------------------------------------------------------
@@ -840,7 +1084,7 @@ async def analyze_sheetsage2(
     data = await audio.read()
     inp.write_bytes(data)
     try:
-        return ss2_transcribe(
+        return await run_in_threadpool(ss2_transcribe,
             inp,
             max_seconds=max_seconds,
             preset=preset,
@@ -861,16 +1105,16 @@ async def analyze_sheetsage2(
 async def analyze_whisper(
     audio: UploadFile = File(...),
     chunk_length_s: int = Form(30),
+    session_id: str = Form(''),
 ):
     """Whisper-small Vietnamese lyrics transcription with word timestamps."""
-    job = WORK / str(uuid.uuid4())
-    job.mkdir(parents=True)
+    job, session_scoped = _analysis_job(session_id)
     safe_name = 'source' + Path(audio.filename or '.wav').suffix.lower()
     inp = job / safe_name
     data = await audio.read()
     inp.write_bytes(data)
     try:
-        return whisper_transcribe(inp, chunk_length_s=chunk_length_s)
+        return await run_in_threadpool(whisper_transcribe, inp, chunk_length_s=chunk_length_s)
     except Exception as e:
         detail = f'{type(e).__name__}: {e}'
         (job / 'engine_error.txt').write_text(detail, encoding='utf-8')
@@ -880,6 +1124,8 @@ async def analyze_whisper(
         else:
             code = ErrorCode.INTERNAL_ERROR
         raise http_error(code, 'Whisper transcription failed', 503, detail)
+    finally:
+        _cleanup_analysis_job(job, session_scoped)
 
 
 @app.post('/api/analyze/combined', response_model=CombinedResponse)
@@ -898,11 +1144,11 @@ async def analyze_combined(
     data = await audio.read()
     inp.write_bytes(data)
     try:
-        ss2 = ss2_transcribe(
+        ss2 = await run_in_threadpool(ss2_transcribe,
             inp, max_seconds=max_seconds, preset=preset,
             melody_only=(melody_only.lower() == 'true'),
         )
-        wp = whisper_transcribe(inp, chunk_length_s=chunk_length_s)
+        wp = await run_in_threadpool(whisper_transcribe, inp, chunk_length_s=chunk_length_s)
 
         # Merge into CombinedResponse (SSOT)
         return CombinedResponse(
@@ -985,9 +1231,93 @@ async def export_midi_endpoint(analysis: AnalysisResponse):
 # Static UI
 # ---------------------------------------------------------------------------
 
+def _session_api(action):
+    try:
+        return action()
+    except SessionStoreError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@app.get('/api/sessions')
+def list_local_sessions():
+    # Session folders are portable SSOT. Reconcile them before rendering the
+    # list so folders copied into the workspace appear without a manual sync.
+    session_store.sync_from_folders()
+    return {"sessions": session_store.list()}
+
+
+@app.post('/api/sessions/sync')
+def sync_local_session_folders():
+    """Discover copied session-ID folders and refresh their local index."""
+    result = session_store.sync_from_folders()
+    return {"sync": result, "sessions": session_store.list()}
+
+
+@app.post('/api/sessions')
+def create_local_session(payload: dict = Body(...)):
+    return _session_api(lambda: session_store.create(
+        name=payload.get('name'), session_id=payload.get('id')
+    ))
+
+
+@app.get('/api/sessions/{session_id}')
+def get_local_session(session_id: str):
+    return _session_api(lambda: session_store.get(session_id))
+
+
+@app.put('/api/sessions/{session_id}')
+def rename_local_session(session_id: str, payload: dict = Body(...)):
+    return _session_api(lambda: session_store.rename(session_id, payload.get('name', '')))
+
+
+@app.delete('/api/sessions/{session_id}')
+def delete_local_session(session_id: str):
+    _session_api(lambda: session_store.delete(session_id))
+    return {"deleted": True, "id": session_id}
+
+
+@app.put('/api/sessions/{session_id}/project')
+def save_local_session_project(session_id: str, project: dict = Body(...)):
+    return _session_api(lambda: session_store.save_project(session_id, project))
+
+
+@app.post('/api/sessions/{session_id}/inputs/{kind}')
+async def save_local_session_input(session_id: str, kind: str, file: UploadFile = File(...)):
+    data = await file.read()
+    return _session_api(lambda: session_store.save_input(
+        session_id, kind, file.filename or 'input', data,
+        file.content_type or 'application/octet-stream'
+    ))
+
+
+@app.delete('/api/sessions/{session_id}/inputs/{kind}')
+def delete_local_session_input(session_id: str, kind: str):
+    _session_api(lambda: session_store.delete_input(session_id, kind))
+    return {"deleted": True, "id": session_id, "kind": kind}
+
+
+@app.put('/api/sessions/{session_id}/inputs/lyrics')
+def save_local_session_lyrics(session_id: str, lyrics: str = Body(..., media_type='text/plain')):
+    return _session_api(lambda: session_store.save_input(
+        session_id, 'lyrics', 'source lyrics', lyrics.encode('utf-8'), 'text/markdown; charset=utf-8'
+    ))
+
+
+@app.get('/api/sessions/{session_id}/inputs/{kind}/file')
+def get_local_session_input(session_id: str, kind: str):
+    item = _session_api(lambda: session_store.get_input(session_id, kind))
+    return FileResponse(item['path'], media_type=item['mimeType'], filename=item['name'])
+
 @app.get('/')
 def index():
     return FileResponse(ROOT / 'index.html')
 
 
-app.mount('/static', StaticFiles(directory=ROOT), name='static')
+app.mount('/static/assets', StaticFiles(directory=ROOT / 'assets'), name='assets')
+
+
+@app.on_event('startup')
+def migrate_legacy_session_folders():
+    result = session_store.migrate_legacy_folders()
+    if result['moved'] or result['skipped']:
+        print(f"Session folder migration: moved={result['moved']} skipped={result['skipped']}")

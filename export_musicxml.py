@@ -1,29 +1,14 @@
-"""
-SmartScore V5.4 — MusicXML export (R6, server-side)
-====================================================
-
-Projects from the SSOT (schemas.AnalysisResponse): the same NoteEvent[]
-+ LyricSyllable[] + ProjectMeta the preview, piano roll and MIDI export
-read. No second source of truth.
-
-MusicXML details that matter:
-- <lyric> with <syllabic> single/begin/middle/end (hyphen ``-`` is NEVER
-  inside <text>), <elision> for + / ‿ joins, <extend/> for melisma.
-- <fifths> derived from project.key (default C major = 0 fifths).
-- Chords (ProjectMeta.chords) as <harmony> at their measure.
-- Dynamics (ProjectMeta.dynamics) as <direction>/<dynamics>.
-- Tempo map: first tempo as <metronome>, later changes as new directions.
-- All text escaped with xml.sax.saxutils.escape — never raw.
-"""
+"""MusicXML export from the canonical sample-time project timeline."""
 from __future__ import annotations
 
 import math
 from typing import Any
 from xml.sax.saxutils import escape as _xml_escape
 
-DIVISIONS = 480
+from score_timeline import SampleTempoTimeline
 
-# fifths for major keys; minor keys map to their relative major.
+DIVISIONS = 480  # MusicXML divisions per quarter note.
+
 _FIFTHS_MAJOR = {
     "C": 0, "G": 1, "D": 2, "A": 3, "E": 4, "B": 5, "F#": 6, "C#": 7,
     "F": -1, "Bb": -2, "Eb": -3, "Ab": -4, "Db": -5, "Gb": -6, "Cb": -7,
@@ -35,81 +20,75 @@ _FIFTHS_MINOR = {
 }
 _STEP = ["C", "C", "D", "D", "E", "F", "F", "G", "G", "A", "A", "B"]
 _ALTER = [0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0]
-
-
-# Keys that only exist as theory spellings (8 sharps / 8 flats) are
-# normalised to their sounding enharmonic equivalent before lookup:
-# G# major (8 sharps) is written Ab major (-4 flats), D# -> Eb, A# -> Bb,
-# E# -> F, B# -> C, Fb -> E. Same for the theoretical minors (A#m -> Bbm,
-# E#m -> Fm, B#m -> Cm, Fbm -> Em). Keys already in the tables below
-# (G#m = 5 sharps, D#m = 6 sharps) are real spellings and are NOT remapped.
 _ENHARMONIC = {
     "G#": "Ab", "D#": "Eb", "A#": "Bb", "E#": "F", "B#": "C", "Fb": "E",
     "A#m": "Bbm", "E#m": "Fm", "B#m": "Cm", "Fbm": "Em",
     "Dbm": "C#m", "Gbm": "F#m",
 }
+_DURATION_TYPES = (
+    (8.0, "breve"), (4.0, "whole"), (2.0, "half"), (1.0, "quarter"),
+    (0.5, "eighth"), (0.25, "16th"), (0.125, "32nd"), (0.0625, "64th"),
+)
+
+
+def _value(item: Any, *names: str, default: Any = None) -> Any:
+    for name in names:
+        if isinstance(item, dict) and name in item:
+            return item[name]
+        if hasattr(item, name):
+            return getattr(item, name)
+    return default
 
 
 def key_to_fifths(key: str | None) -> int:
     if not key:
         return 0
-    k = str(key).strip()
-    # Accept "G major", "G trưởng", "Sol trưởng", "Gm", "G minor".
-    k = k.replace(" major", "").replace(" minor", "m")
-    k = k.replace(" trưởng", "").replace(" thứ", "m")
-    k = {"Sol": "G", "Fa": "F", "Do": "C", "Re": "D", "Mi": "E",
-         "La": "A", "Si": "B"}.get(k, k)
-    k = _ENHARMONIC.get(k, k)
-    if k in _FIFTHS_MAJOR:
-        return _FIFTHS_MAJOR[k]
-    if k in _FIFTHS_MINOR:
-        return _FIFTHS_MINOR[k]
-    # No generic minor fallback: the old "relative major = parallel
-    # major" shortcut was wrong for flat minors (Abm gave -4, the
-    # fifths of F minor, instead of -7). Unknown keys return 0 (C).
-    return 0
+    value = str(key).strip()
+    value = value.replace(" major", "").replace(" minor", "m")
+    value = value.replace(" trưởng", "").replace(" thứ", "m")
+    value = {"Sol": "G", "Fa": "F", "Do": "C", "Re": "D",
+             "Mi": "E", "La": "A", "Si": "B"}.get(value, value)
+    value = _ENHARMONIC.get(value, value)
+    return _FIFTHS_MAJOR.get(value, _FIFTHS_MINOR.get(value, 0))
 
 
-def _type_for_duration(beats: float) -> str:
-    if beats >= 3.5:
-        return "whole"
-    if beats >= 1.75:
-        return "half"
-    if beats >= 0.85:
-        return "quarter"
-    if beats >= 0.42:
-        return "eighth"
-    if beats >= 0.2:
-        return "16th"
-    return "32nd"
+def _duration_type(beats: float) -> tuple[str, int]:
+    """Return a readable note value; exact timing remains in <duration>."""
+    beats = max(1 / DIVISIONS, float(beats))
+    # Choose nearest standard undotted or dotted value through 64th notes.
+    choices: list[tuple[float, str, int]] = []
+    for value, name in _DURATION_TYPES:
+        choices.append((value, name, 0))
+        choices.append((value * 1.5, name, 1))
+        choices.append((value * 1.75, name, 2))
+    _distance, name, dots = min(choices, key=lambda item: abs(item[0] - beats))
+    return name, dots
 
 
 def _pitch_xml(midi: int) -> str:
-    pc = midi % 12
+    pitch = max(0, min(127, int(midi)))
+    pc = pitch % 12
     step = _STEP[pc]
     alter = _ALTER[pc]
-    octave = midi // 12 - 1
-    a = f"<alter>{alter}</alter>" if alter else ""
-    return f"<pitch><step>{step}</step>{a}<octave>{octave}</octave></pitch>"
+    octave = pitch // 12 - 1
+    accidental = f"<alter>{alter}</alter>" if alter else ""
+    return f"<pitch><step>{step}</step>{accidental}<octave>{octave}</octave></pitch>"
 
 
 def _chord_root_and_kind(symbol: str) -> tuple[str, str]:
-    """Very small chord parser: 'Am7' -> ('A', 'minor'), 'Gmaj7' -> ('G','major')."""
-    s = (symbol or "").strip()
-    if not s:
+    value = (symbol or "").strip()
+    if not value:
         return "", ""
-    root = s[0]
-    rest = s[1:]
-    if rest.startswith("#") or rest.startswith("b"):
+    root, rest = value[0], value[1:]
+    if rest.startswith(("#", "b")):
         root += rest[0]
         rest = rest[1:]
-    kind = "major"
     low = rest.lower()
     if low.startswith("maj7"):
         kind = "major-seventh"
-    elif low.startswith("m7") or low.startswith("min7"):
+    elif low.startswith(("m7", "min7")):
         kind = "minor-seventh"
-    elif low.startswith("m") or low.startswith("min"):
+    elif low.startswith(("m", "min")):
         kind = "minor"
     elif low.startswith("7"):
         kind = "dominant"
@@ -119,141 +98,291 @@ def _chord_root_and_kind(symbol: str) -> tuple[str, str]:
         kind = "augmented"
     elif low.startswith("sus"):
         kind = "suspended-fourth"
+    else:
+        kind = "major"
     return root, kind
 
 
+def _xml_offset(beat: float) -> str:
+    return f"<offset>{max(0, int(round(beat * DIVISIONS)))}</offset>"
+
+
+def _lyric_element(text: str = "", *, syllabic: str = "single",
+                   elision: bool = False, extend_type: str | None = None,
+                   extend_legacy: bool = False) -> str:
+    content = ["<lyric>"]
+    if text:
+        valid = syllabic if syllabic in {"single", "begin", "middle", "end"} else "single"
+        content.extend((f"<syllabic>{valid}</syllabic>",
+                        f"<text>{_xml_escape(text)}</text>"))
+        if elision:
+            content.append("<elision>‿</elision>")
+    if extend_type in {"start", "continue", "stop"}:
+        content.append(f'<extend type="{extend_type}"/>')
+    elif extend_legacy:
+        content.append("<extend/>")
+    content.append("</lyric>")
+    return "".join(content)
+
+
 def build_musicxml(analysis: Any) -> str:
-    """analysis: schemas.AnalysisResponse (or any object with the same attrs)."""
-    notes = sorted(analysis.notes, key=lambda n: (n.startSample, n.endSample))
-    project = analysis.project
-    pipeline = analysis.pipeline
-    sr = analysis.source.sampleRate or 44100
-    meter = (project.meter if project else None) or pipeline.meter or "4/4"
+    """Export notes, rests, lyrics and directions on a tempo-aware beat grid."""
+    notes = sorted(list(_value(analysis, "notes", default=[]) or []),
+                   key=lambda n: (_value(n, "startSample", default=0),
+                                  _value(n, "endSample", default=0)))
+    project = _value(analysis, "project")
+    pipeline = _value(analysis, "pipeline")
+    source = _value(analysis, "source")
+    sample_rate = _value(source, "sampleRate", default=44100) or 44100
+    tempo_map = list(_value(project, "tempoMap", default=[]) or [])
+    fallback_bpm = _value(pipeline, "bpm", default=120) or 120
+    timeline = SampleTempoTimeline(sample_rate, tempo_map, fallback_bpm)
+
+    meter = str(_value(project, "meter", default=None)
+                or _value(pipeline, "meter", default="4/4") or "4/4")
     try:
-        beats_per_bar = int(meter.split("/")[0])
-        beat_type = int(meter.split("/")[1])
-    except Exception:
-        beats_per_bar, beat_type = 4, 4
-    tempo_map = list(project.tempoMap) if project and project.tempoMap else []
-    bpm = tempo_map[0].bpm if tempo_map else pipeline.bpm
-    key = (project.key if project else None) or pipeline.key
-    fifths = key_to_fifths(key)
+        numerator, denominator = (int(value) for value in meter.split("/", 1))
+        if numerator <= 0 or denominator <= 0:
+            raise ValueError
+    except (TypeError, ValueError):
+        numerator, denominator = 4, 4
+    beats_per_bar = numerator * 4.0 / denominator
+    bar_units = int(round(beats_per_bar * DIVISIONS))
 
-    title = (project.title if project else "") or "Untitled"
-    subtitle = getattr(project, "subtitle", "") or ""
-    composer = (project.composer if project else "") or ""
-    lyricist = getattr(project, "lyricist", "") or ""
-    chords = list(getattr(project, "chords", []) or [])
-    dynamics = list(getattr(project, "dynamics", []) or [])
+    key = _value(project, "key") or _value(pipeline, "key")
+    title = str(_value(project, "title", default="Untitled") or "Untitled")
+    subtitle = str(_value(project, "subtitle", default="") or "")
+    composer = str(_value(project, "composer", default="") or "")
+    lyricist = str(_value(project, "lyricist", default="") or "")
+    chords = list(_value(project, "chords", default=[]) or [])
+    dynamics = list(_value(project, "dynamics", default=[]) or [])
+    syllables = list(_value(analysis, "syllables", default=[]) or [])
 
-    # Syllables by note id (SSOT: response.syllables when present).
-    syl_by_note: dict[str, Any] = {}
-    for s in (getattr(analysis, "syllables", None) or []):
-        if getattr(s, "note_id", None):
-            syl_by_note[s.note_id] = s
+    audio_end = round(float(_value(source, "duration", default=0) or 0)
+                      * float(sample_rate))
+    max_sample = max([audio_end, *[
+        int(_value(n, "endSample", default=0) or 0) for n in notes], *[
+        int(_value(item, "startSample", default=0) or 0)
+        for item in chords + dynamics]])
+    total_beats = max(0.0, timeline.sample_to_beats(max_sample))
+    measure_count = max(1, int(math.ceil(total_beats / beats_per_bar - 1e-10)))
+    total_units = measure_count * bar_units
 
-    # Group notes into measures by time (tempo-aware: first tempo only for
-    # measure width; later tempo changes are emitted as directions).
-    beat_sec = 60.0 / max(1e-6, bpm)
-    bar_sec = beat_sec * beats_per_bar
-    measures: dict[int, list[Any]] = {}
-    for n in notes:
-        sec = n.startSample / sr
-        mi = int(sec // bar_sec) + 1 if bar_sec > 0 else 1
-        measures.setdefault(mi, []).append(n)
-    if not measures:
-        measures = {1: []}
-    max_measure = max(measures)
+    # Convert the project events to the exact beat grid once and keep their
+    # voice, lyrics and tie relationships attached to their canonical IDs.
+    note_records: list[dict[str, Any]] = []
+    active_voice_ends: list[float] = []
+    for note in notes:
+        note_id = str(_value(note, "id", default=""))
+        start_sample = int(_value(note, "startSample", default=0) or 0)
+        end_sample = int(_value(note, "endSample", default=start_sample) or start_sample)
+        start = max(0.0, timeline.sample_to_beats(start_sample))
+        end = max(start + 1 / DIVISIONS,
+                  timeline.sample_to_beats(end_sample))
+        voice = next((index for index, voice_end in enumerate(active_voice_ends)
+                      if voice_end <= start + 1e-8), len(active_voice_ends))
+        if voice == len(active_voice_ends):
+            active_voice_ends.append(end)
+        else:
+            active_voice_ends[voice] = end
+        note_records.append({"model": note, "id": note_id, "start": start,
+                             "end": end, "voice": voice + 1})
+    voice_count = max((record["voice"] for record in note_records), default=1)
 
-    chords_by_measure: dict[int, list[Any]] = {}
-    for c in chords:
-        sec = c.startSample / sr
-        mi = int(sec // bar_sec) + 1 if bar_sec > 0 else 1
-        chords_by_measure.setdefault(mi, []).append(c)
-    dyn_by_measure: dict[int, list[Any]] = {}
-    for d in dynamics:
-        sec = d.startSample / sr
-        mi = int(sec // bar_sec) + 1 if bar_sec > 0 else 1
-        dyn_by_measure.setdefault(mi, []).append(d)
+    lyrics_by_note: dict[str, list[dict[str, Any]]] = {}
+    for syl in sorted(syllables, key=lambda item: int(_value(item, "order", default=0) or 0)):
+        note_ids = [str(value) for value in (_value(syl, "note_ids", default=[]) or []) if value]
+        primary = _value(syl, "note_id")
+        if not note_ids and primary:
+            note_ids = [str(primary)]
+        text = str(_value(syl, "text", default="") or "").strip()
+        if not text or not note_ids:
+            continue
+        syllabic = str(_value(syl, "syllabic", default="single") or "single")
+        elision = bool(_value(syl, "elision", default=False))
+        if len(note_ids) == 1:
+            lyrics_by_note.setdefault(note_ids[0], []).append({
+                "text": text, "syllabic": syllabic, "elision": elision,
+                "legacy_extend": bool(_value(syl, "extend", default=False)),
+                "extend_type": None,
+            })
+        else:
+            for index, note_id in enumerate(note_ids):
+                lyrics_by_note.setdefault(note_id, []).append({
+                    "text": text if index == 0 else "",
+                    "syllabic": syllabic, "elision": elision if index == 0 else False,
+                    "legacy_extend": False,
+                    "extend_type": ("start" if index == 0 else
+                                    "stop" if index == len(note_ids) - 1 else "continue"),
+                })
 
-    esc = _xml_escape
-    out: list[str] = []
-    out.append('<?xml version="1.0" encoding="UTF-8"?>')
-    out.append('<score-partwise version="4.0">')
-    out.append("<work>"
-               f"<work-title>{esc(title)}</work-title></work>")
+    def lyrics_for(note_id: str, model: Any) -> list[str]:
+        linked = lyrics_by_note.get(note_id, [])
+        if linked:
+            return [_lyric_element(item["text"], syllabic=item["syllabic"],
+                                   elision=item["elision"],
+                                   extend_type=item["extend_type"],
+                                   extend_legacy=item["legacy_extend"])
+                    for item in linked]
+        fallback = str(_value(model, "lyric", default="") or "").strip()
+        return [_lyric_element(fallback)] if fallback else []
+
+    out: list[str] = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<score-partwise version="4.0">',
+        f"<work><work-title>{_xml_escape(title)}</work-title></work>",
+    ]
     if subtitle:
-        out.append(f"<movement-title>{esc(subtitle)}</movement-title>")
+        out.append(f"<movement-title>{_xml_escape(subtitle)}</movement-title>")
     out.append("<identification>")
     if composer:
-        out.append(f"<creator type=\"composer\">{esc(composer)}</creator>")
+        out.append(f'<creator type="composer">{_xml_escape(composer)}</creator>')
     if lyricist:
-        out.append(f"<creator type=\"lyricist\">{esc(lyricist)}</creator>")
-    out.append("<encoding><software>SmartScore V5.4</software>"
-               "<encoding-date>2026-11-12</encoding-date></encoding>"
-               "</identification>")
-    out.append('<part-list><score-part id="P1">'
-               "<part-name>Vocal</part-name></score-part></part-list>")
-    out.append('<part id="P1">')
+        out.append(f'<creator type="lyricist">{_xml_escape(lyricist)}</creator>')
+    out.append("<encoding><software>ScoreLocal</software></encoding></identification>")
+    out.append('<part-list><score-part id="P1"><part-name>Vocal</part-name>'
+               '</score-part></part-list><part id="P1">')
 
-    for mi in range(1, max_measure + 1):
-        out.append(f'<measure number="{mi}">')
-        if mi == 1:
+    note_fragments: list[list[dict[str, Any]]] = [[] for _ in range(measure_count)]
+    for record in note_records:
+        first_measure = max(0, int(math.floor(record["start"] / beats_per_bar)))
+        last_measure = min(measure_count - 1,
+                           max(first_measure, int(math.floor((record["end"] - 1e-10)
+                                                             / beats_per_bar))))
+        for measure_index in range(first_measure, last_measure + 1):
+            measure_start = measure_index * beats_per_bar
+            start = max(record["start"], measure_start)
+            end = min(record["end"], measure_start + beats_per_bar)
+            if end <= start:
+                continue
+            note_fragments[measure_index].append({
+                **record, "local_start": start - measure_start,
+                "local_end": end - measure_start,
+                "tie_in": start > record["start"] + 1e-8,
+                "tie_out": end < record["end"] - 1e-8,
+            })
+
+    chords_by_measure: dict[int, list[tuple[float, Any]]] = {}
+    for chord in chords:
+        beat = max(0.0, timeline.sample_to_beats(
+            int(_value(chord, "startSample", default=0) or 0)))
+        mi = min(measure_count - 1, int(beat // beats_per_bar))
+        chords_by_measure.setdefault(mi, []).append((beat - mi * beats_per_bar, chord))
+    dynamics_by_measure: dict[int, list[tuple[float, Any]]] = {}
+    for dynamic in dynamics:
+        beat = max(0.0, timeline.sample_to_beats(
+            int(_value(dynamic, "startSample", default=0) or 0)))
+        mi = min(measure_count - 1, int(beat // beats_per_bar))
+        dynamics_by_measure.setdefault(mi, []).append((beat - mi * beats_per_bar, dynamic))
+    tempos_by_measure: dict[int, list[tuple[float, float]]] = {}
+    for point in timeline.points:
+        mi = min(measure_count - 1, int(point.beat // beats_per_bar))
+        tempos_by_measure.setdefault(mi, []).append(
+            (point.beat - mi * beats_per_bar, point.bpm))
+
+    def emit_rest(units: int, voice: int) -> str:
+        if units <= 0:
+            return ""
+        beats = units / DIVISIONS
+        note_type, dots = _duration_type(beats)
+        return (f"<note><rest/><duration>{units}</duration><voice>{voice}</voice>"
+                f"<type>{note_type}</type>" + "<dot/>" * dots + "</note>")
+
+    for measure_index in range(measure_count):
+        out.append(f'<measure number="{measure_index + 1}">')
+        if measure_index == 0:
             out.append(
                 f"<attributes><divisions>{DIVISIONS}</divisions>"
-                f"<key><fifths>{fifths}</fifths></key>"
-                f"<time><beats>{beats_per_bar}</beats>"
-                f"<beat-type>{beat_type}</beat-type></time>"
-                f"<clef><sign>G</sign><line>2</line></clef></attributes>"
+                f"<key><fifths>{key_to_fifths(key)}</fifths></key>"
+                f"<time><beats>{numerator}</beats><beat-type>{denominator}</beat-type></time>"
+                "<clef><sign>G</sign><line>2</line></clef></attributes>"
             )
+        for local_beat, bpm in sorted(tempos_by_measure.get(measure_index, [])):
+            per_minute = f"{float(bpm):.3f}".rstrip("0").rstrip(".")
+            offset = _xml_offset(local_beat) if local_beat > 1e-8 else ""
             out.append(
                 "<direction placement=\"above\"><direction-type><metronome>"
-                "<beat-unit>quarter</beat-unit>"
-                f"<per-minute>{bpm:.1f}</per-minute>"
-                "</metronome></direction-type></direction>"
+                f"<beat-unit>quarter</beat-unit><per-minute>{per_minute}</per-minute>"
+                f"</metronome></direction-type>{offset}<sound tempo=\"{per_minute}\"/>"
+                "</direction>"
             )
-        for c in chords_by_measure.get(mi, []):
-            root, kind = _chord_root_and_kind(c.symbol)
-            if root:
+        for local_beat, chord in sorted(chords_by_measure.get(measure_index, []),
+                                        key=lambda item: item[0]):
+            symbol = str(_value(chord, "symbol", default="") or "")
+            root, kind = _chord_root_and_kind(symbol)
+            if not root:
+                continue
+            root_step = root[0].upper()
+            root_alter = ("<root-alter>1</root-alter>" if len(root) > 1 and root[1] == "#"
+                          else "<root-alter>-1</root-alter>" if len(root) > 1 and root[1] == "b"
+                          else "")
+            offset = _xml_offset(local_beat) if local_beat > 1e-8 else ""
+            out.append(
+                f"<harmony><root><root-step>{_xml_escape(root_step)}</root-step>"
+                f"{root_alter}</root><kind text=\"{_xml_escape(symbol)}\">{kind}</kind>"
+                f"{offset}</harmony>"
+            )
+        for local_beat, dynamic in sorted(dynamics_by_measure.get(measure_index, []),
+                                          key=lambda item: item[0]):
+            marking = str(_value(dynamic, "marking", default="mp") or "mp").strip()
+            if marking:
+                safe_mark = "".join(char for char in marking if char.isalpha()) or "mp"
+                offset = _xml_offset(local_beat) if local_beat > 1e-8 else ""
                 out.append(
-                    "<harmony><root><root-step>"
-                    f"{esc(root[0])}</root-step>"
-                    + (f"<root-alter>1</root-alter>" if len(root) > 1 and root[1] == "#"
-                       else "<root-alter>-1</root-alter>" if len(root) > 1 else "")
-                    + f"</root><kind>{kind}</kind></harmony>"
+                    f"<direction placement=\"below\"><direction-type><dynamics>"
+                    f"<{safe_mark}/></dynamics></direction-type>{offset}</direction>"
                 )
-        for d in dyn_by_measure.get(mi, []):
-            mark = (d.marking or "mp").strip()
-            if mark:
-                out.append(
-                    "<direction placement=\"below\"><direction-type>"
-                    f"<dynamics><{esc(mark)}/></dynamics>"
-                    "</direction-type></direction>"
-                )
-        for n in measures.get(mi, []):
-            dur_sec = (n.endSample - n.startSample) / sr
-            beats = dur_sec / beat_sec if beat_sec > 0 else 1.0
-            dur = max(1, int(round(beats * DIVISIONS)))
-            typ = _type_for_duration(beats)
-            lyric = (n.lyric or "").strip()
-            syl = syl_by_note.get(n.id)
-            out.append("<note>")
-            out.append(_pitch_xml(n.midi))
-            out.append(f"<duration>{dur}</duration><voice>1</voice>"
-                       f"<type>{typ}</type>")
-            if lyric:
-                syllabic = getattr(syl, "syllabic", "single") or "single"
-                elision = bool(getattr(syl, "elision", False))
-                extend = bool(getattr(syl, "extend", False))
-                out.append("<lyric>")
-                out.append(f"<syllabic>{syllabic}</syllabic>")
-                out.append(f"<text>{esc(lyric)}</text>")
-                if elision:
-                    out.append("<elision>‿</elision>")
-                if extend:
-                    out.append("<extend/>")
-                out.append("</lyric>")
-            out.append("</note>")
+
+        by_voice: dict[int, list[dict[str, Any]]] = {voice: []
+                                                     for voice in range(1, voice_count + 1)}
+        for fragment in note_fragments[measure_index]:
+            by_voice[fragment["voice"]].append(fragment)
+        for voice in range(1, voice_count + 1):
+            if voice > 1:
+                out.append(f"<backup><duration>{bar_units}</duration></backup>")
+            fragments = sorted(by_voice[voice], key=lambda item: (item["local_start"],
+                                                                  item["local_end"],
+                                                                  item["id"]))
+            cursor = 0
+            for fragment in fragments:
+                start_unit = max(0, min(bar_units, int(round(fragment["local_start"] * DIVISIONS))))
+                end_unit = max(start_unit + 1,
+                               min(bar_units, int(round(fragment["local_end"] * DIVISIONS))))
+                if start_unit > cursor:
+                    out.append(emit_rest(start_unit - cursor, voice))
+                    cursor = start_unit
+                elif start_unit < cursor:
+                    # Voice coloring should avoid overlap inside one voice;
+                    # if an imported file violates it, rewind to its onset.
+                    out.append(f"<backup><duration>{cursor - start_unit}</duration></backup>")
+                    cursor = start_unit
+                duration = max(1, end_unit - start_unit)
+                model = fragment["model"]
+                beats = duration / DIVISIONS
+                note_type, dots = _duration_type(beats)
+                out.append("<note>")
+                out.append(_pitch_xml(_value(model, "midi", default=60)))
+                out.append(f"<duration>{duration}</duration>")
+                if fragment["tie_in"]:
+                    out.append('<tie type="stop"/>')
+                if fragment["tie_out"]:
+                    out.append('<tie type="start"/>')
+                out.append(f"<voice>{voice}</voice><type>{note_type}</type>")
+                out.append("<dot/>" * dots)
+                out.append("<stem>up</stem>")
+                if fragment["tie_in"] or fragment["tie_out"]:
+                    out.append("<notations>")
+                    if fragment["tie_in"]:
+                        out.append('<tied type="stop"/>')
+                    if fragment["tie_out"]:
+                        out.append('<tied type="start"/>')
+                    out.append("</notations>")
+                if not fragment["tie_in"]:
+                    out.extend(lyrics_for(fragment["id"], model))
+                out.append("</note>")
+                cursor = max(cursor, end_unit)
+            if cursor < bar_units:
+                out.append(emit_rest(bar_units - cursor, voice))
         out.append("</measure>")
     out.append("</part></score-partwise>")
     return "".join(out)

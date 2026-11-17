@@ -118,8 +118,9 @@ class LyricSyllable(BaseModel):
 
     ``text`` = display form (original spelling, punctuation kept);
     ``align_text`` = normalised form used for matching/export.
-    ``note_id`` links to the NoteEvent carrying it; ``None`` = unassigned
-    (reported in AnalysisResponse.unassigned_syllables, never dropped).
+    ``note_id`` links to the primary NoteEvent; ``note_ids`` also records
+    continuation notes for a melisma. ``None`` = unassigned (reported in
+    AnalysisResponse.unassigned_syllables, never dropped).
     """
     model_config = ConfigDict(extra='ignore')
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
@@ -133,15 +134,29 @@ class LyricSyllable(BaseModel):
     vocalise: bool = Field(default=False, description="(ah)/(oh)/la — sung sound, not a word")
     needs_review: bool = Field(default=False, description="Number/abbreviation — check by hand")
     note_id: Optional[str] = Field(default=None, description="NoteEvent.id carrying this syllable")
+    note_ids: list[str] = Field(default_factory=list, description="All NoteEvent IDs in this word's one- or two-note frame")
     unassigned: bool = Field(default=False, description="True when no note was left for it")
 
 
 class ChordSymbol(BaseModel):
-    """Chord above the staff (V5.4, R4). Positioned by sample, like a note."""
+    """Ordered harmonic flow event anchored to a note/bar position."""
     model_config = ConfigDict(extra='ignore')
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     startSample: int = Field(ge=0, description="Position in samples @ project SR")
     symbol: str = Field(default='', description="e.g. 'Am7', 'Gmaj7', 'F'")
+    source: str = Field(default='ENGINE', description="Origin: USER_REFERENCE, SHEETSAGE2, or ENGINE")
+    confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    authoritative: bool = Field(default=False, description="User-supplied chord reference takes precedence over model candidates")
+    flowOrder: Optional[int] = Field(default=None, ge=0, description="Chronological order in the canonical chord flow")
+    anchorNoteId: Optional[str] = Field(default=None, description="MIDI note event this chord change is aligned with")
+    manualPosition: bool = Field(default=False, description="Keep the user's adjusted note/bar placement during lyric resync")
+    sourceRefKey: Optional[str] = Field(default=None, description="Stable link to a chord marker in supplied lyrics")
+    authority: Optional[str] = Field(default=None, description="USER_REFERENCE or USER_EDIT")
+    lyricPhraseId: Optional[str] = None
+    lyricPhraseOrder: Optional[int] = None
+    lyricSectionId: Optional[str] = None
+    lyricMarkerIndex: Optional[int] = None
+    lyricSyllableId: Optional[str] = None
 
 
 class DynamicMark(BaseModel):
@@ -176,7 +191,7 @@ class ProjectMeta(BaseModel):
 
 class AnalysisResponse(BaseModel):
     model_config = ConfigDict(extra='ignore')
-    schema_version: int = Field(default=2, description="Bump when response shape changes (v2: V5.4 lyrics/chords/dynamics)")
+    schema_version: int = Field(default=3, description="v3: syllables may link to multiple notes for melisma")
     source: AudioMeta
     project: Optional[ProjectMeta] = None
     pipeline: PipelineInfo

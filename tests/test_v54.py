@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from lyric_normalize import parse_lyric_text  # noqa: E402
 from lyric_align import align_syllables_to_notes, align_lyrics  # noqa: E402
 from schemas import (  # noqa: E402
-    AnalysisResponse, AudioMeta, NoteEvent, PipelineInfo, ProjectMeta,
+    AnalysisResponse, AudioMeta, LyricSyllable, NoteEvent, PipelineInfo, ProjectMeta,
     QualityMetrics, TempoChange,
 )
 from export_musicxml import build_musicxml, key_to_fifths  # noqa: E402
@@ -34,9 +34,10 @@ def _note(start_s, end_s, midi=69):
 
 
 def _response(notes, lyrics_syl=None, **project_kw):
-    proj = ProjectMeta(title="Test", meter="4/4",
-                       tempoMap=[TempoChange(startSample=0, bpm=120)],
-                       **project_kw)
+    project_data = {"title": "Test", "meter": "4/4",
+                    "tempoMap": [TempoChange(startSample=0, bpm=120)]}
+    project_data.update(project_kw)
+    proj = ProjectMeta(**project_data)
     return AnalysisResponse(
         source=AudioMeta(duration=10.0, sampleRate=SR, channels=1),
         project=proj,
@@ -352,6 +353,73 @@ class TestExports:
         resp.project.key = "Am"
         data2 = build_midi(resp)
         assert b"\xff\x59\x02\x00\x01" in data2  # Am: 0 fifths, mode minor
+
+    def test_musicxml_uses_tempo_map_gaps_and_audio_tail(self):
+        notes = [_note(0, 0.5, 67), _note(2, 3, 69)]
+        resp = _response(notes, tempoMap=[
+            TempoChange(startSample=0, bpm=120),
+            TempoChange(startSample=SR, bpm=60),
+        ])
+        root = ET.fromstring(build_musicxml(resp))
+        measures = root.findall(".//measure")
+        assert len(measures) == 3  # duration remains on the score, even after last note
+        assert [node.text for node in root.findall(".//per-minute")] == ["120", "60"]
+        first_measure = measures[0]
+        notes_and_rests = first_measure.findall("note")
+        assert [node.find("rest") is not None for node in notes_and_rests] == [False, True, False]
+        assert [int(node.findtext("duration")) for node in notes_and_rests] == [
+            480, 960, 480,
+        ]
+
+    def test_musicxml_splits_barline_crossing_note_with_ties(self):
+        notes = [_note(1.75, 2.25, 67)]  # 3.5–4.5 beats at 120 BPM
+        root = ET.fromstring(build_musicxml(_response(notes)))
+        fragments = [node for node in root.findall(".//note")
+                     if node.find("rest") is None]
+        assert [int(node.findtext("duration")) for node in fragments] == [240, 240]
+        assert [node.find("tie").get("type") for node in fragments] == ["start", "stop"]
+        assert [node.find("notations/tied").get("type") for node in fragments] == [
+            "start", "stop",
+        ]
+
+    def test_musicxml_and_midi_keep_two_note_lyric_frame_once(self):
+        notes = [_note(0, 0.5, 67), _note(0.5, 1, 69)]
+        syllable = LyricSyllable(text="Dior", align_text="Dior", order=0,
+                                 note_id=notes[0].id,
+                                 note_ids=[notes[0].id, notes[1].id])
+        resp = _response(notes, [syllable])
+        root = ET.fromstring(build_musicxml(resp))
+        lyrics = root.findall(".//lyric")
+        assert len(lyrics) == 2
+        assert [lyric.findtext("text") for lyric in lyrics] == ["Dior", None]
+        assert [lyric.find("extend").get("type") for lyric in lyrics] == ["start", "stop"]
+        pytest.importorskip("mido")
+        import mido
+        mid = mido.MidiFile(file=__import__("io").BytesIO(build_midi(resp)), charset="utf-8")
+        lyrics_midi = [message.text for track in mid.tracks for message in track
+                       if message.type == "lyrics"]
+        assert lyrics_midi == ["Dior"]
+
+    def test_midi_tempo_map_changes_tempo_and_keeps_audio_tail(self):
+        pytest.importorskip("mido")
+        import mido
+        notes = [_note(2, 3, 69)]
+        resp = _response(notes, tempoMap=[
+            TempoChange(startSample=0, bpm=120),
+            TempoChange(startSample=SR, bpm=60),
+        ])
+        mid = mido.MidiFile(file=__import__("io").BytesIO(build_midi(resp)), charset="utf-8")
+        tempo_events = [(message.time, message.tempo) for message in mid.tracks[0]
+                        if message.type == "set_tempo"]
+        assert tempo_events == [(0, mido.bpm2tempo(120)), (960, mido.bpm2tempo(60))]
+        tick = 0
+        note_on_tick = None
+        for message in mid.tracks[1]:
+            tick += message.time
+            if message.type == "note_on" and message.velocity:
+                note_on_tick = tick
+        assert note_on_tick == 1440  # one sec at 120, then one sec at 60
+        assert sum(message.time for message in mid.tracks[0]) == 11 * 480
 
     def test_export_after_user_edit_still_200(self):
         # F-01 REGRESSION: sửa note (pitch/start/end/kéo/split/merge/

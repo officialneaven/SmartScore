@@ -1,6 +1,6 @@
 # ScoreLocal V5.4 — Active product specification and plan
 
-**Updated:** 2026-11-14. This is the active product plan for the local score editor. The folder name `ScoreLocal_V5_2_macOS` is historical. The previous V5.2 blueprint has been removed from this active document; repository history retains prior revisions.
+**Updated:** 2026-11-16. This is the active product plan for the local score editor. The folder name `ScoreLocal_V5_2_macOS` is historical. The previous V5.2 blueprint has been removed from this active document; repository history retains prior revisions.
 
 ## 1. Product priorities
 
@@ -26,7 +26,7 @@ The SheetSage2 endpoint was exercised on the first 20 seconds of this stem after
 | Notation | SVG treble-staff score; MIDI and MusicXML exports | No explicit score-event model for rests, ties/slurs, grace notes, tuplets, voice/staff or notated duration; engraving quality unverified |
 | Editor | View/Edit modes; a note was dragged in the real score UI and the edit was undone; playback advanced in Edge; duration handle implemented; input selector is visible in Headless Edge and toggles supported engines | Partial-result warning display, duration persistence/export and full object coverage are not established; portable project-file import/export need acceptance coverage |
 | Lyrics | Whisper endpoint/button ran on the real stem (569 tokens, 504 heuristic matches, 65 review items); source lyrics were parsed/aligned onto the 649-note score and restored after reload as revision #3 | Whisper transcript was badly garbled; automatic recognition and musical alignment fail acceptance; heuristic matches need listening review |
-| SSOT/export | Sample-based note timeline and shared `AnalysisResponse`; SheetSage2/Whisper adapters map results into editor state; server-side MIDI/MusicXML export | Cross-engine SSOT/export behavior needs acceptance coverage; expressive evidence needs schema/migration/export policy |
+| SSOT/export | Sample-based timeline; audio, MIDI and Whisper now refine isolated candidates and promote only after validation plus local save | Parse/edit/export consistency, tempo-map fidelity and full forward/backward coverage still need acceptance review; expressive evidence needs schema/migration/export policy |
 
 This baseline combines a bounded source review, a real Edge UI smoke test, RMVPE and SheetSage2 stem inferences, and a Whisper API inference. It does not establish musical accuracy or release readiness. V5.4 audit artifacts are historical and cover only their stated release scope.
 
@@ -36,9 +36,29 @@ This baseline combines a bounded source review, a real Edge UI smoke test, RMVPE
 2. Analyze and render a draft. Show low-confidence or unvoiced spans for review; do not silently omit uncertain vocal regions or present invented notes as confident.
 3. Play the source against the score and audition selected evidence/spans.
 4. Edit score items in the preview. Each gesture is one undoable change to the canonical project state and updates preview, playback and exports.
-5. Save/reopen and export. Re-analysis must not silently overwrite user edits; show a conflict choice to keep the edit, use the new result, or inspect.
+5. Save/reopen and export from the latest validated canonical snapshot. Re-analysis produces a separate candidate and must not silently overwrite the current snapshot or user edits.
 
 Invalid audio, missing models, separation/pitch failure and export failure produce actionable errors while retaining the project/audio. Unassigned lyrics remain visible and recoverable.
+
+### 3.1 Refined snapshot / SSOT contract
+
+The session's **canonical project is the latest refined snapshot that passed validation**, not the first output returned by a model or parser. The original audio, MIDI and pasted lyrics stay stored as source inputs. Each processing run works on an isolated candidate; model stages may pass enriched results forward, but intermediate output cannot replace the canonical project.
+
+1. Keep the supplied wording as the lyric source of truth. Parse it into structured sections/words; Whisper contributes timestamp evidence only and cannot replace, shorten or rewrite the supplied words.
+2. Parse an uploaded MIDI guide into normalized note events and tempo data. Audio-derived note work requires a user-entered BPM; a model's guessed BPM is not enough to create the session's bar timeline.
+3. Align the refined lyric tokens to note events. For a vocal score, every word must have one or two notes, and every vocal note must have one or two words. Instrumental events are identified separately. Missing or extra events, malformed timing/pitch, or invalid lyric links keep the candidate out of the canonical score.
+4. Promote only after stage-appropriate validation succeeds **and** the local save succeeds. A lyrics-only promotion is marked `LYRICS_REFINED`; a score with note events and complete two-way lyric/note coverage is marked `SCORE_REFINED`. Record the refinement label, time, parent revision and word/note coverage. If inputs or canonical edits change during a run, discard the stale candidate.
+5. Score rendering, playback, seek indicator, PDF/MusicXML/MIDI export and session save all read the same promoted project snapshot. Direct user edits remain canonical commands with undo/redo.
+
+6. The refined project may also store `engravingLayout` (`version: 1`, `barOverrides` keyed by one-based bar number). This is user-authored presentation state within the refined snapshot; it must never rewrite note pitch, sample timing, lyric text/order, or source evidence.
+
+### 3.2 Per-bar layout templates and safe edits
+
+Each bar has two independent layout choices: **A · bar length** and **B · note spread**, each `Auto | X | S | M | L`. Auto uses the bar's note/chord/word content and measured lyric widths. For B, Auto picks the widest gap that fits the current A width target. Overrides persist with the project and are undoable. A changes the minimum width budget of that bar; B changes the minimum spacing between event anchors. The system allocator distributes remaining staff width by content weight and reduces bars per system when the minimum widths cannot fit. The same per-bar anchors map notes, lyrics, playback indicator, seeking, and drag coordinates so changing engraving geometry does not change audio timing. Browser visual verification of the new menu and dense-bar cases is still pending.
+
+Dragging a note is a transaction over stable note IDs. Commit only when changed events remain within the audio duration and no new lyric-flow invariant is broken; otherwise restore the complete pre-drag snapshot and explain why. Lyric movement remains a separate command that preserves word order and note events. A failed move must not silently detach, drop, fabricate, or reorder words/notes. `docs/score-layout-and-flow.drawio` records this flow and the data relations.
+
+Implemented in the current client: raw lyrics are stored separately from the last parsed score wording; audio, MIDI-guide, Whisper and Parse + Align now mutate isolated candidates; failed/stale runs leave the previous score in place; lyrics-only candidates and full score candidates have distinct refinement states. A score candidate requires explicit BPM for audio analysis, structurally valid note events, complete word-to-note and vocal-note-to-word links, and a successful local save. This is a persistence boundary, not evidence of professional transcription accuracy. Raw input files are saved independently so a failed run can be retried.
 
 ## 4. Music and notation data contract
 
@@ -46,12 +66,20 @@ Keep performance evidence separate from engraved score events:
 
 | Layer | Required content and rule |
 |---|---|
-| Performance evidence | Timestamped pitch/voicing/confidence and onset evidence, source region, model/version and provenance. Link evidence spans to stable event IDs; uncertain spans stay explicit. |
+| Performance evidence | Timestamped pitch/voicing/confidence, waveform energy/attack, spectral energy, source region, model/version and provenance. Link evidence spans to stable event IDs; uncertain spans stay explicit. |
 | Score events | Stable note/rest IDs, voice, sounding pitch, exact `startSample`/`endSample`, confidence/provenance, written spelling and notated duration/measure position. Exact sample time remains authoritative; notation quantization is a reversible projection. |
 | Expressive gestures | Slides/portamento, vibrato, grace/ornament, tie/slur, articulation and re-attack links with source spans. Vibrato alone is not split into rapid notes; a real re-attack may create a repeated-pitch event. |
 | Annotations/layout | Lyrics, chords, tempo, dynamics, key/meter/clef, barlines, system/page breaks and title/credits placement resolve to stable semantic or layout entities. Renderer-only glyphs resolve to their owning entity. |
 
 Preserve current V5.4 IDs and sample positions where possible. Version/migrate schemas before replacing the response contract. MIDI/MusicXML must state which gestures are preserved, approximated or omitted.
+
+### 4.1 Cross-modal verification view
+
+The read-only **Cross-modal check** takes the current audio source, refined MIDI note events and canonical lyric-to-note links from the same project revision. It must expose one synchronized **time × pitch × spectral-energy** view: MIDI note rails, RMVPE F0/confidence, semitone-banded STFT energy, RMS waveform energy and supplied lyric words share the same time window. The user can rotate the 3D projection, seek from it and follow audio playback without changing the score.
+
+For each MIDI note, report pitch agreement, voiced coverage, waveform/spectral attack timing and voiced end timing. For each lyric word, preserve the pasted text and show its attached note(s), plus Whisper timing evidence when available. Flag disagreements for review; do not automatically move MIDI events, rewrite supplied lyrics or treat low F0 confidence as proof that a note is absent. Re-run evidence analysis when the canonical note/lyric revision changes. A separate full-mix versus vocal-stem comparison requires both source assets; a single input session must be labelled as the one source actually analyzed.
+
+The cross-modal report is evidence, not SSOT. Score playback, editing and exports continue to read the refined canonical project. A user action is required before promoting any proposed score correction.
 
 ## 5. Score preview interaction contract
 
@@ -73,6 +101,7 @@ Double-clicking an existing object edits it; double-clicking an empty valid posi
 ## 6. P0 acceptance criteria
 
 - Every audible vocal phrase maps to score events or a visibly flagged uncertain/unvoiced span; no unexplained omission.
+- The cross-modal view can inspect the whole input by scrolling its 16-second window and align MIDI pitch, RMVPE F0, STFT spectral energy, waveform RMS/attacks and supplied lyrics to the exact same audio time; note pitch/timing disagreements remain reviewable without mutating the score.
 - Progress-bar scrubbing and playback share the audio sample timeline with the score playhead; seeking navigates to the corresponding measure/page, including silence, and playback follows the active system when Follow score is enabled.
 - Event boundaries follow attacks/reattacks, not every pitch fluctuation. Sustained vibrato remains one note plus evidence unless re-attacked.
 - User can review source pitch/ornament evidence and correct pitch, onset, duration, rests, lyrics, annotations and layout in preview without editing JSON/code.

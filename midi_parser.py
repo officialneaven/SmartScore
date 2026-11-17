@@ -67,7 +67,7 @@ _patch_mido_key_signature()
 # MIDI → NoteEvent[]
 # ---------------------------------------------------------------------------
 
-def parse_midi(path: str | Path) -> tuple[list[NoteEvent], PipelineInfo, QualityMetrics]:
+def parse_midi(path: str | Path, sample_rate: int = 44100) -> tuple[list[NoteEvent], PipelineInfo, QualityMetrics]:
     """Parse a MIDI file into ScoreLocal NoteEvents.
 
     Returns:
@@ -90,8 +90,10 @@ def parse_midi(path: str | Path) -> tuple[list[NoteEvent], PipelineInfo, Quality
         raise ValueError('MIDI file has no tracks')
 
     tpb = mf.ticks_per_beat
-    # ScoreLocal uses 44100 Hz as default project sample rate for sample-based timing.
-    SAMPLE_RATE = 44100
+    # All emitted sample coordinates use the caller's canonical project rate.
+    # A MIDI file itself stores ticks, not audio samples, so this conversion
+    # must happen exactly once at the ingestion boundary.
+    SAMPLE_RATE = max(1, int(sample_rate or 44100))
     notes: list[NoteEvent] = []
     meter = '4/4'
     key = None
