@@ -52,14 +52,20 @@ from schemas import (
     SheetSage2Response, WhisperResponse, CombinedResponse,
     SheetSage2Note, SheetSage2Chord, SheetSage2Key, SheetSage2Structure, SheetSage2Beat,
     WhisperSegment, WhisperWord,
+    # Khối C — Timestamp-linked Chords / Notes / Words
+    TimestampAnchor, ChordLink, NoteLink, WordLink, TimestampLinkGroup,
+    TimestampAnchorCreate, ChordLinkCreate, NoteLinkCreate, WordLinkCreate,
+    TimestampLinkGroupCreate, TimestampLinkGroupUpdate, SwapGroupsRequest,
+    VocalMelodyRequest, TimestampLinkGroupResponse,
 )
-from sheetsage2_adapter import transcribe_audio as ss2_transcribe, SheetSage2Engine
+from sheetsage2_adapter import transcribe_audio as ss2_transcribe, transcribe_with_chunking, SheetSage2Engine
 from whisper_adapter import transcribe_audio as whisper_transcribe, WhisperLyricsEngine
 from midi_parser import parse_midi
 from lyric_align import align_lyrics
 from export_musicxml import build_musicxml
 from export_midi import build_midi
 from session_store import session_store, SessionStoreError
+from db_store import db_store
 
 ROOT = Path(__file__).resolve().parent
 WORK = Path(os.environ.get('SCORE_ENGINE_DATA_DIR', ROOT / 'local_data'))
@@ -106,6 +112,36 @@ app.add_middleware(
     allow_methods=['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allow_headers=['*'],
 )
+
+# ---------------------------------------------------------------------------
+# Khối B — SheetSage2 async job store (DB-backed via db_store)
+# ---------------------------------------------------------------------------
+import threading as _threading
+from enum import Enum as _Enum
+
+
+class JobStatus(_Enum):
+    PENDING = 'pending'
+    RUNNING = 'running'
+    COMPLETED = 'completed'
+    FAILED = 'failed'
+
+
+def _run_sheetsage2_job(job_id: str) -> None:
+    job = db_store.get_job(job_id)
+    if not job:
+        return
+    db_store.update_job_status(job_id, JobStatus.RUNNING.value)
+    try:
+        result = transcribe_with_chunking(job["audio_path"])
+        db_store.update_job_status(
+            job_id,
+            JobStatus.COMPLETED.value,
+            result_json=result.model_dump_json(),
+        )
+    except Exception as exc:  # pragma: no cover - defensive
+        db_store.update_job_status(job_id, JobStatus.FAILED.value, error=str(exc))
+
 
 BS_MODEL = 'model_bs_roformer_ep_317_sdr_12.9755.ckpt'
 _IS_WIN = platform.system() == 'Windows'
@@ -1230,6 +1266,242 @@ async def export_midi_endpoint(analysis: AnalysisResponse):
 # ---------------------------------------------------------------------------
 # Static UI
 # ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# Khối B — SheetSage2 async endpoints (job queue + status polling + hủy)
+# ---------------------------------------------------------------------------
+
+@app.post('/api/analyze/sheetsage2/async')
+async def analyze_sheetsage2_async(
+    audio: UploadFile = File(...),
+    session_id: str = Form(''),
+):
+    """Bắt đầu transcribe SheetSage2 bất đồng bộ. Trả về job_id để FE poll status."""
+    job, session_scoped = _analysis_job(session_id)
+    audio_name = 'source' + Path(audio.filename or '.wav').suffix.lower()
+    audio_path = job / audio_name
+    audio_data = await audio.read()
+    audio_path.write_bytes(audio_data)
+
+    job_id = str(uuid.uuid4())
+    db_store.create_job(job_id, str(audio_path), session_id or None)
+    thread = _threading.Thread(target=_run_sheetsage2_job, args=(job_id,), daemon=True)
+    thread.start()
+    return {'job_id': job_id, 'status': 'pending', 'session_scoped': session_scoped}
+
+
+@app.get('/api/analyze/sheetsage2/status/{job_id}')
+def sheetsage2_job_status(job_id: str):
+    """Poll trạng thái job SheetSage2 async."""
+    job = db_store.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail='Job không tồn tại')
+    resp = {'job_id': job['job_id'], 'status': job['status']}
+    if job['status'] == JobStatus.COMPLETED.value and job['result_json']:
+        import json as _json
+        resp['result'] = _json.loads(job['result_json'])
+    if job['status'] == JobStatus.FAILED.value:
+        resp['error'] = job['error']
+    return resp
+
+
+@app.delete('/api/analyze/sheetsage2/{job_id}')
+def sheetsage2_job_cancel(job_id: str):
+    """Hủy job SheetSage2 async (đánh dấu failed)."""
+    job = db_store.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail='Job không tồn tại')
+    if job['status'] in (JobStatus.COMPLETED.value, JobStatus.FAILED.value):
+        return {'job_id': job_id, 'status': job['status'], 'message': 'Job đã kết thúc'}
+    db_store.update_job_status(job_id, JobStatus.FAILED.value, error='Cancelled by user')
+    return {'job_id': job_id, 'status': 'cancelled'}
+
+
+# ---------------------------------------------------------------------------
+# Khối C — Timestamp-linked Chords / Notes / Words endpoints
+# ---------------------------------------------------------------------------
+
+@app.get('/api/timestamp-links')
+def list_timestamp_links(audio_source_id: Optional[str] = None):
+    """Lấy tất cả nhóm liên kết (lọc theo audio_source_id nếu cung cấp)."""
+    groups = db_store.list_groups(audio_source_id)
+    return {'groups': groups}
+
+
+@app.post('/api/timestamp-links')
+def create_timestamp_link(payload: TimestampLinkGroupCreate):
+    """Tạo nhóm liên kết mới (neo + hợp âm / nốt / từ)."""
+    from datetime import datetime as _dt
+
+    now = _dt.now(_dt.timezone.utc).isoformat()
+
+    # 1. Tạo anchor (timestamp_seconds sẽ được FE cập nhật sau nếu cần)
+    anchor = TimestampAnchor(
+        timestamp_seconds=0.0,
+        audio_source_id=payload.timestamp_anchor_id,
+        created_at=now,
+        updated_at=now,
+    )
+    db_store.create_anchor(anchor)
+
+    # 2. Tạo chord link (nếu có)
+    chord = None
+    if payload.chord_link:
+        chord = ChordLink(
+            timestamp_anchor_id=anchor.id,
+            symbol=payload.chord_link.symbol,
+            source=payload.chord_link.source,
+            is_editable=payload.chord_link.is_editable,
+            order_index=payload.chord_link.order_index,
+        )
+        db_store.create_chord_link(chord)
+
+    # 3. Tạo note links
+    notes: list[NoteLink] = []
+    note_ids: list[str] = []
+    for nl in payload.note_links:
+        note = NoteLink(
+            timestamp_anchor_id=anchor.id,
+            midi=nl.midi,
+            confidence=nl.confidence,
+            volume=nl.volume,
+            is_vocal_melody=nl.is_vocal_melody,
+            slur_group_id=nl.slur_group_id,
+            is_editable=nl.is_editable,
+            order_index=nl.order_index,
+        )
+        db_store.create_note_link(note)
+        notes.append(note)
+        note_ids.append(note.id)
+
+    # 4. Tạo word link (nếu có)
+    word = None
+    if payload.word_link:
+        word = WordLink(
+            timestamp_anchor_id=anchor.id,
+            text=payload.word_link.text,
+            source=payload.word_link.source,
+            is_editable=payload.word_link.is_editable,
+            order_index=payload.word_link.order_index,
+        )
+        db_store.create_word_link(word)
+
+    # 5. Tạo group
+    group = TimestampLinkGroup(
+        timestamp_anchor_id=anchor.id,
+        chord_link_id=chord.id if chord else None,
+        note_link_ids=note_ids,
+        word_link_id=word.id if word else None,
+        created_at=now,
+        updated_at=now,
+    )
+    db_store.create_group(group, note_ids)
+
+    full = db_store.get_group_full(group.id)
+    return TimestampLinkGroupResponse(**full)
+
+
+@app.put('/api/timestamp-links/{group_id}')
+def update_timestamp_link(group_id: str, payload: TimestampLinkGroupUpdate):
+    """Cập nhật nhóm liên kết (swap, drag, CRUD các thực thể con)."""
+    existing = db_store.get_group_full(group_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail='Nhóm liên kết không tồn tại')
+
+    group = existing['group']
+    if payload.chord_link_id is not None:
+        group.chord_link_id = payload.chord_link_id
+    if payload.word_link_id is not None:
+        group.word_link_id = payload.word_link_id
+
+    ok = db_store.update_group_links(
+        group_id,
+        chord_link_id=payload.chord_link_id,
+        word_link_id=payload.word_link_id,
+    )
+    if not ok:
+        raise HTTPException(status_code=404, detail='Không thể cập nhật nhóm')
+
+    if payload.note_link_ids is not None:
+        if len(payload.note_link_ids) > 2:
+            raise HTTPException(status_code=400, detail='Tối đa 2 note trong nhóm')
+        db_store.set_group_notes(group_id, payload.note_link_ids)
+
+    full = db_store.get_group_full(group_id)
+    return TimestampLinkGroupResponse(**full)
+
+
+@app.delete('/api/timestamp-links/{group_id}')
+def delete_timestamp_link(group_id: str):
+    """Xóa nhóm liên kết (không xóa dữ liệu đầu vào âm thanh/MIDI/lời thô)."""
+    ok = db_store.delete_group(group_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail='Nhóm liên kết không tồn tại')
+    return {'deleted': True, 'id': group_id}
+
+
+@app.post('/api/timestamp-links/{group_id}/swap')
+def swap_timestamp_links(group_id: str, req: SwapGroupsRequest):
+    """Hoán đổi 2 nhóm liên kết trên timeline (cập nhật timestamp_seconds của anchor)."""
+    entry_a = db_store.get_group_full(group_id)
+    entry_b = db_store.get_group_full(req.group_id_b)
+    if not entry_a or not entry_b:
+        raise HTTPException(status_code=404, detail='Một trong hai nhóm không tồn tại')
+    if not entry_a.get('anchor') or not entry_b.get('anchor'):
+        raise HTTPException(status_code=400, detail='Một trong hai nhóm thiếu anchor')
+
+    anchor_a = TimestampAnchor(**entry_a['anchor'])
+    anchor_b = TimestampAnchor(**entry_b['anchor'])
+    anchor_a.timestamp_seconds, anchor_b.timestamp_seconds = (
+        anchor_b.timestamp_seconds,
+        anchor_a.timestamp_seconds,
+    )
+    now = __import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat()
+    anchor_a.updated_at = now
+    anchor_b.updated_at = now
+    db_store.update_anchor(anchor_a)
+    db_store.update_anchor(anchor_b)
+    db_store.update_group_links(group_id)
+    db_store.update_group_links(req.group_id_b)
+
+    full_a = db_store.get_group_full(group_id)
+    full_b = db_store.get_group_full(req.group_id_b)
+    return {
+        'swapped': [group_id, req.group_id_b],
+        'a': TimestampLinkGroupResponse(**full_a),
+        'b': TimestampLinkGroupResponse(**full_b),
+    }
+
+
+@app.post('/api/timestamp-links/vocal-melody')
+def mark_vocal_melody(req: VocalMelodyRequest):
+    """Đánh dấu nốt vocal (confidence CAO NHẤT + volume LỚN NHẤT)."""
+    groups = db_store.list_groups(audio_source_id=req.audio_id)
+    candidates: list[NoteLink] = []
+    for g in groups:
+        candidates.extend(g.get('notes', []) or [])
+
+    if not candidates:
+        return {'marked': [], 'message': 'Không tìm thấy nốt cho audio này'}
+
+    best_conf = max(candidates, key=lambda n: n.confidence)
+    best_vol = max(candidates, key=lambda n: n.volume)
+    marked_ids = {best_conf.id, best_vol.id}
+
+    # Cập nhật is_vocal_melody cho các note được đánh dấu
+    for g in groups:
+        for n in g.get('notes', []) or []:
+            if n.id in marked_ids and not n.is_vocal_melody:
+                n.is_vocal_melody = True
+                db_store.update_note_link(n)
+
+    return {
+        'marked': list(marked_ids),
+        'confidence_threshold': req.confidence_threshold,
+        'volume_threshold': req.volume_threshold,
+        'total_candidates': len(candidates),
+    }
+
 
 def _session_api(action):
     try:

@@ -1,0 +1,38 @@
+{
+  "metric": {
+    "notes": 552,
+    "words": 559,
+    "unplaced": 0,
+    "chords": 0,
+    "systems": 56,
+    "systemsHeight": 170,
+    "measuresPerSystem": 2,
+    "pageLabel": "Trang 1/12",
+    "keyFont": "28px",
+    "standaloneBravuraFlags": 13,
+    "lyricStatus": "559 supplied words · 552 note attacks · 0 shown in the placement lane. Whisper timings matched 451 words. Wording stays from the pasted lyrics."
+  },
+  "printInfo": {
+    "pages": 7,
+    "previewPaperBg": "rgb(255, 255, 255)",
+    "bodyBg": "rgb(255, 255, 255)",
+    "systemsFirstPage": 8,
+    "selectedPageSize": 8
+  },
+  "errors": [],
+  "interceptedProjectWrites": 0,
+  "crops": {
+    "firstSystem": {
+      "x": 551.56494140625,
+      "y": 426.03955078125,
+      "width": 1000,
+      "height": 200
+    },
+    "header": {
+      "x": 551.56494140625,
+      "y": 426.03955078125,
+      "width": 300,
+      "height": 150
+    }
+  }
+}

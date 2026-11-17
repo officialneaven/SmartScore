@@ -1,0 +1,210 @@
+{
+  "preview": {
+    "notes": 552,
+    "words": 559,
+    "unplaced": 0,
+    "chords": 0,
+    "measuresPerSystem": 2,
+    "systemHeight": 143,
+    "systems": 56,
+    "paperBackground": "rgb(255, 255, 255)",
+    "paperColor": "rgb(23, 25, 29)",
+    "staffColor": "rgb(37, 41, 48)",
+    "keySize": "28px",
+    "lyricSizes": [
+      "13px"
+    ],
+    "visiblePageLyricOverlaps": 0,
+    "sectionCaptions": 0,
+    "lyricsStatus": "559 supplied words · 552 note attacks · 0 shown in the placement lane. Whisper timings matched 451 words. Wording stays from the pasted lyrics."
+  },
+  "print": {
+    "pages": 12,
+    "fonts": [
+      "13px"
+    ],
+    "overlapCount": 13,
+    "overlaps": [
+      {
+        "page": 2,
+        "a": "chẳng",
+        "b": "còn",
+        "overlap": 0.99
+      },
+      {
+        "page": 3,
+        "a": "chẳng",
+        "b": "hề",
+        "overlap": 3.49
+      },
+      {
+        "page": 5,
+        "a": "những",
+        "b": "kí",
+        "overlap": 4.37
+      },
+      {
+        "page": 5,
+        "a": "thang",
+        "b": "ở",
+        "overlap": 1.89
+      },
+      {
+        "page": 6,
+        "a": "mình",
+        "b": "cơ",
+        "overlap": 0.06
+      },
+      {
+        "page": 6,
+        "a": "chẳng",
+        "b": "còn",
+        "overlap": 0.99
+      },
+      {
+        "page": 7,
+        "a": "chẳng",
+        "b": "hề",
+        "overlap": 3.49
+      },
+      {
+        "page": 7,
+        "a": "nguôi",
+        "b": "đi",
+        "overlap": 2.14
+      },
+      {
+        "page": 7,
+        "a": "sầu Chợt",
+        "b": "nhìn",
+        "overlap": 4.24
+      },
+      {
+        "page": 9,
+        "a": "những",
+        "b": "kí",
+        "overlap": 4.37
+      },
+      {
+        "page": 10,
+        "a": "mình",
+        "b": "đã",
+        "overlap": 0.06
+      },
+      {
+        "page": 11,
+        "a": "Ngoảnh",
+        "b": "Để",
+        "overlap": 7.32
+      },
+      {
+        "page": 11,
+        "a": "hmmm",
+        "b": "sinh",
+        "overlap": 2.45
+      }
+    ],
+    "stats": [
+      {
+        "page": 1,
+        "systems": 5,
+        "notes": 41,
+        "lyrics": 40,
+        "overlaps": 0,
+        "rests": 0
+      },
+      {
+        "page": 2,
+        "systems": 5,
+        "notes": 60,
+        "lyrics": 59,
+        "overlaps": 1,
+        "rests": 0
+      },
+      {
+        "page": 3,
+        "systems": 5,
+        "notes": 59,
+        "lyrics": 59,
+        "overlaps": 1,
+        "rests": 0
+      },
+      {
+        "page": 4,
+        "systems": 5,
+        "notes": 49,
+        "lyrics": 48,
+        "overlaps": 0,
+        "rests": 0
+      },
+      {
+        "page": 5,
+        "systems": 5,
+        "notes": 47,
+        "lyrics": 46,
+        "overlaps": 2,
+        "rests": 0
+      },
+      {
+        "page": 6,
+        "systems": 5,
+        "notes": 61,
+        "lyrics": 58,
+        "overlaps": 2,
+        "rests": 0
+      },
+      {
+        "page": 7,
+        "systems": 5,
+        "notes": 60,
+        "lyrics": 60,
+        "overlaps": 3,
+        "rests": 0
+      },
+      {
+        "page": 8,
+        "systems": 5,
+        "notes": 48,
+        "lyrics": 46,
+        "overlaps": 0,
+        "rests": 0
+      },
+      {
+        "page": 9,
+        "systems": 5,
+        "notes": 28,
+        "lyrics": 28,
+        "overlaps": 1,
+        "rests": 4
+      },
+      {
+        "page": 10,
+        "systems": 5,
+        "notes": 44,
+        "lyrics": 40,
+        "overlaps": 1,
+        "rests": 3
+      },
+      {
+        "page": 11,
+        "systems": 5,
+        "notes": 55,
+        "lyrics": 52,
+        "overlaps": 2,
+        "rests": 0
+      },
+      {
+        "page": 12,
+        "systems": 1,
+        "notes": 0,
+        "lyrics": 0,
+        "overlaps": 0,
+        "rests": 1
+      }
+    ],
+    "sectionCaptions": 0
+  },
+  "pdfPages": "12",
+  "browserErrors": [],
+  "pdf": "E:\\Work Hold\\KiAm\\ScoreLocal_V5_2_macOS\\tmp\\pdfs\\score-visual-final.pdf"
+}

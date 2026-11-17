@@ -1,0 +1,5 @@
+2026/11/17-14:12:22.157 16f0 Creating DB E:\Work Hold\KiAm\ScoreLocal_V5_2_macOS\tmp\edge-print-profile-final\Default\EdgeCoupons/coupons_data.db since it was missing.
+2026/11/17-14:12:22.160 16f0 Reusing MANIFEST E:\Work Hold\KiAm\ScoreLocal_V5_2_macOS\tmp\edge-print-profile-final\Default\EdgeCoupons/coupons_data.db/MANIFEST-000001
+2026/11/17-14:12:34.009 6020 Level-0 table #5: started
+2026/11/17-14:12:34.012 6020 Level-0 table #5: 683284 bytes OK
+2026/11/17-14:12:34.013 6020 Delete type=0 #3

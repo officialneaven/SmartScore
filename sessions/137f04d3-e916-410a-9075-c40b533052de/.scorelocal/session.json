@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "sessionId": "137f04d3-e916-410a-9075-c40b533052de",
+  "name": "137f04d3-e916-410a-9075-c40b533052de",
+  "folderName": "137f04d3-e916-410a-9075-c40b533052de",
+  "createdAt": "2026-11-17T08:19:13+00:00",
+  "updatedAt": "2026-11-17T13:35:48+00:00",
+  "projectTitle": "Bông Hoa Mới 1.2 FINAL FINAL",
+  "projectFile": "project.json",
+  "inputs": {
+    "audio": {
+      "name": "Bông Hoa Mới 1.2 FINAL FINAL.mp3",
+      "path": "audio/vocal/Bông Hoa Mới 1.2 FINAL FINAL.mp3",
+      "mimeType": "audio/mpeg",
+      "size": 7667372,
+      "sha256": "1d7d25243b7b3a59da2c4afefe78964a7a506675546566ff19f46fd85747324b",
+      "updatedAt": "2026-11-17T08:19:53+00:00"
+    },
+    "lyrics": {
+      "name": "source lyrics",
+      "path": "lyrics/source.md",
+      "mimeType": "text/markdown; charset=utf-8",
+      "size": 4434,
+      "sha256": "be6c36183bcea5c3301db174bf273b63fda17ace21aa9e34e6a7411262e3da76",
+      "updatedAt": "2026-11-17T13:31:51+00:00"
+    }
+  }
+}

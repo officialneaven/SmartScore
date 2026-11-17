@@ -1,0 +1,34 @@
+{
+   "background": {
+      "service_worker": "worker.js"
+   },
+   "commands": {
+      "toggle_repeat": {
+         "description": "Toggle Loop for current tab"
+      }
+   },
+   "content_scripts": [ {
+      "all_frames": true,
+      "js": [ "data/inject.js" ],
+      "matches": [ "*://www.youtube.com/*" ],
+      "run_at": "document_start"
+   } ],
+   "description": "Adds a repeat button to the HTML5 player to loop over a single track after 1 second delay",
+   "homepage_url": "https://webextension.org/listing/youtube-tools.html?from=repeat-button",
+   "host_permissions": [ "*://www.youtube.com/*" ],
+   "icons": {
+      "128": "data/icons/128.png",
+      "16": "data/icons/16.png",
+      "256": "data/icons/256.png",
+      "32": "data/icons/32.png",
+      "48": "data/icons/48.png",
+      "512": "data/icons/512.png",
+      "64": "data/icons/64.png"
+   },
+   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAiR1dzzNn4oMbX6/2q0E6l0tVLzgvFHIgg6XBKqELGp3rlQG6oEOsw4XrjAvd9eSZ0py/xXrICR7EGf3amfUQC0ICbQiwyNMGEf7hcivk3/5GTZLSwGoviqyYLp6PYuNf7z/1YVOboHtPDAX7ZjqMpI13WvgIArwtHQKJ2wdEdv1mQM7Z7rr8UEJLk/e7L/PRuqvXM5LT8xVQMmXGOXYzvfnALhQwaoKeGvsZBc4PuqbDXMA0Yzgx/CB9VlHVOFMF2XU2aK21XbyM7QxRxwVkxrqxLI/E593Q8rfh+wfopr4FhlicYtY/ojNHyoByRN7czN0WqzfTNZSjO9R42Y7ykwIDAQAB",
+   "manifest_version": 3,
+   "name": "YouTube™ Repeat Button",
+   "permissions": [ "storage", "scripting" ],
+   "update_url": "https://clients2.google.com/service/update2/crx",
+   "version": "0.3.0"
+}

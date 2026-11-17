@@ -1,0 +1,66 @@
+% THIS FILE WAS AUTOMATICALLY GENERATED -- DO NOT EDIT
+
+%%AutoEnc_g5mnx3hcj52wko6o6ty3tewvrf
+% Encoding created by otftotfm on Tue Nov 11 14:01:25 2025
+% Command line follows encoding
+/AutoEnc_g5mnx3hcj52wko6o6ty3tewvrf [
+%00
+  /f_f /Euro /f_f_i /f_f_l /.notdef /dotaccent /hungarumlaut /ogonek
+  /fl /.notdef /.notdef /.notdef /fi /.notdef /.notdef /.notdef
+%10
+  /dotlessi /uni0237 /grave /acute /caron /breve /macron /ring
+  /cedilla /germandbls /ae /oe /oslash /AE /OE /Oslash
+%20
+  /space /exclam /quotedbl /numbersign /dollar /percent /ampersand /quoteright
+  /parenleft /parenright /asterisk /plus /comma /hyphen /period /slash
+%30
+  /zero /one /two /three /four /five /six /seven
+  /eight /nine /colon /semicolon /less /equal /greater /question
+%40
+  /at /A /B /C /D /E /F /G
+  /H /I /J /K /L /M /N /O
+%50
+  /P /Q /R /S /T /U /V /W
+  /X /Y /Z /bracketleft /backslash /bracketright /circumflex /underscore
+%60
+  /quoteleft /a /b /c /d /e /f /g
+  /h /i /j /k /l /m /n /o
+%70
+  /p /q /r /s /t /u /v /w
+  /x /y /z /braceleft /bar /braceright /tilde /dieresis
+%80
+  /Lslash /quotesingle /quotesinglbase /.notdef /quotedblbase /ellipsis /dagger /daggerdbl
+  /circumflex /.notdef /Scaron /guilsinglleft /OE /Zcaron /asciicircum /.notdef
+%90
+  /lslash /quoteleft /quoteright /quotedblleft /quotedblright /bullet /endash /emdash
+  /tilde /.notdef /scaron /guilsinglright /oe /zcaron /asciitilde /Ydieresis
+%A0
+  /.notdef /exclamdown /cent /sterling /.notdef /.notdef /brokenbar /section
+  /dieresis /copyright /ordfeminine /guillemotleft /.notdef /uni00AD /registered /macron
+%B0
+  /degree /plusminus /.notdef /.notdef /acute /.notdef /paragraph /periodcentered
+  /cedilla /.notdef /ordmasculine /guillemotright /.notdef /.notdef /.notdef /questiondown
+%C0
+  /Agrave /Aacute /Acircumflex /Atilde /Adieresis /Aring /AE /Ccedilla
+  /Egrave /Eacute /Ecircumflex /Edieresis /Igrave /Iacute /Icircumflex /Idieresis
+%D0
+  /Eth /Ntilde /Ograve /Oacute /Ocircumflex /Otilde /Odieresis /multiply
+  /Oslash /Ugrave /Uacute /Ucircumflex /Udieresis /Yacute /Thorn /germandbls
+%E0
+  /agrave /aacute /acircumflex /atilde /adieresis /aring /ae /ccedilla
+  /egrave /eacute /ecircumflex /edieresis /igrave /iacute /icircumflex /idieresis
+%F0
+  /eth /ntilde /ograve /oacute /ocircumflex /otilde /odieresis /divide
+  /oslash /ugrave /uacute /ucircumflex /udieresis /yacute /thorn /ydieresis
+] def
+% Command line: 'otftotfm --automatic --encoding=fontools_ly1
+% --tfm-directory=fonts/tfm/lcdftools/Splentinex
+% --vf-directory=fonts/vf/lcdftools/Splentinex
+% --type1-directory=fonts/type1/lcdftools/Splentinex
+% --encoding-directory=fonts/enc/dvips/Splentinex
+% --map-file=fonts/map/dvips/Splentinex/Splentinex.map --no-updmap --force
+% --coding-scheme=TEX TYPEWRITER AND WINDOWS ANSI --feature=kern
+% --feature=liga --feature=lnum --feature=pnum --ligkern=f i =: fi
+% --ligkern=f l =: fl --ligkern=f f =: ff --ligkern=ff i =: ffi --ligkern=ff
+% l =: ffl /Users/dbmiller/src/splentinex-ctan/otf/Splentinex-Italic.otf
+% Splentinex-Italic-lf-ly1'

@@ -414,3 +414,137 @@ class CombinedResponse(BaseModel):
         """Expose binary SMF as JSON-safe base64."""
         return base64.b64encode(value).decode('ascii')
 
+
+# =============================================================================
+# Timestamp-linked Chords / Notes / Words (Khối C — V5.4)
+# =============================================================================
+
+class TimestampAnchor(BaseModel):
+    """Neo trung tâm trên timeline. timestamp_seconds readonly sau khi tạo."""
+    model_config = ConfigDict(extra='ignore')
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    timestamp_seconds: float = Field(ge=0.0, description="Vị trí giây trên timeline audio")
+    audio_source_id: str = Field(description="ID nguồn âm thanh gắn với neo này")
+    created_at: str = Field(default_factory=lambda: __import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat())
+    updated_at: str = Field(default_factory=lambda: __import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat())
+
+
+class ChordLink(BaseModel):
+    """Hợp âm gắn với một TimestampAnchor."""
+    model_config = ConfigDict(extra='ignore')
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    timestamp_anchor_id: str = Field(description="ID neo thời gian chứa hợp âm này")
+    symbol: str = Field(default='', description="Ký hiệu hợp âm, ví dụ 'Am7', 'Gmaj7', 'F'")
+    source: Literal['LYRICS_TEXT', 'AUDIO_DETECT', 'USER_EDIT'] = Field(default='USER_EDIT')
+    is_editable: bool = Field(default=True)
+    order_index: int = Field(default=0, ge=0)
+
+
+class NoteLink(BaseModel):
+    """Nốt nhạc gắn với một TimestampAnchor (tối đa 2 note cùng slur_group nếu luyến)."""
+    model_config = ConfigDict(extra='ignore')
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    timestamp_anchor_id: str = Field(description="ID neo thời gian chứa nốt này")
+    midi: int = Field(ge=0, le=127, description="Số MIDI nốt (C-1=0, C4=60)")
+    confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+    volume: float = Field(default=0.0, ge=0.0, le=1.0, description="RMS volume 0-1")
+    is_vocal_melody: bool = Field(default=False)
+    slur_group_id: Optional[str] = Field(default=None, description="Nhóm luyến nếu có; 2 note cùng nhóm → luyến")
+    is_editable: bool = Field(default=True)
+    order_index: int = Field(default=0, ge=0)
+
+
+class WordLink(BaseModel):
+    """Từ / âm tiết lời bài hát gắn với một TimestampAnchor."""
+    model_config = ConfigDict(extra='ignore')
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    timestamp_anchor_id: str = Field(description="ID neo thời gian chứa từ này")
+    text: str = Field(default='', description="Nội dung từ / âm tiết")
+    source: Literal['USER_PASTE', 'WHISPER', 'ALIGN_HEURISTIC'] = Field(default='USER_PASTE')
+    is_editable: bool = Field(default=True)
+    order_index: int = Field(default=0, ge=0)
+
+
+class TimestampLinkGroup(BaseModel):
+    """Nhóm liên kết trung tâm: một neo kèm theo hợp âm / nốt / từ tại cùng thời điểm."""
+    model_config = ConfigDict(extra='ignore')
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    timestamp_anchor_id: str = Field(description="ID neo thời gian gốc của nhóm")
+    chord_link_id: Optional[str] = Field(default=None, description="ID hợp âm trong nhóm (tùy chọn)")
+    note_link_ids: list[str] = Field(default_factory=list, description="Tối đa 2 ID nốt; nếu 2 note phải cùng slur_group_id")
+    word_link_id: Optional[str] = Field(default=None, description="ID từ trong nhóm (tùy chọn)")
+    created_at: str = Field(default_factory=lambda: __import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat())
+    updated_at: str = Field(default_factory=lambda: __import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat())
+
+
+# ---------------------------------------------------------------------------
+# Request / response bodies for timestamp-links endpoints
+# ---------------------------------------------------------------------------
+
+class TimestampAnchorCreate(BaseModel):
+    timestamp_seconds: float = Field(ge=0.0)
+    audio_source_id: str
+
+
+class ChordLinkCreate(BaseModel):
+    timestamp_anchor_id: str
+    symbol: str = Field(default='')
+    source: Literal['LYRICS_TEXT', 'AUDIO_DETECT', 'USER_EDIT'] = Field(default='USER_EDIT')
+    is_editable: bool = Field(default=True)
+    order_index: int = Field(default=0, ge=0)
+
+
+class NoteLinkCreate(BaseModel):
+    timestamp_anchor_id: str
+    midi: int = Field(ge=0, le=127)
+    confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+    volume: float = Field(default=0.0, ge=0.0, le=1.0)
+    is_vocal_melody: bool = Field(default=False)
+    slur_group_id: Optional[str] = Field(default=None)
+    is_editable: bool = Field(default=True)
+    order_index: int = Field(default=0, ge=0)
+
+
+class WordLinkCreate(BaseModel):
+    timestamp_anchor_id: str
+    text: str = Field(default='')
+    source: Literal['USER_PASTE', 'WHISPER', 'ALIGN_HEURISTIC'] = Field(default='USER_PASTE')
+    is_editable: bool = Field(default=True)
+    order_index: int = Field(default=0, ge=0)
+
+
+class TimestampLinkGroupCreate(BaseModel):
+    timestamp_anchor_id: str
+    chord_link: Optional[ChordLinkCreate] = None
+    note_links: list[NoteLinkCreate] = Field(default_factory=list)
+    word_link: Optional[WordLinkCreate] = None
+
+
+class TimestampLinkGroupUpdate(BaseModel):
+    chord_link_id: Optional[str] = None
+    note_link_ids: Optional[list[str]] = None
+    word_link_id: Optional[str] = None
+    chord: Optional[ChordLinkCreate] = None
+    notes: Optional[list[NoteLinkCreate]] = None
+    word: Optional[WordLinkCreate] = None
+
+
+class SwapGroupsRequest(BaseModel):
+    group_id_a: str
+    group_id_b: str
+
+
+class VocalMelodyRequest(BaseModel):
+    audio_id: str
+    confidence_threshold: float = Field(default=0.6, ge=0.0, le=1.0)
+    volume_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
+
+
+class TimestampLinkGroupResponse(BaseModel):
+    """Độ mở rộng: nhóm liên kết kèm theo chi tiết các thực thể con."""
+    group: TimestampLinkGroup
+    anchor: TimestampAnchor
+    chord: Optional[ChordLink] = None
+    notes: list[NoteLink] = Field(default_factory=list)
+    word: Optional[WordLink] = None
+

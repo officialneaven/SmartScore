@@ -1,0 +1,85 @@
+{
+  "auditDate": "2026-11-16",
+  "auditMode": ["honest_truth", "ground_truth", "no_bias"],
+  "sessionId": "234d37fe-3ee4-4b2b-bb22-6ac68dd9c18d",
+  "sessionRevision": 67,
+  "repair": {
+    "field": "project.source.sampleRate",
+    "before": 48000,
+    "after": 44100,
+    "evidence": "Audio FFprobe=44100 Hz; MIDI duration=312.142743764 s; last canonical event=13767645 samples=312.191497 s at 44100 Hz.",
+    "preserved": ["note and lyric samples", "event IDs", "pitch", "lyrics", "chords", "revision"],
+    "backupFile": "%TEMP%/234d37fe-3ee4-4b2b-bb22-6ac68dd9c18d-before-samplerate-repair.json"
+  },
+  "backendImportCheck": {
+    "endpoint": "/api/analyze/reference-midi",
+    "status": 200,
+    "persistedSessionMutated": false,
+    "sourceSampleRate": 44100,
+    "sourceDurationSeconds": 314.7755,
+    "midiNotesReturned": 552,
+    "lyricWordsReturned": 559,
+    "lastMidiNoteSeconds": 312.142744
+  },
+  "capture": {
+    "method": "Live user Edge session refreshed after backend restart through CUA; screenshot visually inspected inline",
+    "viewportCssPixels": null,
+    "page": 1,
+    "pageCount": 6,
+    "pageBarRange": "1-20",
+    "screenshotFile": null,
+    "note": "The screenshot was visually inspected, but the browser tool did not expose a filesystem save path. A prior clean preview showed bars 1-22, while the refreshed live tab shows 1-20; pagination inputs/layout differences have not been reconciled."
+  },
+  "source": {
+    "audioDurationSeconds": 314.7755,
+    "audioActualSampleRate": 44100,
+    "midiDurationSeconds": 312.142743,
+    "midiTicksPerBeat": 480,
+    "midiNoteOns": 552,
+    "bpm": 84,
+    "meter": "4/4",
+    "lastCanonicalNoteEndSample": 13767645,
+    "lastCanonicalNoteEndSeconds": 312.191497,
+    "audioAfterLastNoteSeconds": 2.584003,
+    "previousFalseGapSecondsAt48000": 27.9495
+  },
+  "score": {
+    "notes": 557,
+    "lyrics": 559,
+    "renderedBars": 110,
+    "pageOneBars": 20,
+    "computedLyricFontSize": "16.25px",
+    "scoreEngravingScale": 0.9,
+    "unlinkedWords": 0,
+    "invalidNoteLinks": 0,
+    "wordsLinkedToMultipleNotes": 48,
+    "pitchChangingMultiNoteWords": 39,
+    "samePitchContiguousMultiNoteWords": 8,
+    "samePitchGapMultiNoteWords": 1,
+    "multiNoteWordsWithoutExplicitSustainFlag": 26,
+    "notesLinkedToMultipleWords": 49,
+    "maximumWordsLinkedToOneNote": 3,
+    "systemsContainingNotes": null,
+    "labelOverlapPairs": null,
+    "largestLabelOverlapCssPixels": null,
+    "primaryNoteheadBoundingBoxIntersections": null
+  },
+  "visualReview": {
+    "liveSessionReloaded": true,
+    "previewRenders": true,
+    "titleAndCreditsVisible": true,
+    "pageFooterVisible": true,
+    "notationDensity": "FAIL: note/lyric groups remain visibly dense and uneven in the inspected first page; no claim of polished engraving",
+    "barPackingConsistency": "UNKNOWN: refreshed user tab shows 20 bars on page 1, while the earlier clean preview showed 22; viewport/layout inputs for the two captures have not been reconciled"
+  },
+  "browserErrors": null,
+  "unresolved": [
+    "117-bar arrangement reference versus 110-bar score endpoint",
+    "2.584003-second audio tail after the last score event is not classified",
+    "Many-to-many lyric-to-note semantics require cross-modal review",
+    "Fresh label-overlap and notehead-collision measurements",
+    "Why page 1 packing differs between clean preview (22 bars) and refreshed live tab (20 bars)",
+    "Preview versus PDF parity"
+  ],
+  "acceptance": "FAIL: sample-rate mismatch repaired; notation polish and bar-count reconciliation remain open."
+}

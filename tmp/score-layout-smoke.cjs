@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const context={window:{}};
+vm.runInNewContext(fs.readFileSync('assets/js/score-layout-engine.js','utf8'),context);
+const E=context.window.ScoreLayoutEngine;
+const slots=E.allocateMeasureSlots({left:100,right:500,minimumWidths:[72,32,72],weights:[2,0,1]});
+assert.equal(slots.length,3);
+assert.equal(Math.round(slots[1].width),32);
+assert.ok(Math.abs(slots.at(-1).right-500)<1e-8);
+assert.equal(E.measureIndexAtX(slots,slots[0].left+1),0);
+assert.equal(E.measureIndexAtX(slots,slots[1].left+1),1);
+const map=E.measureAnchors({startSample:0,endSample:1000,left:0,right:200,markers:[{sample:100,width:14},{sample:800,width:14}],edge:8,gap:2,voiceIntervals:[{startSample:0,endSample:300},{startSample:700,endSample:1000}]});
+const end=map.anchors.find(x=>x.sample===1000),quietStart=map.anchors.find(x=>x.sample===300),quietEnd=map.anchors.find(x=>x.sample===700);
+assert.equal(end.x,200);
+assert.ok(quietEnd.x-quietStart.x<80,`silent span should be compressed; got ${quietEnd.x-quietStart.x}`);
+assert.ok(map.anchors.every((item,index)=>index===0||item.x>=map.anchors[index-1].x));
+console.log(JSON.stringify({slotWidths:slots.map(s=>+s.width.toFixed(2)),silentWidth:+(quietEnd.x-quietStart.x).toFixed(2),endX:end.x}));

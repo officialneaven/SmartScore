@@ -333,3 +333,214 @@ def transcribe_audio(
     return get_engine().transcribe(
         audio_path, max_seconds=max_seconds, preset=preset, melody_only=melody_only
     )
+
+
+# ---------------------------------------------------------------------------
+# Khối B — SheetSage2 chunking để vượt quá giới hạn token (V5.4)
+# ---------------------------------------------------------------------------
+
+import soundfile as sf  # noqa: E402
+
+
+def _merge_melody_notes(
+    notes: list[dict], boundary_tolerance_seconds: float = 0.05, sample_rate: int = 24000
+) -> list[dict]:
+    """Gộp danh sách nốt từ nhiều chunk, loại trùng tại ranh giới.
+
+    Hai nốt được coi là trùng nếu khoảng cách startSample < boundary_tolerance_seconds
+    và cùng midi. Giữ nốt có confidence cao hơn.
+    """
+    if not notes:
+        return []
+    tol_samples = int(round(boundary_tolerance_seconds * sample_rate))
+    sorted_notes = sorted(notes, key=lambda n: (int(n.get("startSample", 0)), int(n.get("midi", 0))))
+    merged: list[dict] = []
+    for note in sorted_notes:
+        if merged:
+            last = merged[-1]
+            if (
+                abs(int(note.get("startSample", 0)) - int(last.get("startSample", 0))) <= tol_samples
+                and int(note.get("midi", 0)) == int(last.get("midi", 0))
+            ):
+                if float(note.get("confidence", 0.0)) > float(last.get("confidence", 0.0)):
+                    merged[-1] = note
+                merged[-1]["endSample"] = max(int(last.get("endSample", 0)), int(note.get("endSample", 0)))
+                continue
+        merged.append(dict(note))
+    return merged
+
+
+def transcribe_with_chunking(
+    audio_path: str | Path,
+    *,
+    chunk_seconds: float = 15.0,
+    overlap_seconds: float = 2.0,
+    retry_seconds: float = 7.5,
+    max_seconds: Optional[float] = None,
+    preset: str = "default",
+    melody_only: bool = False,
+) -> SheetSage2Response:
+    """Transcribe audio bằng SheetSage2 với cơ chế chunking để tránh token-limit."""
+    audio_path = Path(audio_path)
+    info = sf.info(str(audio_path))
+    sample_rate = int(info.samplerate)
+    total_frames = int(info.frames)
+    duration = total_frames / sample_rate
+    if max_seconds is not None:
+        duration = min(duration, max_seconds)
+        total_frames = int(duration * sample_rate)
+    chunk_frames = int(round(chunk_seconds * sample_rate))
+    retry_frames = int(round(retry_seconds * sample_rate))
+    all_notes: list[dict] = []
+    all_chords: list[dict] = []
+    all_keys: list[dict] = []
+    all_beats: list[dict] = []
+    warnings: list[str] = []
+    elapsed_total = 0.0
+    start_frame = 0
+    while start_frame < total_frames:
+        end_frame = min(start_frame + chunk_frames, total_frames)
+        chunk_path = audio_path.with_name(f".chunk_{start_frame}_{end_frame}.wav")
+        try:
+            data, _sr = sf.read(str(audio_path), frames=end_frame - start_frame, start=start_frame)
+            if data.ndim > 1:
+                data = data.mean(axis=1)
+            sf.write(str(chunk_path), data, sample_rate)
+        except Exception as exc:
+            warnings.append(f"Không thể đọc chunk {start_frame}-{end_frame}: {exc}")
+            start_frame = end_frame
+            continue
+        try:
+            import time as _time
+            t0 = _time.time()
+            response = get_engine().transcribe(chunk_path, max_seconds=None, preset=preset, melody_only=melody_only)
+            elapsed_total += _time.time() - t0
+        except RuntimeError as exc:
+            msg = str(exc)
+            if "token" in msg.lower() or "limit" in msg.lower():
+                sub_frame = start_frame
+                while sub_frame < end_frame:
+                    sub_end = min(sub_frame + retry_frames, end_frame)
+                    sub_path = audio_path.with_name(f".retry_{sub_frame}_{sub_end}.wav")
+                    try:
+                        sdata, _ = sf.read(str(audio_path), frames=sub_end - sub_frame, start=sub_frame)
+                        if sdata.ndim > 1:
+                            sdata = sdata.mean(axis=1)
+                        sf.write(str(sub_path), sdata, sample_rate)
+                        t0 = _time.time()
+                        sub_resp = get_engine().transcribe(sub_path, max_seconds=None, preset=preset, melody_only=melody_only)
+                        elapsed_total += _time.time() - t0
+                        all_notes.extend([n.model_dump() for n in sub_resp.melody_notes])
+                        all_chords.extend([c.model_dump() for c in sub_resp.chord_changes])
+                        all_keys.extend([k.model_dump() for k in sub_resp.key_changes])
+                        all_beats.extend([b.model_dump() for b in sub_resp.beats])
+                        warnings.extend(sub_resp.warnings)
+                    except Exception as sub_exc:
+                        warnings.append(f"Sub-chunk {sub_frame}-{sub_end} thất bại: {sub_exc}")
+                    finally:
+                        try:
+                            sub_path.unlink(missing_ok=True)
+                        except OSError:
+                            pass
+                    sub_frame = sub_end
+            else:
+                warnings.append(f"Chunk {start_frame}-{end_frame} thất bại: {msg}")
+        else:
+            all_notes.extend([n.model_dump() for n in response.melody_notes])
+            all_chords.extend([c.model_dump() for c in response.chord_changes])
+            all_keys.extend([k.model_dump() for k in response.key_changes])
+            all_beats.extend([b.model_dump() for b in response.beats])
+            warnings.extend(response.warnings)
+        finally:
+            try:
+                chunk_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+        start_frame = end_frame
+
+    merged_notes = _merge_melody_notes(all_notes, sample_rate=sample_rate)
+
+    def _rebuild_notes(raw: list[dict]) -> list:
+        from schemas import SheetSage2Note
+
+        return [
+            SheetSage2Note(
+                startSample=int(n.get("startSample", 0)),
+                endSample=int(n.get("endSample", 0)),
+                midi=int(n.get("midi", 0)),
+                track=int(n.get("track", 0)),
+                source=str(n.get("source", "vocal")),
+                confidence=float(n.get("confidence", 1.0)),
+            )
+            for n in raw
+        ]
+
+    def _rebuild_chords(raw: list[dict]) -> list:
+        from schemas import SheetSage2Chord
+
+        return [
+            SheetSage2Chord(
+                startSample=int(c.get("startSample", 0)),
+                symbol=str(c.get("symbol", "")),
+                key=str(c.get("key", "")),
+            )
+            for c in raw
+        ]
+
+    def _rebuild_keys(raw: list[dict]) -> list:
+        from schemas import SheetSage2Key
+
+        return [
+            SheetSage2Key(startSample=int(k.get("startSample", 0)), key=str(k.get("key", "C")))
+            for k in raw
+        ]
+
+    bpm = 120.0
+    beat_times = [b.get("time", 0.0) for b in all_beats if isinstance(b, dict)]
+    if len(beat_times) >= 2:
+        import numpy as _np
+
+        intervals = _np.diff(sorted(beat_times))
+        intervals = intervals[intervals > 0]
+        if len(intervals):
+            median_iv = float(_np.median(intervals))
+            bpm = 60.0 / median_iv if median_iv > 0 else 120.0
+
+    meter = "4/4"
+    key = "C"
+    if all_keys and isinstance(all_keys[0], dict):
+        key = str(all_keys[0].get("key", "C"))
+    if all_beats and isinstance(all_beats[0], dict):
+        m = all_beats[0].get("meter", [4, 4])
+        if isinstance(m, (list, tuple)) and len(m) == 2:
+            meter = f"{int(m[0])}/{int(m[1])}"
+
+    from schemas import SheetSage2Response
+
+    return SheetSage2Response(
+        schema_version="5.4",
+        engine="SheetSage2 (MERT-v2-FullSong, chunked)",
+        source_name=audio_path.name,
+        duration_seconds=duration,
+        sample_rate=sample_rate,
+        bpm=round(bpm, 2),
+        bpm_confidence=0.5,
+        meter=meter,
+        key=key,
+        melody_notes=_rebuild_notes(merged_notes),
+        chord_changes=_rebuild_chords(all_chords),
+        key_changes=_rebuild_keys(all_keys),
+        structure_sections=[],
+        beats=[],
+        abc="",
+        midi=b"",
+        playback={},
+        events=[],
+        vocal_note_count=sum(1 for n in merged_notes if int(n.get("track", 0)) == 0),
+        instrumental_note_count=sum(1 for n in merged_notes if int(n.get("track", 0)) == 1),
+        elapsed_seconds=round(elapsed_total, 2),
+        warnings=warnings,
+        engine_note=(
+            "SheetSage2 transcription ran 100% locally with chunking. Audio never leaves this machine."
+        ),
+    )

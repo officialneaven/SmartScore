@@ -1,0 +1,69 @@
+% THIS FILE WAS AUTOMATICALLY GENERATED -- DO NOT EDIT
+
+%%AutoEnc_ohod5zhlvcpbthcgugeaaakrmd
+% Encoding created by otftotfm on Tue Nov 11 14:01:22 2025
+% Command line follows encoding
+/AutoEnc_ohod5zhlvcpbthcgugeaaakrmd [
+%00
+  /.notdef /Euro /.notdef /.notdef /fraction /dotaccent.smcp /hungarumlaut.smcp /ogonek.smcp
+  /.notdef /.notdef /.notdef /.notdef /.notdef /.notdef /.notdef /.notdef
+%10
+  /dotlessi /uni0237 /grave.smcp /acute.smcp /caron.smcp /breve.smcp /macron.smcp /ring.smcp
+  /cedilla.smcp /.notdef /ae.smcp /oe.smcp /oslash.smcp /AE /OE /Oslash
+%20
+  /space /exclam /quotedbl /numbersign /dollar /percent /ampersand /quoteright
+  /parenleft /parenright /asterisk /plus /comma /hyphen /period /slash
+%30
+  /zero.smcp /one.smcp /two.smcp /three.smcp /four.smcp /five.smcp /six.smcp /seven.smcp
+  /eight.smcp /nine.smcp /colon /semicolon /less /equal /greater /question
+%40
+  /at /A /B /C /D /E /F /G
+  /H /I /J /K /L /M /N /O
+%50
+  /P /Q /R /S /T /U /V /W
+  /X /Y /Z /bracketleft /backslash /bracketright /circumflex.smcp /underscore
+%60
+  /quoteleft /a.smcp /b.smcp /c.smcp /d.smcp /e.smcp /f.smcp /g.smcp
+  /h.smcp /i.smcp /j.smcp /k.smcp /l.smcp /m.smcp /n.smcp /o.smcp
+%70
+  /p.smcp /q.smcp /r.smcp /s.smcp /t.smcp /u.smcp /v.smcp /w.smcp
+  /x.smcp /y.smcp /z.smcp /braceleft /bar /braceright /tilde.smcp /dieresis.smcp
+%80
+  /Lslash /quotesingle /quotesinglbase /.notdef /quotedblbase /ellipsis /dagger /daggerdbl
+  /circumflex.smcp /perthousand /Scaron /guilsinglleft /OE /Zcaron /asciicircum /minus
+%90
+  /lslash.smcp /quoteleft /quoteright /quotedblleft /quotedblright /bullet /endash /emdash
+  /tilde.smcp /trademark /scaron.smcp /guilsinglright /oe.smcp /zcaron.smcp /asciitilde /Ydieresis
+%A0
+  /.notdef /exclamdown /cent /sterling /currency /yen /brokenbar /section
+  /dieresis.smcp /copyright /ordfeminine /guillemotleft /logicalnot /uni00AD /registered /macron.smcp
+%B0
+  /degree /plusminus /uni00B2 /uni00B3 /acute.smcp /.notdef /paragraph /periodcentered
+  /cedilla.smcp /uni00B9 /ordmasculine /guillemotright /onequarter /onehalf /threequarters /questiondown
+%C0
+  /Agrave /Aacute /Acircumflex /Atilde /Adieresis /Aring /AE /Ccedilla
+  /Egrave /Eacute /Ecircumflex /Edieresis /Igrave /Iacute /Icircumflex /Idieresis
+%D0
+  /Eth /Ntilde /Ograve /Oacute /Ocircumflex /Otilde /Odieresis /multiply
+  /Oslash /Ugrave /Uacute /Ucircumflex /Udieresis /Yacute /Thorn /.notdef
+%E0
+  /agrave.smcp /aacute.smcp /acircumflex.smcp /atilde.smcp /adieresis.smcp /aring.smcp /ae.smcp /ccedilla.smcp
+  /egrave.smcp /eacute.smcp /ecircumflex.smcp /edieresis.smcp /igrave.smcp /iacute.smcp /icircumflex.smcp /idieresis.smcp
+%F0
+  /eth.smcp /ntilde.smcp /ograve.smcp /oacute.smcp /ocircumflex.smcp /otilde.smcp /odieresis.smcp /divide
+  /oslash.smcp /ugrave.smcp /uacute.smcp /ucircumflex.smcp /udieresis.smcp /yacute.smcp /thorn.smcp /ydieresis.smcp
+] def
+% Command line: 'otftotfm --automatic --encoding=fontools_ly1
+% --tfm-directory=fonts/tfm/lcdftools/Splentinex
+% --vf-directory=fonts/vf/lcdftools/Splentinex
+% --type1-directory=fonts/type1/lcdftools/Splentinex
+% --encoding-directory=fonts/enc/dvips/Splentinex
+% --map-file=fonts/map/dvips/Splentinex/Splentinex.map --no-updmap --force
+% --coding-scheme=TEX TYPEWRITER AND WINDOWS ANSI --feature=kern
+% --feature=liga --feature=lnum --feature=pnum --feature=smcp --ligkern=f i
+% =: fi --ligkern=f l =: fl --ligkern=f f =: ff --ligkern=ff i =: ffi
+% --ligkern=ff l =: ffl --unicoding=germandbls =: SSsmall --unicoding=ff =:
+% FFsmall --unicoding=fi =: FIsmall --unicoding=ffi =: FFIsmall
+% --unicoding=fl =: FLsmall --unicoding=ffl =: FFLsmall
+% /Users/dbmiller/src/splentinex-ctan/otf/Splentinex-Regular.otf
+% Splentinex-Regular-lf-sc-ly1'

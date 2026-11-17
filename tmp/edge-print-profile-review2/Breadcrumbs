@@ -1,0 +1,98 @@
+0:00:00 Startup
+0:00:00 Microsoft.DeleteProfileHelper.CleanUpEphemeralProfiles
+0:00:00 Microsoft.DeleteProfileHelper.CleanUpDeletedProfiles
+0:00:00 Microsoft.NewBrowser_Normal
+0:00:00 Microsoft.BrowserList.AddBrowser
+0:00:00 Browser1 Insert active Tab1 at 0
+0:00:00 Tab1 AddInfobar43
+0:00:00 Tab1 FinishNav6
+0:00:00 Tab1 PageLoad
+0:00:00 Tab1 StartNav7 #typed
+0:00:00 Tab1 FinishNav7
+0:00:00 Tab1 PageLoad
+0:00:11 Microsoft.DataDeletionHelper.Begin_Synchronous
+0:00:11 Microsoft.DataDeletionHelper.Begin_Cookies
+0:00:11 Microsoft.DataDeletionHelper.Begin_CdmStorage
+0:00:11 Microsoft.DataDeletionHelper.Begin_Quota
+0:00:11 Microsoft.DataDeletionHelper.Begin_LocalStorage
+0:00:11 Microsoft.DataDeletionHelper.Begin_SessionStorage
+0:00:11 Microsoft.DataDeletionHelper.Begin_GpuCache
+0:00:11 Microsoft.DataDeletionHelper.Begin_DeviceBoundSessions
+0:00:11 Microsoft.DataDeletionHelper.End_Synchronous
+0:00:11 Microsoft.DataDeletionHelper.Begin_Synchronous
+0:00:11 Microsoft.DataDeletionHelper.Begin_Cookies
+0:00:11 Microsoft.DataDeletionHelper.Begin_CdmStorage
+0:00:11 Microsoft.DataDeletionHelper.Begin_Quota
+0:00:11 Microsoft.DataDeletionHelper.Begin_LocalStorage
+0:00:11 Microsoft.DataDeletionHelper.Begin_SessionStorage
+0:00:11 Microsoft.DataDeletionHelper.Begin_GpuCache
+0:00:11 Microsoft.DataDeletionHelper.Begin_DeviceBoundSessions
+0:00:11 Microsoft.DataDeletionHelper.End_Synchronous
+0:00:11 Microsoft.DataDeletionHelper.End_Quota
+0:00:11 Microsoft.DataDeletionHelper.End_DeviceBoundSessions
+0:00:11 Microsoft.DataDeletionHelper.End_Quota
+0:00:11 Microsoft.DataDeletionHelper.End_CdmStorage
+0:00:11 Microsoft.DataDeletionHelper.End_GpuCache
+0:00:11 Microsoft.DataDeletionHelper.End_CdmStorage
+0:00:11 Microsoft.DataDeletionHelper.End_Cookies
+0:00:11 Microsoft.DataDeletionHelper.End_Cookies
+0:00:11 Microsoft.DataDeletionHelper.End_SessionStorage
+0:00:11 Microsoft.DataDeletionHelper.End_DeviceBoundSessions
+0:00:11 Microsoft.DataDeletionHelper.End_LocalStorage
+0:00:11 Microsoft.DataDeletionHelper.End_GpuCache
+0:00:11 Microsoft.DataDeletionHelper.End_SessionStorage
+0:00:11 Microsoft.DataDeletionHelper.End_LocalStorage
+0:00:12 Browser1 Insert active Tab2 at 1
+0:00:13 Media.Hidden
+0:00:13 Microsoft.Shutdown.SetTryingToQuit_Quitting
+0:00:13 Microsoft.Shutdown.CloseAllBrowsers
+0:00:13 Microsoft.Shutdown.StartClosingBrowsers
+0:00:13 Microsoft.Shutdown.TryToCloseBrowsers
+0:00:13 Microsoft.UnloadController.HasCompletedUnloadProcessing_False
+0:00:13 Microsoft.UnloadController.TryToCloseWindow_NoTabsWithUnloadHandlers
+0:00:13 Microsoft.BrowserCloseManager.CheckWarnBeforeClosingConditions
+0:00:13 Microsoft.BrowserCloseManager.CheckWarnBeforeClosingConditions
+0:00:13 Microsoft.BrowserCloseManager.CheckForCloseWithMultipleTabs
+0:00:13 Microsoft.BrowserCloseManager.CheckWarnBeforeClosingConditions
+0:00:13 Microsoft.BrowserCloseManager.CheckForDownloadsInProgress
+0:00:13 Microsoft.BrowserCloseManager.CheckWarnBeforeClosingConditions
+0:00:13 Tab2 RenderProcessGone
+0:00:13 Tab1 RemoveInfobar43
+0:00:13 Tab1 RenderProcessGone
+0:00:13 Microsoft.Shutdown.OnShutdownStarting
+0:00:13 Microsoft.Shutdown.SetTryingToQuit_Quitting
+0:00:13 Microsoft.Shutdown.CloseBrowsers_IgnoreUnloadHandlers
+0:00:13 Microsoft.Shutdown.OnWindowClosing
+0:00:13 Microsoft.Shutdown.TabStripModel.CloseAllTabs
+0:00:13 Microsoft.Shutdown.TabStripModel.CloseTabs
+0:00:13 Microsoft.Shutdown.TabStripModel.CloseTabs_EdgeBeforeClosingAllTabs
+0:00:13 Microsoft.Shutdown.TabStripModel.InternalCloseTabsImpl
+0:00:13 Microsoft.Shutdown.TabStripModel.InternalCloseTabsImpl_TabClosable
+0:00:13 Microsoft.Shutdown.TabStripModel.InternalCloseTabsImpl_TabClosable
+0:00:13 Microsoft.Shutdown.TabStripModel.InternalCloseTabsImpl_ClosingAll
+0:00:13 Microsoft.Shutdown.TabStripModel.CloseWebContentses
+0:00:13 Microsoft.Shutdown.TabStripModel.RunUnloadListenerBeforeClosing_false
+0:00:13 Microsoft.Shutdown.TabStripModel.RunUnloadListenerBeforeClosing_false
+0:00:13 Microsoft.Shutdown.TabStripModel.InternalCloseTabsImpl_ClosedAll
+0:00:13 Microsoft.Shutdown.TabStripModel.SendDetachWebContentsNotifications
+0:00:13 Browser1 Closed 2 tabs
+0:00:13 Microsoft.Shutdown.OnWindowClosing
+0:00:13 Microsoft.Shutdown.OnWindowClosing_MaybeClearBrowsingDataOnExit
+0:00:13 Microsoft.Shutdown.OnWindowClosing_ClearBrowsingDataOnExitNotInProgress
+0:00:13 Microsoft.Shutdown.OnWindowClosingPostClearBrowsingData_NoBrowsingDataCleared
+0:00:13 Microsoft.Shutdown.OnWindowClosingPostClearBrowsingData_ShouldStartShutdown
+0:00:13 Widget Closed: BrowserWidget
+0:00:13 Microsoft.UnloadController.TabStripEmpty
+0:00:13 Microsoft.Shutdown.TabStripModel.CloseAllTabs
+0:00:13 Microsoft.Shutdown.TabStripModel.CloseTabs
+0:00:13 Microsoft.Shutdown.TabStripModel.CloseTabs_EdgeBeforeClosingAllTabs
+0:00:13 Microsoft.Shutdown.TabStripModel.InternalCloseTabsImpl
+0:00:13 Microsoft.Shutdown.TabStripModel.InternalCloseTabsImpl_NoTabsClosable
+0:00:13 Microsoft.Last_Browser_Removed
+0:00:13 Widget Closed: SigninViewControllerDelegateViews
+0:00:13 Microsoft.Shutdown.NotifyAppTerminating
+0:00:13 Microsoft.Shutdown.OnAppExiting
+0:00:13 Microsoft.Shutdown.HandleAppExitingForPlatform_Aura
+0:00:13 Microsoft.Shutdown.HandleAppExitingForPlatform_Aura.NotificationUIManager_StartShutdown
+0:00:13 Microsoft.Shutdown.HandleAppExitingForPlatform_Aura.CloseAllSecondaryWidgets
+0:00:14 Shutdown
