@@ -38,7 +38,7 @@ from urllib.parse import quote
 import numpy as np
 # NOTE (V5.4): librosa is imported lazily inside rmvpe_track()/robust_bpm()
 # so the MIDI + export endpoints work on machines without librosa installed.
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request, Body
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request, Body, Header
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -1549,8 +1549,16 @@ def delete_local_session(session_id: str):
 
 
 @app.put('/api/sessions/{session_id}/project')
-def save_local_session_project(session_id: str, project: dict = Body(...)):
-    return _session_api(lambda: session_store.save_project(session_id, project))
+def save_local_session_project(session_id: str, project: dict = Body(...),
+                               expected_revision: Optional[int] = Header(None, alias='X-Project-Revision')):
+    return _session_api(lambda: session_store.save_project(session_id, project, expected_revision))
+
+
+@app.post('/api/sessions/{session_id}/commands')
+def apply_session_command(session_id: str, payload: dict = Body(...)):
+    return _session_api(lambda: session_store.apply_command(
+        session_id, payload.get('expectedRevision'), payload.get('commandId'), payload.get('command')
+    ))
 
 
 @app.post('/api/sessions/{session_id}/inputs/{kind}')

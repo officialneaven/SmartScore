@@ -1,0 +1,20 @@
+{
+  "name": "scorelocal-quality",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "lint": "eslint --max-warnings=0 index.html \"assets/**/*.js\" \"frontend/src/**/*.{js,jsx,ts,tsx}\"",
+    "test:lint": "node --test tools/lint/*.test.mjs"
+  },
+  "engines": {
+    "node": "22.23.2"
+  },
+  "devDependencies": {
+    "@typescript-eslint/parser": "8.74.0",
+    "eslint": "9.39.5",
+    "eslint-plugin-html": "8.2.1",
+    "eslint-plugin-react-hooks": "5.2.0",
+    "globals": "17.14.0",
+    "typescript": "5.9.3"
+  }
+}

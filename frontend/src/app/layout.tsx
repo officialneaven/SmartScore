@@ -1,3 +1,6 @@
+import './globals.css';
+import Providers from './providers';
+
 export const metadata = {
   title: 'ScoreLocal V5.4',
   description: 'Local-first vocal transcription & sheet music workstation',
@@ -10,7 +13,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="vi">
-      <body>{children}</body>
+      <body><Providers>{children}</Providers></body>
     </html>
   );
 }

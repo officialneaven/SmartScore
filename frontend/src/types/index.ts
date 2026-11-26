@@ -58,6 +58,7 @@ export interface Session {
   id: string;
   name: string;
   projectTitle?: string;
+  noteCount?: number;
   updatedAt?: string;
 }
 

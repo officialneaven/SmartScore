@@ -35,8 +35,6 @@ SHEETSAGE2_DIR = Path(os.environ.get("SHEETSAGE2_DIR", r"E:\Work Hold\KiAm\Sheet
 if str(SHEETSAGE2_DIR) not in sys.path:
     sys.path.insert(0, str(SHEETSAGE2_DIR))
 
-import torch
-
 from schemas import (
     NoteEvent, SheetSage2Note, SheetSage2Chord, SheetSage2Key,
     SheetSage2Structure, SheetSage2Beat, SheetSage2Response,
@@ -339,7 +337,6 @@ def transcribe_audio(
 # Khối B — SheetSage2 chunking để vượt quá giới hạn token (V5.4)
 # ---------------------------------------------------------------------------
 
-import soundfile as sf  # noqa: E402
 
 
 def _merge_melody_notes(
@@ -382,6 +379,8 @@ def transcribe_with_chunking(
 ) -> SheetSage2Response:
     """Transcribe audio bằng SheetSage2 với cơ chế chunking để tránh token-limit."""
     audio_path = Path(audio_path)
+    import soundfile as sf
+
     info = sf.info(str(audio_path))
     sample_rate = int(info.samplerate)
     total_frames = int(info.frames)

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -156,6 +157,12 @@ class LocalSessionStore:
                 updated_at TEXT NOT NULL,
                 project_title TEXT NOT NULL DEFAULT '',
                 project_json TEXT
+            );
+            CREATE TABLE IF NOT EXISTS project_commands (
+                command_id TEXT PRIMARY KEY,
+                request_digest TEXT NOT NULL,
+                revision INTEGER NOT NULL,
+                result_json TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS session_inputs (
                 kind TEXT PRIMARY KEY CHECK(kind IN ('audio', 'midi', 'lyrics', 'source_audio', 'accompaniment', 'harmonic_instruments', 'chord_candidate')),
@@ -488,9 +495,11 @@ class LocalSessionStore:
         except SessionStoreError:
             return
         with closing(self._connect(db_path)) as conn:
-            row = conn.execute("SELECT project_json FROM session_info WHERE session_id = ?", (session_id,)).fetchone()
-        if row and row["project_json"]:
-            self._atomic_text(db_path.parent / self.PROJECT_FILENAME, row["project_json"] + "\n")
+            with conn:
+                conn.execute("BEGIN IMMEDIATE")
+                row = conn.execute("SELECT project_json FROM session_info WHERE session_id = ?", (session_id,)).fetchone()
+                if row and row["project_json"]:
+                    self._atomic_text(db_path.parent / self.PROJECT_FILENAME, row["project_json"] + "\n")
 
     def _find_without_sync(self, session_id: str) -> tuple[Path, sqlite3.Row]:
         sid = self.validate_session_id(session_id)
@@ -787,7 +796,141 @@ class LocalSessionStore:
                 path.unlink()
         self._write_portable_metadata(session_id)
 
-    def save_project(self, session_id: str, project: dict[str, Any]) -> dict[str, Any]:
+    def apply_command(self, session_id: str, expected_revision: int,
+                      command_id: str, command: dict[str, Any]) -> dict[str, Any]:
+        """Commit a note edit and its retry result in one serialized transaction."""
+        if not isinstance(command_id, str) or not 1 <= len(command_id) <= 128:
+            raise SessionStoreError("commandId must be a nonempty string up to 128 characters", 422)
+        if type(expected_revision) is not int or expected_revision < 0:
+            raise SessionStoreError("expectedRevision must be a nonnegative integer", 422)
+        if not isinstance(command, dict):
+            raise SessionStoreError("command must be an object", 422)
+        digest = hashlib.sha256(json.dumps(
+            {"expectedRevision": expected_revision, "command": command},
+            sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+        db_path, _ = self._find(session_id)
+        with closing(self._connect(db_path)) as conn:
+            with conn:
+                conn.execute("BEGIN IMMEDIATE")
+                previous = conn.execute("SELECT * FROM project_commands WHERE command_id = ?",
+                                        (command_id,)).fetchone()
+                if previous:
+                    if previous["request_digest"] != digest:
+                        raise SessionStoreError("commandId was already used for another request", 409)
+                    result = json.loads(previous["result_json"])
+                else:
+                    row = conn.execute("SELECT project_json FROM session_info WHERE session_id = ?",
+                                       (session_id,)).fetchone()
+                    if not row:
+                        raise SessionStoreError("Session does not exist", 404)
+                    project = json.loads(row["project_json"]) if row["project_json"] else {}
+                    revision = int(project.get("revision") or 0)
+                    if revision != expected_revision:
+                        raise SessionStoreError("Project revision changed; reload before editing", 409)
+                    if command.get("type") == "replace_project":
+                        project = self._validate_editor_snapshot(project, command.get("payload"))
+                    else:
+                        self._apply_note_update(project, command)
+                    project["revision"] = revision + 1
+                    project["updatedAt"] = self._now()
+                    project = prepare_project_for_storage(project, session_id)
+                    result = {"id": session_id, "commandId": command_id,
+                              "revision": project["revision"], "project": project, "saved": True}
+                    conn.execute("UPDATE session_info SET project_json = ?, project_title = ?, updated_at = ? WHERE session_id = ?",
+                                 (json.dumps(project, ensure_ascii=False), (project.get("project") or {}).get("title", ""), project["updatedAt"], session_id))
+                    conn.execute("INSERT INTO project_commands VALUES (?,?,?,?)",
+                                 (command_id, digest, project["revision"], json.dumps(result, ensure_ascii=False)))
+            # Serialize mirror writes and read the latest committed revision.
+            # A retry also repairs a mirror that failed after a successful commit.
+            try:
+                with conn:
+                    conn.execute("BEGIN IMMEDIATE")
+                    current = conn.execute("SELECT project_json FROM session_info WHERE session_id = ?",
+                                           (session_id,)).fetchone()
+                    self._atomic_text(db_path.parent / self.PROJECT_FILENAME, current[0] + "\n")
+                    snapshot = json.loads(current[0])
+                    lyrics = snapshot.get("lyricsDraft", snapshot.get("lyricsText"))
+                    if isinstance(lyrics, str):
+                        relative = self._input_path("lyrics", "source.md")
+                        destination = db_path.parent / relative
+                        self._atomic_text(destination, lyrics)
+                        data = lyrics.encode("utf-8")
+                        conn.execute("INSERT INTO session_inputs(kind, original_name, relative_path, mime_type, size_bytes, sha256, file_mtime_ns, updated_at) "
+                                     "VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(kind) DO UPDATE SET "
+                                     "relative_path=excluded.relative_path, mime_type=excluded.mime_type, size_bytes=excluded.size_bytes, "
+                                     "sha256=excluded.sha256, file_mtime_ns=excluded.file_mtime_ns, updated_at=excluded.updated_at",
+                                     ("lyrics", "source lyrics", relative.as_posix(), "text/markdown; charset=utf-8", len(data),
+                                      hashlib.sha256(data).hexdigest(), destination.stat().st_mtime_ns, self._now()))
+                self._write_portable_metadata(session_id)
+            except OSError:
+                result["mirrorPending"] = True
+        return result
+
+    @staticmethod
+    def _validate_editor_snapshot(current: dict[str, Any], candidate: Any) -> dict[str, Any]:
+        """Compatibility command for the existing editor; the server owns revision/projections."""
+        if not isinstance(candidate, dict) or not isinstance(candidate.get("notes"), list):
+            raise SessionStoreError("Project must contain a notes array", 422)
+        source, old_source = candidate.get("source") or {}, current.get("source") or {}
+        for key in ("sha256", "sampleRate", "duration"):
+            old = old_source.get(key)
+            if old and source.get(key) != old:
+                raise SessionStoreError(f"Source audio {key} is immutable", 422)
+        rate, duration = source.get("sampleRate", 0), source.get("duration", 0)
+        if not all(type(v) in (int, float) and math.isfinite(v) and v > 0 for v in (rate, duration)):
+            raise SessionStoreError("Project requires valid source audio timing", 422)
+        ids = set()
+        for note in candidate["notes"]:
+            if not isinstance(note, dict) or not isinstance(note.get("id"), str) or not note["id"] or note["id"] in ids:
+                raise SessionStoreError("Note IDs must be unique nonempty strings", 422)
+            ids.add(note["id"])
+            if any(type(note.get(k)) is not int for k in ("midi", "startSample", "endSample")):
+                raise SessionStoreError("Note values must be integers", 422)
+            if not 0 <= note["midi"] <= 127 or not 0 <= note["startSample"] < note["endSample"] <= round(rate * duration):
+                raise SessionStoreError("Note must fit within source audio and MIDI range", 422)
+        words = (candidate.get("lyricsDocument") or {}).get("syllables", [])
+        word_ids = set()
+        for word in words:
+            if not isinstance(word, dict) or not isinstance(word.get("id"), str) or not word["id"] or word["id"] in word_ids:
+                raise SessionStoreError("Word IDs must be unique nonempty strings", 422)
+            word_ids.add(word["id"])
+            links = word.get("attachedNoteIds", [])
+            if not isinstance(links, list) or any(not isinstance(link, str) or link not in ids for link in links):
+                raise SessionStoreError("Word refers to a missing note", 422)
+        return json.loads(json.dumps(candidate))
+
+    @staticmethod
+    def _apply_note_update(project: dict[str, Any], command: dict[str, Any]) -> None:
+        if command.get("type") != "update_note":
+            raise SessionStoreError("Unsupported command type", 422)
+        payload = command.get("payload")
+        if not isinstance(payload, dict):
+            raise SessionStoreError("payload must be an object", 422)
+        changes = payload.get("changes")
+        if not isinstance(changes, dict) or not changes or set(changes) - {"midi", "startSample", "endSample"}:
+            raise SessionStoreError("changes must contain midi, startSample or endSample", 422)
+        note = next((item for item in project.get("notes", []) if item.get("id") == payload.get("noteId")), None)
+        if note is None:
+            raise SessionStoreError("Note does not exist", 404)
+        if any(type(value) is not int for value in changes.values()):
+            raise SessionStoreError("Note values must be integers", 422)
+        candidate = {**note, **changes}
+        source = project.get("source") or {}
+        rate, duration = source.get("sampleRate", 0), source.get("duration", 0)
+        if not all(isinstance(value, (int, float)) and math.isfinite(value) and value > 0
+                   for value in (rate, duration)):
+            raise SessionStoreError("Project requires valid audio sample rate and duration", 422)
+        if not 0 <= candidate.get("midi", -1) <= 127:
+            raise SessionStoreError("MIDI pitch must be between 0 and 127", 422)
+        if not 0 <= candidate.get("startSample", -1) < candidate.get("endSample", -1) <= round(rate * duration):
+            raise SessionStoreError("Note must fit within source audio", 422)
+        note.update(changes)
+        note["source"] = "USER_EDIT"
+
+    def save_project(self, session_id: str, project: dict[str, Any],
+                     expected_revision: int | None = None) -> dict[str, Any]:
+        if expected_revision is not None and (type(expected_revision) is not int or expected_revision < 0):
+            raise SessionStoreError("expectedRevision must be a nonnegative integer", 422)
         db_path, _ = self._find(session_id)
         now = self._now()
         project_copy = prepare_project_for_storage(project, session_id)
@@ -796,6 +939,16 @@ class LocalSessionStore:
         lyrics = project_copy.get("lyricsText")
         lyrics_digest = hashlib.sha256(lyrics.encode("utf-8")).hexdigest() if isinstance(lyrics, str) else None
         with closing(self._connect(db_path)) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            requires_base_revision = bool(conn.execute("SELECT 1 FROM project_commands LIMIT 1").fetchone())
+            if requires_base_revision or expected_revision is not None:
+                current_row = conn.execute("SELECT project_json FROM session_info WHERE session_id = ?",
+                                           (session_id,)).fetchone()
+                current = json.loads(current_row[0])
+                current_revision = int(current.get("revision") or 0)
+                if project_copy != current and (expected_revision != current_revision
+                                                or project_copy.get("revision") != current_revision + 1):
+                    raise SessionStoreError("Project revision changed; reload before saving", 409)
             lyrics_changed = False
             if lyrics_digest is not None:
                 asset = conn.execute(

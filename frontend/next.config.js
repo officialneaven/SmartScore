@@ -1,3 +1,5 @@
+const backend = process.env.SCORELOCAL_BACKEND_URL || 'http://127.0.0.1:8765';
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -5,7 +7,15 @@ const nextConfig = {
     return [
       {
         source: '/api/:path*',
-        destination: 'http://127.0.0.1:8000/api/:path*',
+        destination: `${backend}/api/:path*`,
+      },
+      {
+        source: '/workstation',
+        destination: `${backend}/`,
+      },
+      {
+        source: '/static/assets/:path*',
+        destination: `${backend}/static/assets/:path*`,
       },
     ];
   },

@@ -1,12 +1,12 @@
+'use client';
+
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Badge } from '@/components/denoise/Badge';
-import { Button } from '@/components/denoise/Button';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Tổng quan', icon: '📊' },
   { href: '/sessions', label: 'Phiên làm việc', icon: '📁' },
-  { href: '/editor', label: 'Trình soạn nhạc', icon: '🎼' },
 ];
 
 export default function Sidebar() {
@@ -22,7 +22,7 @@ export default function Sidebar() {
       </div>
       <nav className="flex-1 px-4 py-4 space-y-1">
         {NAV_ITEMS.map((item) => {
-          const isActive = pathname === item.href;
+          const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
           return (
             <Link
               key={item.href}
@@ -39,11 +39,6 @@ export default function Sidebar() {
           );
         })}
       </nav>
-      <div className="p-4 border-t border-[#e2e8f0]">
-        <Button variant="outline" size="sm" className="w-full">
-          Tạo phiên mới
-        </Button>
-      </div>
     </aside>
   );
 }

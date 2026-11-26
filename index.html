@@ -94,6 +94,11 @@ body,.app{background:var(--bg);color:var(--ink)}
 .context .btn.primary,.edit-popup .btn.primary{background:#0e806a;border-color:#0e806a;color:white}
 .pager{margin:0 auto 10px}
 @media(min-width:701px) and (max-width:900px){.workspace{grid-template-columns:210px minmax(0,1fr)}.sidebar.right{display:none}.transport{grid-template-columns:210px minmax(0,1fr) 170px}.transport-timeline{grid-template-columns:auto 54px minmax(120px,1fr) 54px}}
+@media print {
+ body[data-session-screen="detail"] #printPages .paper{padding:12px 19px 8px!important;display:flex!important;flex-direction:column!important;}
+ body[data-session-screen="detail"] #printPages .paper-head{flex:none;padding:0 0 12px!important;border:0!important;}
+ body[data-session-screen="detail"] #printPages .paper svg{min-height:0!important;flex:0 1 auto;overflow:hidden!important;}
+}
 </style><style>
 .section-boundary{stroke:#557db8;stroke-width:1.1;stroke-dasharray:3 3;pointer-events:none;opacity:.7}.section-mark{font-size:10px;fill:#52627a;font-weight:700;cursor:grab;paint-order:stroke;stroke:#f1f2f4;stroke-width:3px}.section-mark:hover{fill:var(--accent)}.melisma-slur,.melisma-tie{fill:none;stroke:#17191d;stroke-width:1.2;pointer-events:none}.lyric-extender{stroke:#7b8490;stroke-width:1;stroke-dasharray:2 1.5;pointer-events:none;opacity:.9}
 </style><style>
@@ -593,7 +598,7 @@ body[data-session-screen="detail"] .paper-head .title{font-size:25px;line-height
 body[data-session-screen="detail"] .song-subtitle:empty,body[data-session-screen="detail"] .song-credits:empty{display:none}
 body[data-session-screen="detail"] #scoreSvg{display:block;width:100%;height:auto;min-height:0;overflow:visible}
 body[data-session-screen="detail"] .page-foot{display:none}
-body[data-session-screen="detail"] .a4-page-surface{fill:#fff;stroke:#cbd5e1;stroke-width:.8;filter:drop-shadow(0 2px 5px rgba(15,23,42,.14));pointer-events:none}
+body[data-session-screen="detail"] .a4-page-surface{fill:#fff;stroke:none;filter:none;pointer-events:none}
 body[data-session-screen="detail"] .a4-page-separator{fill:#dce2e9;pointer-events:none}
 body[data-session-screen="detail"] .a4-page-footer-rule{stroke:#cbd5e1;stroke-width:.8;pointer-events:none}
 body[data-session-screen="detail"] .a4-page-footer-title,body[data-session-screen="detail"] .a4-page-footer-number{fill:#64748b;font-family:var(--score-text-font);font-size:11px;pointer-events:none}
@@ -813,7 +818,7 @@ body[data-main-view="transcription"] #audioFlowPage{display:none!important}
 .manual-tie{fill:none;stroke:#20252d;stroke-width:1.25;pointer-events:none}.manual-tie.active{stroke:#14b8cf;stroke-width:1.8}
 .audio-flow-events{position:absolute;inset:0;pointer-events:none}.audio-flow-chip{position:absolute;z-index:2;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:34px;height:27px;padding:4px 8px;border:1px solid #344b65;border-radius:7px;background:#18253a;color:#d8e4f2;font:600 10px/1.1 inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:grab;user-select:none;touch-action:none;pointer-events:auto}.audio-flow-chip:hover{border-color:#26bed0;background:#122f40;color:#f0fdff}.audio-flow-chip.selected{border-color:#22d3ee;background:#0d4856;color:#dffaff;box-shadow:0 0 0 2px #22d3ee27}.audio-flow-chip small{font-size:8px;color:#89a1b9;font-weight:550}.audio-flow-chip.word-chip{background:#172338;border-color:#3b4a62;color:#e5eaf1}.audio-flow-chip.word-chip.selected{background:#0d4856;border-color:#22d3ee;color:#effcff}.audio-flow-chip.unplaced{border-style:dashed;opacity:.76}.audio-flow-playhead{position:absolute;z-index:7;top:0;bottom:0;width:1px;background:#22d3ee;box-shadow:0 0 6px #22d3ee;pointer-events:none}.audio-flow-ruler{height:32px!important;background:#0c1626}.audio-flow-ruler .audio-flow-lane-label{background:#0c1626}.audio-bar-mark{position:absolute;top:0;bottom:0;width:1px;background:#2b4059;pointer-events:none}.audio-bar-mark.major{background:#55718f}.audio-bar-mark span{position:absolute;top:4px;left:4px;color:#adbed1;font-size:9px;font-variant-numeric:tabular-nums}
 .audio-roll-lane{height:278px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#354b64 #0b1524}.audio-roll-content{position:relative;background-color:#09121f;background-image:linear-gradient(to bottom,transparent 17px,#24364d 18px),linear-gradient(90deg,#263b5322 1px,transparent 1px);background-size:100% 18px,var(--beat-px,48px) 100%;}
-.audio-roll-content:before{content:"";position:absolute;inset:0 auto 0 0;width:86px;z-index:1;background:#0b1525;border-right:1px solid #263b53;pointer-events:none}.audio-roll-note{position:absolute;z-index:3;height:13px;min-width:5px;border:1px solid #15869a;border-radius:4px;background:#0b7288;box-shadow:inset 0 -2px 0 #22d3ee50;cursor:grab;touch-action:none}.audio-roll-note:hover,.audio-roll-note.selected{z-index:5;border-color:#8df4ff;background:#16a5b7;box-shadow:0 0 0 2px #22d3ee30}.audio-roll-note.selected:after{content:"";position:absolute;right:-4px;top:-3px;bottom:-3px;width:6px;border-radius:4px;background:#c4fbff;cursor:ew-resize}.audio-roll-note.dragging{opacity:.72;z-index:10}.audio-roll-note.tie-start:before{content:"";position:absolute;right:-18px;top:7px;width:20px;height:8px;border-bottom:1px solid #83eaf5;border-radius:50%;pointer-events:none}.audio-pitch-label{position:sticky;left:0;z-index:2;display:flex;align-items:center;width:82px;height:18px;padding-left:10px;background:#0b1525;color:#8fa5bd;font-size:9px;font-variant-numeric:tabular-nums;pointer-events:none}.audio-pitch-label.c-note{color:#d2e7f3;font-weight:700}
+.audio-roll-content:before{content:"";position:absolute;inset:0 auto 0 0;width:86px;z-index:1;background:#0b1525;border-right:1px solid #263b53;pointer-events:none}.audio-roll-note{position:absolute;z-index:3;height:13px;min-width:5px;border:1px solid #15869a;border-radius:4px;background:#0b7288;box-shadow:inset 0 -2px 0 #22d3ee50;cursor:grab;touch-action:none}.audio-roll-note:hover,.audio-roll-note.selected{z-index:5;border-color:#8df4ff;background:#16a5b7;box-shadow:0 0 0 2px #22d3ee30}.audio-roll-note.selected:after{content:"";position:absolute;right:-4px;top:-3px;bottom:-3px;width:6px;border-radius:4px;background:#c4fbff;cursor:ew-resize}.audio-roll-note.dragging{opacity:.72;z-index:10}.audio-roll-note.tie-start:before{content:"";position:absolute;right:-18px;top:7px;width:20px;height:8px;border-bottom:1px solid #83eaf5;border-radius:50%;pointer-events:none}.audio-pitch-label{position:absolute;left:0;z-index:2;display:flex;align-items:center;width:82px;height:18px;padding-left:10px;background:#0b1525;color:#8fa5bd;font-size:9px;font-variant-numeric:tabular-nums;pointer-events:none}.audio-pitch-label.c-note{color:#d2e7f3;font-weight:700}
 .audio-roll-inspector{display:flex;align-items:center;gap:7px;min-height:39px;padding:5px 8px;border-top:1px solid #20334b;background:#0a1322}.audio-roll-inspector strong{min-width:95px;color:#dce9f5;font-size:10px}.audio-roll-inspector span{margin-right:auto;color:#8197af;font-size:9px}.audio-note-kind{height:26px;padding:0 9px;border:1px solid #30435b;border-radius:6px;background:#111c2d;color:#a9bbcf;font-size:9px;cursor:pointer}.audio-note-kind[aria-pressed="true"]{border-color:#148ea0;background:#0c3e4a;color:#dffbff}.audio-note-kind:disabled{opacity:.35;cursor:not-allowed}
 .audio-wave-lane{background:#080f1b}.audio-wave-content{height:142px!important;background:#080f1b}.audio-wave-content canvas{display:block;height:142px}.audio-flow-seek-hint{position:absolute;right:12px;top:8px;color:#7890aa;font-size:9px;pointer-events:none}.audio-flow-status{margin-top:8px;color:#71869f;font-size:9px;text-align:right}
 @media(max-width:900px){.audio-flow-page{padding:9px}.audio-flow-head{align-items:flex-start;flex-direction:column}.audio-flow-tools{margin:0;flex-wrap:wrap}.audio-flow-note{font-size:9px}.audio-roll-lane{height:250px}.audio-flow-lane-label{width:74px}.audio-roll-content:before{width:74px}.audio-pitch-label{width:70px;padding-left:8px}}
@@ -1033,7 +1038,7 @@ body[data-session-screen="detail"] #projectPanelLyrics .lyrics-nav{max-height:no
   </div>
 </dialog>
 <div class="toast" id="toast"></div><audio id="audio" preload="metadata"></audio>
-<script src="static/assets/js/score-layout-engine.js?v=20261116-layout-anchor"></script><script>
+<script src="static/assets/js/project-commands.js"></script><script src="static/assets/js/score-layout-engine.js?v=20261116-layout-anchor"></script><script>
 (() => {
 'use strict';
 const apiPrefix=new URLSearchParams(location.search).get('api_prefix')||'';
@@ -1208,7 +1213,7 @@ function validateRefinedCandidate(project,{allowLyricsOnly=false,midiGuide=false
   return{ok:errors.length===0,errors,words:spoken.length,notes:notes.length,matchedWords:spoken.filter(s=>(s.attachedNoteIds||[]).some(id=>ownerCount.has(id))).length};
 }
 async function promoteRefinedCandidate(candidate,{label,baseRevision,baseLyrics,midiGuide=false,allowLyricsOnly=false}={}){
-  const validation=validateRefinedCandidate(candidate,{midiGuide,allowLyricsOnly});
+  delete candidate.lyricsDraft;const validation=validateRefinedCandidate(candidate,{midiGuide,allowLyricsOnly});
   if(!validation.ok)return{ok:false,validation};
   if((state.project?.revision||0)!==baseRevision||String($('#lyricsInput').value||'')!==String(baseLyrics||''))return{ok:false,stale:true,validation};
   const previous=state.project,previousHistory=state.history.slice(),previousFuture=state.future.slice();
@@ -1231,8 +1236,22 @@ function undo(){if(!state.history.length||!state.project)return;state.future.pus
 function redo(){if(!state.future.length||!state.project)return;state.history.push(deepCopy(state.project));state.project=state.future.pop();state.selectedId=null;renderAll();markDirty()}
 
 async function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('ScoreLocalV3',1);r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains('projects'))db.createObjectStore('projects',{keyPath:'id'});if(!db.objectStoreNames.contains('audio'))db.createObjectStore('audio',{keyPath:'projectId'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
-async function saveProject(project=state.project,sessionId=state.activeSession?.id){if(!project)return false;if(sessionId){try{project.sessionId=sessionId;const saveRevision=Number(project.revision)||0,saved=await sessionRequest(`/api/sessions/${encodeURIComponent(sessionId)}/project`,{method:'PUT',body:project});if(saved?.project?.refinedOutput&&state.project===project&&(Number(project.revision)||0)===saveRevision){project.refinedOutput=saved.project.refinedOutput;bindRefinedOutputFlows(project)}return true}catch(e){console.error(e);$('#saveStatus').dataset.state='error';$('#saveStatus').textContent=`Save failed · ${e.message||'local database unavailable'}`;return false}}let localSaved=false;try{const db=await openDB();const tx=db.transaction(['projects','audio'],'readwrite');tx.objectStore('projects').put(project);if(state.audioBlob||state.referenceMidiBlob)tx.objectStore('audio').put({projectId:project.id,blob:state.audioBlob||null,midiBlob:state.referenceMidiBlob||null});await new Promise((r,j)=>{tx.oncomplete=r;tx.onerror=()=>j(tx.error)});localStorage.setItem('scorelocal:last',project.id);localSaved=true}catch(e){console.warn(e)}if(!localSaved){$('#saveStatus').dataset.state='error';$('#saveStatus').textContent='Save failed · storage unavailable';return false}return true}
-async function loadLast(){const id=localStorage.getItem('scorelocal:last');if(!id)return toast('No saved project');try{const db=await openDB();const tx=db.transaction(['projects','audio'],'readonly');const pReq=tx.objectStore('projects').get(id),aReq=tx.objectStore('audio').get(id);const [p,a]=await Promise.all([new Promise((r,j)=>{pReq.onsuccess=()=>r(pReq.result);pReq.onerror=()=>j(pReq.error)}),new Promise((r,j)=>{aReq.onsuccess=()=>r(aReq.result);aReq.onerror=()=>j(aReq.error)})]);if(!p)return toast('Saved project missing');state.project=p;state.rawLyricsDraft=state.project.lyricsText??state.project.lyricsDocument?.rawSource??'';if(!state.project.lyricsDocument)state.project.lyricsDocument=parseLyrics(state.project.lyricsText||'');state.audioBlob=a?.blob||null;state.referenceMidiBlob=a?.midiBlob||null;if(state.audioBlob){await setAudioBlob(state.audioBlob,false)}renderAll();toast('Project reopened')}catch(e){console.error(e);toast('Could not reopen project')}}
+const projectCommands=new window.ScoreCommands(sessionRequest);
+async function saveProject(project=state.project,sessionId=state.activeSession?.id){
+ if(!project)return false;
+ if(sessionId){
+  const localRevision=Number(project.revision)||0,snapshot=deepCopy(project);
+  try{
+   if(!projectCommands.sessions.has(sessionId)){const detail=await sessionRequest(`/api/sessions/${encodeURIComponent(sessionId)}`);projectCommands.open(sessionId,Number(detail.project?.revision)||0)}
+   const saved=await projectCommands.save(sessionId,snapshot);
+   if(state.project===project&&(Number(project.revision)||0)===localRevision){
+    Object.assign(project,saved.project);bindRefinedOutputFlows(project);renderAll();
+   }
+   return true;
+  }catch(error){console.error(error);$('#saveStatus').dataset.state='error';$('#saveStatus').textContent=`Save failed: ${error.message}`;return false}
+ }
+ let localSaved=false;try{const db=await openDB();const tx=db.transaction(['projects','audio'],'readwrite');tx.objectStore('projects').put(project);if(state.audioBlob||state.referenceMidiBlob)tx.objectStore('audio').put({projectId:project.id,blob:state.audioBlob||null,midiBlob:state.referenceMidiBlob||null});await new Promise((r,j)=>{tx.oncomplete=r;tx.onerror=()=>j(tx.error)});localStorage.setItem('scorelocal:last',project.id);localSaved=true}catch(e){console.warn(e)}if(!localSaved){$('#saveStatus').dataset.state='error';$('#saveStatus').textContent='Save failed · storage unavailable';return false}return true}
+async function loadLast(){const id=localStorage.getItem('scorelocal:last');if(!id)return toast('No saved project');try{const db=await openDB();const tx=db.transaction(['projects','audio'],'readonly');const pReq=tx.objectStore('projects').get(id),aReq=tx.objectStore('audio').get(id);const [p,a]=await Promise.all([new Promise((r,j)=>{pReq.onsuccess=()=>r(pReq.result);pReq.onerror=()=>j(pReq.error)}),new Promise((r,j)=>{aReq.onsuccess=()=>r(aReq.result);aReq.onerror=()=>j(aReq.error)})]);if(!p)return toast('Saved project missing');state.project=p;state.rawLyricsDraft=state.project.lyricsDraft??state.project.lyricsText??state.project.lyricsDocument?.rawSource??'';if(!state.project.lyricsDocument)state.project.lyricsDocument=parseLyrics(state.project.lyricsText||'');state.audioBlob=a?.blob||null;state.referenceMidiBlob=a?.midiBlob||null;if(state.audioBlob){await setAudioBlob(state.audioBlob,false)}renderAll();toast('Project reopened')}catch(e){console.error(e);toast('Could not reopen project')}}
 
 function sha256Fallback(bytes){
  const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
@@ -1248,16 +1267,18 @@ async function sessionRequest(path,options={}){
     init.headers['Content-Type']='application/json';init.body=JSON.stringify(init.body);
   }
   const response=await fetch(path,init);
-  if(!response.ok){let message=`Session request failed (${response.status})`;try{const j=await response.json();message=typeof j.detail==='string'?j.detail:(j.detail?.message||message)}catch{}throw new Error(message)}
+  if(!response.ok){let message=`Session request failed (${response.status})`;try{const j=await response.json();message=typeof j.detail==='string'?j.detail:(j.detail?.message||message)}catch{}const error=new Error(message);error.status=response.status;throw error}
   return response.status===204?null:response.json();
 }
 async function saveSessionAssetFor(sessionId,kind,file){const fd=new FormData();fd.append('file',file,file.name||`${kind}.input`);return sessionRequest(`/api/sessions/${encodeURIComponent(sessionId)}/inputs/${kind}`,{method:'POST',body:fd})}
 async function saveSessionAsset(kind,file){if(!state.activeSession||!file)return null;return saveSessionAssetFor(state.activeSession.id,kind,file)}
 async function deleteSessionAsset(kind){if(!state.activeSession)return;return sessionRequest(`/api/sessions/${encodeURIComponent(state.activeSession.id)}/inputs/${kind}`,{method:'DELETE'})}
 async function saveSessionLyricsText(sessionId,text){
-  await sessionRequest(`/api/sessions/${encodeURIComponent(sessionId)}/inputs/lyrics`,{method:'PUT',headers:{'Content-Type':'text/plain; charset=utf-8'},body:text});
-  const detail=await sessionRequest(`/api/sessions/${encodeURIComponent(sessionId)}`);
-  if(state.activeSession?.id===sessionId){state.activeSession={...state.activeSession,...detail};updateSessionHeader();$('#saveStatus').textContent='Lyrics saved in session ✓'}
+ if(state.activeSession?.id!==sessionId||!state.project)return;
+ const project=state.project;
+ if(text===(project.lyricsDraft??project.lyricsText??''))return;
+ project.lyricsDraft=text;project.revision=(project.revision||0)+1;
+ if(!await saveProject(project,sessionId))throw new Error('Lyrics draft was not saved');
 }
 function enqueueSessionLyricsSave(sessionId,text){
   const write=()=>saveSessionLyricsText(sessionId,text);
@@ -1307,12 +1328,12 @@ async function openSessionDetail(sessionId,{push=true}={}){
   const token=beginSessionLoading(sessionId);
   if(push)history.pushState({sessionId},'',`#/sessions/${encodeURIComponent(sessionId)}`);
   try{
-    stopSynth();clearSessionAudio();state.project=null;state.referenceMidiBlob=null;state.rawLyricsDraft=null;state.activeSession={id:sessionId,name:sessionId,inputs:{}};state.pendingManualBpm=null;state.pendingManualMeter='4/4';state.pendingManualKey=null;state.history=[];state.future=[];state.selectedId=null;state.selectedLyricId=null;state.page=0;state.pageSize=8;state.viewMode='all';$('#lyricsInput').value='';$('#scoreSvg').innerHTML='';$('#scoreSvg').style.display='none';$('#empty').style.display='';updateSessionHeader();setProjectTab('analysis');
+    stopSynth();clearSessionAudio();state._audioRollInitialized=false;state.project=null;state.referenceMidiBlob=null;state.rawLyricsDraft=null;state.activeSession={id:sessionId,name:sessionId,inputs:{}};state.pendingManualBpm=null;state.pendingManualMeter='4/4';state.pendingManualKey=null;state.history=[];state.future=[];state.selectedId=null;state.selectedLyricId=null;state.page=0;state.pageSize=8;state.viewMode='all';$('#lyricsInput').value='';$('#scoreSvg').innerHTML='';$('#scoreSvg').style.display='none';$('#empty').style.display='';updateSessionHeader();setProjectTab('analysis');
     const playerName=$('#playerTrackName'),playerMeta=$('#playerTrackMeta'),durationText=$('#durationText');if(playerName)playerName.textContent='Opening session';if(playerMeta)playerMeta.textContent='Restoring score and audio';if(durationText)durationText.textContent='--:--';
     if(previousSessionId&&previousSessionId!==sessionId){setSessionLoadPhase('Saving changes in the previous session…');setProgress(7,'Saving the previous session…');await previousSessionSave;if(token!==state.sessionLoadToken)return false}
     setSessionLoadPhase('Reading saved score and input references…');setProgress(14,'Reading session metadata…');const detail=await sessionRequest(`/api/sessions/${encodeURIComponent(sessionId)}`);if(token!==state.sessionLoadToken)return false;
-     const hadSavedProject=!!detail.project;let loadedLyrics=null,repairedProject=false;state.project=detail.project||null;if(state.project)bindRefinedOutputFlows(state.project);state.activeSession={...detail};state.pendingManualBpm=Number(detail.project?.analysis?.manualBpm)||null;state.pendingManualMeter=detail.project?.analysis?.meter||'4/4';state.pendingManualKey=detail.project?.analysis?.key||null;state.history=[];state.future=[];updateSessionHeader();setSessionLoadStage('session','done');
-    if(state.project){state.project.sessionId=detail.id;state.rawLyricsDraft=state.project.lyricsText??state.project.lyricsDocument?.rawSource??''}
+     projectCommands.open(sessionId,Number(detail.project?.revision)||0);const hadSavedProject=!!detail.project;let loadedLyrics=null,repairedProject=false;state.project=detail.project||null;if(state.project)bindRefinedOutputFlows(state.project);state.activeSession={...detail};state.pendingManualBpm=Number(detail.project?.analysis?.manualBpm)||null;state.pendingManualMeter=detail.project?.analysis?.meter||'4/4';state.pendingManualKey=detail.project?.analysis?.key||null;state.history=[];state.future=[];updateSessionHeader();setSessionLoadStage('session','done');
+    if(state.project){state.project.sessionId=detail.id;state.rawLyricsDraft=state.project.lyricsDraft??state.project.lyricsText??state.project.lyricsDocument?.rawSource??''}
     if(detail.inputs?.audio&&/vocal|acapella/i.test(detail.inputs.audio.name||'')){state.importMode='STEM';$('#importModeSelect').value='STEM'}
     if(!state.project&&detail.inputs?.audio){state.project=makeInputReadyProject(detail,'');repairedProject=true}
     if(state.project){
@@ -1320,7 +1341,7 @@ async function openSessionDetail(sessionId,{push=true}={}){
       $('#lyricsInput').value=canonicalLyrics;project.lyricsText=canonicalLyrics;
         const documentNeedsParse=!!canonicalLyrics&&(!project.lyricsDocument||project.lyricsDocument.parserVersion!=='1.6'||project.lyricsDocument.rawSource!==canonicalLyrics);
        if(documentNeedsParse){mapLyrics(false,{preserveNotes:true});repairedProject=true}
-      else if(project.lyricsDocument&&(project.lyricsDocument.alignmentVersion!==10||project.notes.some(n=>n.source==='LYRIC_COVERAGE_DRAFT'))){mapLyrics(false);repairedProject=true}
+      else if(project.lyricsDocument&&(project.lyricsDocument.alignmentVersion!==LYRIC_ALIGNMENT_VERSION||project.notes.some(n=>n.source==='LYRIC_COVERAGE_DRAFT'))){mapLyrics(false);repairedProject=true}
       if(project.lyricsDocument&&splitMergedLyricsTokens(project,project.lyricsDocument)){syncCanonicalLyricsFromDoc(project);syncSectionTimeline(project,project.lyricsDocument);repairedProject=true}
       if(project.lyricsDocument&&project.lyricsDocument.timelineVersion!==3){syncSectionTimeline(project,project.lyricsDocument);repairedProject=true}
         if(!documentNeedsParse&&project.lyricsDocument&&normalizeRepeatedWordDurations(project,project.lyricsDocument)){syncCanonicalLyricsFromDoc(project);repairedProject=true}
@@ -1335,7 +1356,7 @@ async function openSessionDetail(sessionId,{push=true}={}){
       setSessionLoadStage(kind,'loading');const label=kind==='audio'?'audio':'lyrics or MIDI';setProgress(48+Math.round(42*(completedAssets/Math.max(1,totalAssets))),`Loading ${label}…`);
       try{
         const response=await fetch(`/api/sessions/${encodeURIComponent(detail.id)}/inputs/${kind}/file`);if(!response.ok)throw new Error(`Saved ${kind} input is unavailable (HTTP ${response.status})`);
-        if(kind==='audio'){const blob=await response.blob();if(token!==state.sessionLoadToken)return;const applied=await setAudioBlob(blob,false,()=>token===state.sessionLoadToken);if(!applied||token!==state.sessionLoadToken)return;if(state.project?.source){state.project.source.duration=state.audioBuffer?.duration||audio.duration||state.project.source.duration||0;state.project.source.channels=state.audioBuffer?.numberOfChannels||state.project.source.channels||1}}
+        if(kind==='audio'){const blob=await response.blob();if(token!==state.sessionLoadToken)return;const applied=await setAudioBlob(blob,false,()=>token===state.sessionLoadToken);if(!applied||token!==state.sessionLoadToken)return;}
         else if(kind==='midi'){const blob=await response.blob();if(token!==state.sessionLoadToken)return;state.referenceMidiBlob=blob}
         else{loadedLyrics=await response.text();if(token!==state.sessionLoadToken)return;state.rawLyricsDraft=loadedLyrics;$('#lyricsInput').value=loadedLyrics;if(!hadSavedProject&&state.project)state.project.lyricsText=loadedLyrics}
         if(token===state.sessionLoadToken)setSessionLoadStage(kind,'done');
@@ -1344,7 +1365,7 @@ async function openSessionDetail(sessionId,{push=true}={}){
     };
     await Promise.all([repairSave,...available.map(loadInput)]);if(token!==state.sessionLoadToken)return false;
     if(!hadSavedProject&&state.project&&loadedLyrics!==null)state.project.lyricsText=loadedLyrics;
-    if(state.project?.source&&state.audioBuffer){state.project.source.duration=state.audioBuffer.duration;state.project.source.channels=state.audioBuffer.numberOfChannels}
+
     if(repairedProject||(!hadSavedProject&&loadedLyrics!==null))await saveProject();if(token!==state.sessionLoadToken)return false;
     renderSessionInputs();renderMeta();renderPageFoot();renderCrossModalButtonState();finishSessionLoading(token,errors.length?`Session ready · ${errors.length} input${errors.length===1?'':'s'} unavailable`:`Session ready · ${detail.folderName||detail.name||detail.id}`);if(errors.length)toast(`${errors.length} saved input${errors.length===1?'':'s'} could not be restored; the score is still available.`);return true
   }catch(error){if(token!==state.sessionLoadToken)return false;console.error(error);state.sessionLoading=false;const shell=$('#scoreShell'),skeleton=$('#sessionLoadingScore');if(shell)delete shell.dataset.sessionLoading;if(skeleton){skeleton.hidden=true;skeleton.setAttribute('aria-busy','false')}setProgress(0,'');toast(error.message||'Could not open session');setSessionScreen('home');await refreshSessionList();return false}
@@ -1499,7 +1520,7 @@ async function importMidiGuide(file){
     const alignMidiToVocal=($('#importModeSelect')?.value||state.importMode)==='STEM';
     fd.append('align_midi',String(alignMidiToVocal));
     const response=await fetch('/api/analyze/reference-midi',{method:'POST',body:fd,signal:operation.controller.signal});
-    if(!response.ok){let message=`MIDI guide failed (${response.status})`;try{const j=await response.json();message=j.detail?.message||j.detail?.detail||j.detail||message}catch{}throw new Error(message)}
+    if(!response.ok){let message=`MIDI guide failed (${response.status})`;try{const j=await response.json();message=j.detail?.message||j.detail?.detail||j.detail||message}catch{}const error=new Error(message);error.status=response.status;throw error}
     const result=await response.json();if(!isCurrentOperation(operation))return;
     const midiShift=Number(result.pipeline?.midiTimingShiftSeconds)||0;
     const midiTimingConfidence=Number(result.pipeline?.midiTimingConfidence)||0;
@@ -1864,7 +1885,8 @@ function splitMergedLyricsTokens(project,doc=project?.lyricsDocument){
   if(changed){doc.syllables.sort((a,b)=>{const pa=doc.phrases.findIndex(phrase=>phrase.id===a.phraseId),pb=doc.phrases.findIndex(phrase=>phrase.id===b.phraseId);return pa-pb||a.order-b.order});doc.rawSource=String(project.lyricsText??doc.rawSource??'');}
   return changed;
 }
-function ensureLyricsDocument(){if(!state.project)return null;const doc=state.project.lyricsDocument;if(!doc||doc.parserVersion!=='1.6'){const raw=state.project.lyricsText||doc?.rawSource||$('#lyricsInput').value||'';state.project.lyricsText=raw;$('#lyricsInput').value=raw;mapLyrics(false,{preserveNotes:true})}else if(doc.alignmentVersion!==10||state.project.notes.some(n=>n.source==='LYRIC_COVERAGE_DRAFT')){mapLyrics(false)}const current=state.project.lyricsDocument;if(current&&!state._migratingLyricsTokens&&(state._lyricsMigrationProject!==state.project||state._lyricsMigrationDoc!==current)){state._migratingLyricsTokens=true;try{if(splitMergedLyricsTokens(state.project,current)){syncCanonicalLyricsFromDoc(state.project);syncSectionTimeline(state.project,state.project.lyricsDocument);state.project.lyricsTokenMigrationVersion=1;markDirty()}state._lyricsMigrationProject=state.project;state._lyricsMigrationDoc=state.project.lyricsDocument}catch(error){state._lyricsMigrationProject=null;state._lyricsMigrationDoc=null;throw error}finally{state._migratingLyricsTokens=false}}const finalDoc=state.project.lyricsDocument;if(!finalDoc.plannedBars||finalDoc.timelineVersion!==3)syncSectionTimeline(state.project,finalDoc);return finalDoc}
+const LYRIC_ALIGNMENT_VERSION=11;
+function ensureLyricsDocument(){if(!state.project)return null;const doc=state.project.lyricsDocument;if(!doc||doc.parserVersion!=='1.6'){const raw=state.project.lyricsText||doc?.rawSource||$('#lyricsInput').value||'';state.project.lyricsText=raw;$('#lyricsInput').value=raw;mapLyrics(false,{preserveNotes:true})}else if(doc.alignmentVersion!==LYRIC_ALIGNMENT_VERSION||state.project.notes.some(n=>n.source==='LYRIC_COVERAGE_DRAFT')){mapLyrics(false)}const current=state.project.lyricsDocument;if(current&&!state._migratingLyricsTokens&&(state._lyricsMigrationProject!==state.project||state._lyricsMigrationDoc!==current)){state._migratingLyricsTokens=true;try{if(splitMergedLyricsTokens(state.project,current)){syncCanonicalLyricsFromDoc(state.project);syncSectionTimeline(state.project,state.project.lyricsDocument);state.project.lyricsTokenMigrationVersion=1;markDirty()}state._lyricsMigrationProject=state.project;state._lyricsMigrationDoc=state.project.lyricsDocument}catch(error){state._lyricsMigrationProject=null;state._lyricsMigrationDoc=null;throw error}finally{state._migratingLyricsTokens=false}}const finalDoc=state.project.lyricsDocument;if(!finalDoc.plannedBars||finalDoc.timelineVersion!==3)syncSectionTimeline(state.project,finalDoc);return finalDoc}
 function getSyllable(id){if(!id)return null;const doc=ensureLyricsDocument();if(!doc)return null;const syllables=doc.syllables||[];let cache=state._syllableByIdCache;if(cache?.project!==state.project||cache.doc!==doc||cache.syllables!==syllables||cache.length!==syllables.length){const byId=new Map();for(const syllable of syllables)if(!byId.has(syllable.id))byId.set(syllable.id,syllable);cache={project:state.project,doc,syllables,length:syllables.length,byId};state._syllableByIdCache=cache}return cache.byId.get(id)||null}
 function lyricFlowWords(doc=state.project?.lyricsDocument){if(!doc)return[];const words=doc.syllables||[],byId=new Map(words.map(word=>[word.id,word])),ordered=[],seen=new Set(),add=word=>{if(word&&word.kind!=='PLACEHOLDER'&&!seen.has(word.id)){seen.add(word.id);ordered.push(word)}};for(const section of [...(doc.sections||[])].sort((a,b)=>(a.order||0)-(b.order||0)))for(const phraseId of section.phraseIds||[]){const phrase=doc.phrases?.find(item=>item.id===phraseId);for(const id of phrase?.syllableIds||[])add(byId.get(id))}for(const word of words)add(word);return ordered}
 function lyricSyllablesForNote(n){const ids=n?.lyricSyllableIds?.length?n.lyricSyllableIds:n?.lyricSyllableId?[n.lyricSyllableId]:[];return ids.map(getSyllable).filter(Boolean)}
@@ -2024,7 +2046,7 @@ function repairLyricCoverage(project,doc){
   project.lyricWarnings=(project.lyricWarnings||[]).filter(w=>!String(w).startsWith('Unmatched vocal note at ')&&!String(w).startsWith('Coverage repair linked ')&&!String(w).startsWith('Note-to-word overflow:'));
   project.unassignedSyllables=[];
   const notes=project.notes.sort((a,b)=>a.startSample-b.startSample),generated=0,frames=new Map(),owners=notes.map(()=>[]),indexById=new Map(notes.map((n,i)=>[n.id,i]));
-  for(const s of spoken){const ids=[...new Set((s.attachedNoteIds||[]).filter(id=>noteById.has(id)))].sort((a,b)=>indexById.get(a)-indexById.get(b));frames.set(s.id,ids);s.attachedNoteIds=ids}
+  for(const s of spoken){const ids=[...new Set((s.attachedNoteIds||[]).filter(id=>indexById.has(id)))].sort((a,b)=>indexById.get(a)-indexById.get(b));frames.set(s.id,ids);s.attachedNoteIds=ids}
   const rebuildOwners=()=>{owners.forEach(x=>x.length=0);for(const s of spoken)for(const id of frames.get(s.id)||[]){const idx=indexById.get(id);if(idx!=null&&!owners[idx].includes(s.id))owners[idx].push(s.id)}};
   const frameIndices=s=>(frames.get(s.id)||[]).map(id=>indexById.get(id)).filter(Number.isInteger).sort((a,b)=>a-b);
   const flowBounds=wordIndex=>{let lower=0,upper=notes.length-1;for(let i=wordIndex-1;i>=0;i--){const indices=frameIndices(spoken[i]);if(indices.length){lower=indices.at(-1);break}}for(let i=wordIndex+1;i<spoken.length;i++){const indices=frameIndices(spoken[i]);if(indices.length){upper=indices[0];break}}return lower<=upper?{lower,upper}:null};
@@ -2044,7 +2066,7 @@ function repairLyricCoverage(project,doc){
     n.needs_review=true;project.lyricWarnings.push(`Unmatched vocal note at ${(n.startSample/sr).toFixed(2)}s; no adjacent lyric frame fits the ordered flow, so the note remains flagged for review.`);
   }
   rebuildOwners();
-  project.unassignedSyllables=spoken.filter(s=>!(s.attachedNoteIds||[]).some(id=>noteById.has(id))).map(s=>s.text);
+  project.unassignedSyllables=spoken.filter(s=>!(s.attachedNoteIds||[]).some(id=>indexById.has(id))).map(s=>s.text);
   for(const s of spoken)if(!s.attachedNoteIds?.length)s.needs_review=true;
   return{generated,overflowFrames:0,unassigned:spoken.filter(s=>!s.attachedNoteIds?.length).length,unowned:notes.filter((_,i)=>!owners[i]?.length).length};
 }
@@ -2126,7 +2148,7 @@ function alignLyricsToNotes(project,doc,anchors=new Map(),{allowNoteSplits=true}
   repairLyricCoverage(project,doc);project.notes.sort((a,b)=>a.startSample-b.startSample);
   if(project.unassignedSyllables.length)project.lyricWarnings.push(`${project.unassignedSyllables.length} supplied word(s) remain visible in the score placement lane; no source lyric was discarded.`);
   else if(anchorEntries.length&&anchorEntries.length<spoken.length)project.lyricWarnings.push(`${spoken.length-anchorEntries.length} supplied word(s) had no Whisper timing match; they were kept and aligned in written order between timed words.`);
-  doc.alignmentVersion=11;
+  doc.alignmentVersion=LYRIC_ALIGNMENT_VERSION;
   syncCanonicalLyricsFromDoc(project,{normalizeDurations:allowNoteSplits});syncSectionTimeline(project,doc);
 }
 function exactLyricWordKey(text){return String(text||'').normalize('NFC').toLocaleLowerCase('vi').replace(/[^\p{L}\p{N}—-]+/gu,'')}
@@ -2303,8 +2325,25 @@ function audioFlowDuration(p=state.project){return Math.max(.1,Number(p?.source?
 function audioFlowContentWidth(p=state.project){const maxZoom=Math.max(.5,(32700-AUDIO_FLOW_GUTTER)/audioFlowDuration(p));state.audioFlowZoom=Math.min(maxZoom,Math.max(.5,Number(state.audioFlowZoom)||48));return Math.min(32700,Math.max(900,AUDIO_FLOW_GUTTER+audioFlowDuration(p)*state.audioFlowZoom))}
 function audioFlowXForSample(sample,p=state.project){return AUDIO_FLOW_GUTTER+audioTimeAtScoreSample(sample,p)*(state.audioFlowZoom||48)}
 function updateAudioFlowSelection(){const p=state.project,selected=state.selectedId;document.querySelectorAll('.audio-flow-chip[data-flow-note-id],.audio-roll-note').forEach(el=>el.classList.toggle('selected',el.dataset.flowNoteId===selected));document.querySelectorAll('.audio-flow-chip[data-flow-word-id]').forEach(el=>el.classList.toggle('selected',el.dataset.flowWordId===state.selectedLyricId));const note=selected?noteById(selected,p):null,label=$('#audioSelectedNote');if(label)label.textContent=note?`${noteName(note.midi)} · ${audioTimeAtScoreSample(note.startSample,p).toFixed(2)}s`:'Select a note';const overrides=p?.project?.notationOverrides?.durationByNoteId||{},value=selected?(overrides[selected]||'auto'):'auto';document.querySelectorAll('[data-note-kind]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.noteKind===value)));const tieButton=document.querySelector('[data-note-kind="tie"]');if(tieButton)tieButton.setAttribute('aria-pressed',String((p?.project?.notationOverrides?.tiePairs||[]).some(pair=>pair.fromNoteId===selected)))}
+function packAudioChips(host){
+ const chips=[...host.children].sort((a,b)=>parseFloat(a.style.left)-parseFloat(b.style.left));
+ let maxRows=1;
+ for(let i=0;i<chips.length;){
+  const x=parseFloat(chips[i].style.left);let end=i+1;
+  while(end<chips.length&&Math.abs(parseFloat(chips[end].style.left)-x)<.00001)end++;
+  const gap=end<chips.length?parseFloat(chips[end].style.left)-x:142,available=Math.max(.05,gap-Math.min(2,gap*.15));
+  for(let j=i;j<end;j++){
+   const chip=chips[j],width=Math.min(parseFloat(chip.style.width),available);
+   chip.style.width=`${width}px`;chip.style.minWidth='0';if(width<4)chip.style.borderWidth='0';chip.style.padding=width<24?'0':'4px 3px';
+   chip.style.fontSize=width<24?'0':'11px';chip.style.top=`${8+(j-i)*31}px`;
+   chip.setAttribute('aria-label',chip.textContent);chip.title=`${chip.textContent} | ${chip.title}`;
+  }
+  maxRows=Math.max(maxRows,end-i);i=end;
+ }
+ host.closest('.audio-flow-lane-content').style.height=`${16+maxRows*31}px`;
+}
 function renderAudioFlow(){
- const p=state.project;if(!$('#audioFlowPage'))return;const width=audioFlowContentWidth(p),duration=audioFlowDuration(p),zoom=state.audioFlowZoom||48;
+ const p=state.project,page=$('#audioFlowPage');if(!page)return;const width=audioFlowContentWidth(p),duration=audioFlowDuration(p),zoom=state.audioFlowZoom||48;
   document.querySelectorAll('#audioFlowPage .audio-flow-lane-content,#audioFlowPage .audio-roll-content').forEach(el=>{el.style.width=`${width}px`;el.style.setProperty('--beat-px',`${zoom}px`)});$('#audioZoomLabel').textContent=`${zoom.toFixed(1)} px/s`;
  if(!p){$('#audioFlowMeta').textContent='Open a session to edit its audio-anchored note and lyric flows';$('#audioFlowStatus').textContent='No project loaded';return}
   const notes=[...(p.notes||[])].sort((a,b)=>a.startSample-b.startSample),words=lyricFlowWords(p.lyricsDocument),measures=buildMeasures(p),barHost=$('#audioBarEvents'),noteHost=$('#audioNoteEvents'),wordHost=$('#audioWordEvents'),roll=$('#audioRollContent'),pitchHost=$('#audioPitchLabels'),rollHost=$('#audioRollNotes');state._audioFlowSortedNotes=notes;state._audioFlowNoteChips=new Map();state._audioFlowPlayheads=[...page.querySelectorAll('[data-audio-playhead]')];state._audioFlowActiveChip?.classList.remove('playing');state._audioFlowActiveChip=null;state._audioFlowActiveNoteId=null;
@@ -2314,10 +2353,11 @@ function renderAudioFlow(){
  notes.forEach(note=>noteChip(note,noteHost));state._audioFlowNoteChips=new Map([...noteHost.querySelectorAll('[data-flow-note-id]')].map(chip=>[chip.dataset.flowNoteId,chip]));
  const wordRows=words.map((word,index)=>{const linked=(word.attachedNoteIds||[]).map(id=>noteById(id,p)).filter(Boolean).sort((a,b)=>a.startSample-b.startSample);return{word,index,linked,sample:linked[0]?.startSample??(Number(word.targetSample)||0)}});
  wordRows.forEach(({word,index,linked,sample})=>{const chip=document.createElement('button');chip.type='button';chip.className='audio-flow-chip word-chip'+(!linked.length?' unplaced':'');chip.dataset.flowWordId=word.id;chip.style.left=`${AUDIO_FLOW_GUTTER+audioTimeAtScoreSample(sample,p)*zoom}px`;chip.style.width=`${Math.max(36,Math.min(140,String(word.text||'').length*6.4+18))}px`;chip.textContent=word.text||'…';chip.title=`Word ${index+1}/${words.length} · ${linked.length?linked.map(n=>noteName(n.midi)).join(' → '):'unlinked'}`;chip.addEventListener('click',event=>{if(state._audioFlowIgnoreClick){state._audioFlowIgnoreClick=false;return}state.selectedLyricId=word.id;state.selectedId=null;updateAudioFlowSelection();updateLyricSelectionVisuals(word.id);renderScore();openLyricWordPopup(word,event.clientX,event.clientY)});chip.addEventListener('pointerdown',event=>startAudioFlowDrag(event,word,'word'));wordHost.appendChild(chip)});
+ packAudioChips(noteHost);packAudioChips(wordHost);
  const minMidi=36,maxMidi=96,rowHeight=18;roll.style.height=`${(maxMidi-minMidi+1)*rowHeight}px`;rollHost.style.height=roll.style.height;
  for(let midi=maxMidi;midi>=minMidi;midi--){const label=document.createElement('div');label.className='audio-pitch-label'+(midi%12===0?' c-note':'');label.style.top=`${(maxMidi-midi)*rowHeight}px`;label.textContent=midi%12===0?noteName(midi):'';pitchHost.appendChild(label)}
  notes.forEach(note=>{const rect=document.createElement('div');rect.className='audio-roll-note';rect.dataset.flowNoteId=note.id;rect.style.left=`${audioFlowXForSample(note.startSample,p)}px`;rect.style.top=`${(maxMidi-note.midi)*rowHeight+2}px`;rect.style.width=`${Math.max(6,(note.endSample-note.startSample)/(p.source.sampleRate||44100)*zoom)}px`;rect.title=`${noteName(note.midi)} · ${audioTimeAtScoreSample(note.startSample,p).toFixed(3)}s`;rect.addEventListener('click',()=>{if(state._audioFlowIgnoreClick)return;state.selectedId=note.id;state.selectedLyricId=null;updateAudioFlowSelection();renderScore();updatePianoKeyboard()});rect.addEventListener('pointerdown',event=>startAudioFlowDrag(event,note,'roll'));const handle=document.createElement('span');handle.className='audio-roll-resize';handle.title='Resize duration';handle.addEventListener('pointerdown',event=>{event.stopPropagation();startAudioFlowDrag(event,note,'resize')});rect.appendChild(handle);rollHost.appendChild(rect)});
-  const canvas=$('#audioFlowWave'),canvasScale=Math.min(devicePixelRatio||1,32700/Math.max(1,width-AUDIO_FLOW_GUTTER)),canvasWidth=Math.max(1,Math.round((width-AUDIO_FLOW_GUTTER)*canvasScale)),canvasHeight=Math.round(142*canvasScale);canvas._audioFlowScale=canvasScale;canvas.style.width=`${Math.max(1,width-AUDIO_FLOW_GUTTER)}px`;if(canvas.width!==canvasWidth)canvas.width=canvasWidth;if(canvas.height!==canvasHeight)canvas.height=canvasHeight;drawAudioFlowWave(canvas,duration,zoom);if(!state._audioRollInitialized){roll.scrollTop=Math.max(0,(maxMidi-60)*rowHeight-90);state._audioRollInitialized=true}updateAudioFlowSelection();updateAudioFlowPlayhead(audio.currentTime||0)
+  const canvas=$('#audioFlowWave'),canvasScale=Math.min(devicePixelRatio||1,32700/Math.max(1,width-AUDIO_FLOW_GUTTER)),canvasWidth=Math.max(1,Math.round((width-AUDIO_FLOW_GUTTER)*canvasScale)),canvasHeight=Math.round(142*canvasScale);canvas._audioFlowScale=canvasScale;canvas.style.width=`${Math.max(1,width-AUDIO_FLOW_GUTTER)}px`;if(canvas.width!==canvasWidth)canvas.width=canvasWidth;if(canvas.height!==canvasHeight)canvas.height=canvasHeight;drawAudioFlowWave(canvas,duration,zoom);if(!state._audioRollInitialized){$('#audioRollScroll').scrollTop=Math.max(0,(maxMidi-60)*rowHeight-90);state._audioRollInitialized=true}updateAudioFlowSelection();updateAudioFlowPlayhead(audio.currentTime||0)
 }
  function drawAudioFlowWave(canvas,duration,zoom){const buffer=state.audioBuffer,ctx=canvas.getContext('2d');if(!ctx)return;const dpr=canvas._audioFlowScale||1,w=canvas.width,h=canvas.height,key=`${buffer?.length||0}:${duration}:${zoom}:${w}:${h}`;if(state._audioFlowWaveKey===key)return;state._audioFlowWaveKey=key;ctx.clearRect(0,0,w,h);ctx.fillStyle='#080f1b';ctx.fillRect(0,0,w,h);ctx.strokeStyle='#263b53';ctx.lineWidth=dpr;ctx.beginPath();ctx.moveTo(0,h/2);ctx.lineTo(w,h/2);ctx.stroke();if(!buffer){ctx.fillStyle='#71869f';ctx.font=`${10*dpr}px sans-serif`;ctx.fillText('Load source audio to see its waveform',12*dpr,24*dpr);return}let peaks=state._audioFlowPeaks;if(!peaks||peaks.buffer!==buffer){const data=buffer.getChannelData(0),bucketSize=256,values=new Float32Array(Math.ceil(data.length/bucketSize));for(let i=0;i<data.length;i++){const value=Math.abs(data[i]),bucket=Math.floor(i/bucketSize);if(value>values[bucket])values[bucket]=value}peaks=state._audioFlowPeaks={buffer,values,bucketSize,sampleCount:data.length}}const values=peaks.values,bucketSize=peaks.bucketSize;ctx.strokeStyle='#23b8cd';ctx.globalAlpha=.84;ctx.lineWidth=Math.max(1,dpr);ctx.beginPath();for(let x=0;x<w;x++){const sampleStart=Math.floor(x*peaks.sampleCount/w),sampleEnd=Math.max(sampleStart+1,Math.floor((x+1)*peaks.sampleCount/w)),first=Math.floor(sampleStart/bucketSize),last=Math.min(values.length,Math.max(first+1,Math.ceil(sampleEnd/bucketSize)));let peak=0;for(let bucket=first;bucket<last;bucket++)if(values[bucket]>peak)peak=values[bucket];const y=peak*(h*.43);ctx.moveTo(x,h/2-y);ctx.lineTo(x,h/2+y)}ctx.stroke();ctx.globalAlpha=1}
 function updateAudioFlowPlayhead(time){const x=AUDIO_FLOW_GUTTER+Math.max(0,Number(time)||0)*(state.audioFlowZoom||48);for(const marker of state._audioFlowPlayheads||[])marker.style.left=`${x}px`;const p=state.project,sample=p?scoreSampleAtAudioTime(time,p):0;let lo=0,hi=(state._audioFlowSortedNotes||[]).length-1,active=null;while(lo<=hi){const mid=(lo+hi)>>1,note=state._audioFlowSortedNotes[mid];if(sample<note.startSample)hi=mid-1;else if(sample>=note.endSample)lo=mid+1;else{active=note;break}}if(active?.id===state._audioFlowActiveNoteId)return;if(state._audioFlowActiveChip)state._audioFlowActiveChip.classList.remove('playing');state._audioFlowActiveNoteId=active?.id||null;state._audioFlowActiveChip=active?state._audioFlowNoteChips?.get(active.id)||null:null;state._audioFlowActiveChip?.classList.add('playing')}
@@ -2328,9 +2368,9 @@ function endAudioFlowDrag(event){const d=state._audioFlowDrag;if(!d)return;state
  const max=Math.round(audioFlowDuration(p)*sr),duration=d.endSample-d.startSample,delta=Math.round(dx/(state.audioFlowZoom||48)*sr),start=d.kind==='resize'?d.startSample:Math.max(0,Math.min(max-duration,d.startSample+delta)),end=d.kind==='resize'?Math.max(start+Math.round(.04*sr),Math.min(max,d.endSample+delta)):start+duration,midi=d.kind==='roll'?Math.max(0,Math.min(127,d.midi-Math.round(dy/18))):d.midi;
  pushCommand(d.kind==='resize'?'Resize MIDI note':'Move MIDI note in audio view',()=>{item.startSample=start;item.endSample=end;item.midi=midi;item.source='USER_EDIT'});state.selectedId=item.id;updateAudioFlowSelection()}
 function setWorkspaceView(view){state.mainView=view==='transcription'?'transcription':'notation';document.body.dataset.mainView=state.mainView;$('#mainTabNotation').setAttribute('aria-selected',String(state.mainView==='notation'));$('#mainTabTranscription').setAttribute('aria-selected',String(state.mainView==='transcription'));$('#mainViewMeta').textContent=state.mainView==='notation'?'Audio-anchored · shared project':'Engraved score · shared project';if(state.mainView==='notation')renderAudioFlow();else{renderScore();requestAnimationFrame(renderPageFoot)}}
-function setAudioFlowZoom(next){const scroll=$('[data-flow-scroll="ruler"]'),center=scroll?Math.max(0,(scroll.scrollLeft+scroll.clientWidth/2-AUDIO_FLOW_GUTTER)/(state.audioFlowZoom||48)):0;state.audioFlowZoom=Math.max(.5,Math.min(96,Number(next)||48));renderAudioFlow();requestAnimationFrame(()=>syncAudioFlowScroll(scroll,Math.max(0,AUDIO_FLOW_GUTTER+center*state.audioFlowZoom-(scroll?.clientWidth||0)/2)))}
+function setAudioFlowZoom(next){const scroll=$('[data-flow-scroll="ruler"]'),center=scroll?Math.max(0,(scroll.scrollLeft+scroll.clientWidth/2-AUDIO_FLOW_GUTTER)/(state.audioFlowZoom||48)):0;state.audioFlowZoom=Math.max(.5,Math.min(384,Number(next)||48));renderAudioFlow();requestAnimationFrame(()=>syncAudioFlowScroll(scroll,Math.max(0,AUDIO_FLOW_GUTTER+center*state.audioFlowZoom-(scroll?.clientWidth||0)/2)))}
 function syncAudioFlowScroll(source,left=source?.scrollLeft||0){if(!source)return;state._audioFlowSyncing=true;document.querySelectorAll('#audioFlowPage [data-flow-scroll]').forEach(el=>{if(el!==source)el.scrollLeft=left});state._audioFlowSyncing=false}
-function bindAudioFlowUI(){if(state._audioFlowBound)return;state._audioFlowBound=true;$('#mainTabNotation').addEventListener('click',()=>setWorkspaceView('notation'));$('#mainTabTranscription').addEventListener('click',()=>setWorkspaceView('transcription'));document.querySelectorAll('#audioFlowPage [data-flow-scroll]').forEach(el=>el.addEventListener('scroll',()=>{if(!state._audioFlowSyncing)syncAudioFlowScroll(el)},{passive:true}));$('#audioZoomOut').onclick=()=>setAudioFlowZoom((state.audioFlowZoom||48)/1.25);$('#audioZoomIn').onclick=()=>setAudioFlowZoom((state.audioFlowZoom||48)*1.25);$('#audioZoomFit').onclick=()=>{const scroll=$('[data-flow-scroll="ruler"]'),fit=((scroll?.clientWidth||900)-AUDIO_FLOW_GUTTER)/audioFlowDuration();state.audioFlowZoom=Math.max(.5,Math.min(96,fit));document.querySelectorAll('#audioFlowPage [data-flow-scroll]').forEach(el=>el.scrollLeft=0);renderAudioFlow()};$('#audioRollScroll').addEventListener('scroll',event=>{state.audioRollScrollTop=event.currentTarget.scrollTop},{passive:true});$('#audioFlowWave').addEventListener('click',event=>{if(state._audioFlowIgnoreClick)return;const canvas=event.currentTarget,scroll=canvas.closest('.audio-flow-lane-scroll'),rect=scroll.getBoundingClientRect(),time=Math.max(0,(event.clientX-rect.left+scroll.scrollLeft-AUDIO_FLOW_GUTTER)/(state.audioFlowZoom||48));audio.currentTime=Math.min(audioFlowDuration(),time);updatePlayhead();updateAudioFlowPlayhead(audio.currentTime)});document.querySelectorAll('[data-note-kind]').forEach(button=>button.addEventListener('click',()=>applyAudioNoteKind(button.dataset.noteKind)));window.addEventListener('resize',()=>{if(state.mainView==='notation')renderAudioFlow()},{passive:true})}
+function bindAudioFlowUI(){if(state._audioFlowBound)return;state._audioFlowBound=true;$('#mainTabNotation').addEventListener('click',()=>setWorkspaceView('notation'));$('#mainTabTranscription').addEventListener('click',()=>setWorkspaceView('transcription'));document.querySelectorAll('#audioFlowPage [data-flow-scroll]').forEach(el=>el.addEventListener('scroll',()=>{if(!state._audioFlowSyncing)syncAudioFlowScroll(el)},{passive:true}));$('#audioZoomOut').onclick=()=>setAudioFlowZoom((state.audioFlowZoom||48)/1.25);$('#audioZoomIn').onclick=()=>setAudioFlowZoom((state.audioFlowZoom||48)*1.25);$('#audioZoomFit').onclick=()=>{const scroll=$('[data-flow-scroll="ruler"]'),fit=((scroll?.clientWidth||900)-AUDIO_FLOW_GUTTER)/audioFlowDuration();state.audioFlowZoom=Math.max(.5,Math.min(96,fit));document.querySelectorAll('#audioFlowPage [data-flow-scroll]').forEach(el=>el.scrollLeft=0);renderAudioFlow()};$('#audioRollScroll').addEventListener('scroll',event=>{state.audioRollScrollTop=event.currentTarget.scrollTop;$('#audioPitchLabels').style.transform=`translateX(${event.currentTarget.scrollLeft}px)`},{passive:true});$('#audioFlowWave').addEventListener('click',event=>{if(state._audioFlowIgnoreClick)return;const canvas=event.currentTarget,scroll=canvas.closest('.audio-flow-lane-scroll'),rect=scroll.getBoundingClientRect(),time=Math.max(0,(event.clientX-rect.left+scroll.scrollLeft-AUDIO_FLOW_GUTTER)/(state.audioFlowZoom||48));audio.currentTime=Math.min(audioFlowDuration(),time);updatePlayhead();updateAudioFlowPlayhead(audio.currentTime)});document.querySelectorAll('[data-note-kind]').forEach(button=>button.addEventListener('click',()=>applyAudioNoteKind(button.dataset.noteKind)));window.addEventListener('resize',()=>{if(state.mainView==='notation')renderAudioFlow()},{passive:true})}
 function applyAudioNoteKind(kind){const note=getNote();if(!note)return toast('Select a MIDI note first');if(kind==='tie'){const notes=[...(state.project.notes||[])].sort((a,b)=>a.startSample-b.startSample),index=notes.findIndex(item=>item.id===note.id),next=notes[index+1],sr=state.project.source.sampleRate||44100;if(!next||next.midi!==note.midi||next.startSample-note.endSample>sr*.08||next.startSample<note.endSample-sr*.08)return toast('Tie requires the next note to have the same pitch and an attack gap under 80 ms.');pushCommand('Set explicit note tie',()=>{const overrides=state.project.project.notationOverrides||(state.project.project.notationOverrides={}),pairs=overrides.tiePairs||(overrides.tiePairs=[]),at=pairs.findIndex(pair=>pair.fromNoteId===note.id);if(at>=0)pairs.splice(at,1);else pairs.push({fromNoteId:note.id,toNoteId:next.id})});return}pushCommand('Set notation note duration',()=>{const overrides=state.project.project.notationOverrides||(state.project.project.notationOverrides={}),styles=overrides.durationByNoteId||(overrides.durationByNoteId={});if(kind==='auto')delete styles[note.id];else styles[note.id]=kind})}
 bindAudioFlowUI();
 function renderAll(){renderMeta();syncInputFields();syncChordAnchorSamples();renderTempoMap();renderChords();renderStructure();renderScore();renderLyricsNav();renderSectionBarControls();renderV54Meta();renderPageFoot();updatePianoKeyboard();renderCrossModalButtonState();renderAudioFlow();$('#undoBtn').disabled=!state.history.length;$('#redoBtn').disabled=!state.future.length}
@@ -2837,7 +2877,7 @@ async function runCrossModalAnalysis(cacheKey=crossModalCacheKey()){
     fd.append('canonical_notes',JSON.stringify((p.notes||[]).map(n=>({id:n.id,start:Number(n.startSample)/sr+audioOffset,end:Number(n.endSample)/sr+audioOffset,midi:Number(n.midi)}))));
     fd.append('lyric_words',JSON.stringify(crossModalWordsPayload()));
     const response=await fetch('/api/analyze/cross-modal',{method:'POST',body:fd});
-    if(!response.ok){let message=`Cross-modal check failed (HTTP ${response.status})`;try{const j=await response.json(),detail=j.detail;message=typeof detail==='string'?detail:(detail?.message||detail?.detail||message)}catch{}throw new Error(message)}
+    if(!response.ok){let message=`Cross-modal check failed (HTTP ${response.status})`;try{const j=await response.json(),detail=j.detail;message=typeof detail==='string'?detail:(detail?.message||detail?.detail||message)}catch{}const error=new Error(message);error.status=response.status;throw error}
     const result=await response.json();
     const bytes=Uint8Array.from(atob(result.spectralBandsB64||''),ch=>ch.charCodeAt(0));
     state.crossModalData={...result,_spectral:bytes};state.crossModalKey=cacheKey;
@@ -3443,7 +3483,7 @@ function updateLyricsSourcePhrase(doc,phrase){
     if(phraseOrder++===phrase.order){target=i;break}
   }
   if(target>=0)lines[target]=phrase.raw;
-  doc.rawSource=lines.join('\n');state.project.lyricsText=doc.rawSource;state.rawLyricsDraft=null;$('#lyricsInput').value=doc.rawSource;
+  doc.rawSource=lines.join('\n');delete state.project.lyricsDraft;state.project.lyricsText=doc.rawSource;state.rawLyricsDraft=null;$('#lyricsInput').value=doc.rawSource;
 }
 function openLyricWordPopup(syl,x,y){
   openInlineEditor(x,y,{title:'Lyrics word',fields:[{label:'Word / syllable',key:'text',value:syl.text}],extraActions:[
@@ -3784,7 +3824,7 @@ function onDragTimedMark(e){
   const d=state._dragMark;if(!d)return;const p=state.project,sr=p.source.sampleRate||44100,measures=buildMeasures(p);
   const {w,left,right,mPerSystem}=scoreLayout(),dx=e.clientX-d.x0;if(Math.abs(dx)>3)d.moved=true;
   if(!d.moved)return;if(!d.before)d.before=deepCopy(p);
-   const startX=sampleToX(sr,d.start,measures,w,left,right,mPerSystem),dxSvg=dx/Math.max(.01,scale);d.mark.startSample=Math.max(0,Math.min(Math.round(scoreTimelineDuration(p)*sr),scoreXToSample(startX+dxSvg,d.start,measures,w,left,right,mPerSystem)));
+   const startX=sampleToX(sr,d.start,measures,w,left,right,mPerSystem),dxSvg=dx/scoreClientScale();d.mark.startSample=Math.max(0,Math.min(Math.round(scoreTimelineDuration(p)*sr),scoreXToSample(startX+dxSvg,d.start,measures,w,left,right,mPerSystem)));
    if(d.kind==='section'){d.mark.manualStartSample=d.mark.startSample;d.mark.manualStartBar=measureIndexAtSample(d.mark.startSample,measures)}
   if(d.kind==='tempo')p.project.tempoMap.sort((a,b)=>a.startSample-b.startSample);
   scheduleDragScoreRender();
@@ -4015,35 +4055,31 @@ $('#songCredits').addEventListener('dblclick',e=>{
 });
 function closeEditPopup(){const el=$('#editPopup');if(el)el.style.display='none'}
 window.addEventListener('beforeprint',()=>{
-  if(!state.project)return;
-  // F-22: ghi lại popup đang mở TRƯỚC khi đóng — afterprint mở lại đúng popup đó
-  const _popupEl=document.querySelector('#editPopup');
-  const _popupWasOpen=_popupEl&&getComputedStyle(_popupEl).display!=='none';
-  closeEditPopup();closePiano(); // F-02: popup đang mở không được in theo
-  state._printRestore={viewMode:state.viewMode,page:state.page,popupOpen:_popupWasOpen};
-  // F-02: create one paper per score page and honor the preview's 3/5/8
-  // systems-per-page selection.
-  const totalSystems=scoreSystemRanges(buildMeasures(state.project).length).length;
-  const maxPrintSize=Math.max(1,Math.min(state.pageSize||8,8));
-  const plannedPages=Math.max(1,Math.ceil(totalSystems/maxPrintSize));
-  const printSize=Math.max(1,Math.ceil(totalSystems/plannedPages));
-  const totalPages=Math.max(1,Math.ceil(totalSystems/printSize));
-  let host=document.querySelector('#printPages');
-  if(host)host.remove();
-  host=document.createElement('div');host.id='printPages';
-  const paper=document.querySelector('.paper');
-  const savedPageSize=state.pageSize;
-  state.viewMode='pages';state.pageSize=printSize;
-  for(let pg=0;pg<totalPages;pg++){
-    state.page=pg;renderScore();renderPageFoot();
-    const clone=paper.cloneNode(true);
-    clone.querySelector('.page-foot')?.remove();
-    clone.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
-    host.appendChild(clone);
-  }
-  state.pageSize=savedPageSize;
-  document.body.appendChild(host);
-  document.body.classList.add('printing');
+ if(!state.project)return;
+ closeEditPopup();closePiano();
+ state._printRestore={viewMode:state.viewMode,page:state.page};
+ // Render every page only when the user was viewing a single page. Otherwise
+ // export the already laid-out preview, without a second pagination algorithm.
+ if(state.viewMode!=='all'){state.viewMode='all';renderScore();}
+ const paper=document.querySelector('.paper'),source=$('#scoreSvg'),geometry=state._pageGeometry;
+ if(!geometry)return;
+ document.querySelector('#printPages')?.remove();
+ const host=document.createElement('div');host.id='printPages';
+ const width=source.viewBox.baseVal.width;
+ for(let pg=0;pg<geometry.pageHeights.length;pg++){
+  const clone=paper.cloneNode(true),svg=clone.querySelector('#scoreSvg');
+  clone.querySelector('.page-foot')?.remove();clone.querySelector('.score-empty')?.remove();
+  if(pg>0)clone.querySelector('.paper-head')?.remove();
+  const start=geometry.pageStarts[pg]||0,height=geometry.pageHeights[pg];
+  svg.setAttribute('viewBox',`0 ${start} ${width} ${height}`);
+  svg.style.cssText=`display:block;width:100%;height:auto;min-height:0;overflow:hidden;aspect-ratio:${width}/${height}`;
+  svg.querySelectorAll('.a4-page-separator').forEach(el=>el.remove());
+  svg.querySelectorAll('.score-page-content,.a4-page-surface').forEach(el=>{if(Number(el.dataset.page)!==pg)el.remove()});
+  svg.querySelectorAll('.a4-page-footer-rule,.a4-page-footer-title,.a4-page-footer-number').forEach(el=>{const y=Number(el.getAttribute('y')||el.getAttribute('y1'));if(y<start||y>=start+height)el.remove()});
+  clone.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
+  host.appendChild(clone);
+ }
+ document.body.appendChild(host);document.body.classList.add('printing');
 });
 window.addEventListener('afterprint',()=>{
   document.querySelector('#printPages')?.remove();
