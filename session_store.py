@@ -628,6 +628,7 @@ class LocalSessionStore:
                         continue
                     inputs = self._asset_rows(conn)
                     project = json.loads(row["project_json"]) if row["project_json"] else None
+                    validation = (((project or {}).get("refinedOutput") or {}).get("validation") or {})
                     sessions.append({
                         "id": row["session_id"],
                         "name": row["session_name"],
@@ -636,6 +637,11 @@ class LocalSessionStore:
                         "updatedAt": row["updated_at"],
                         "projectTitle": row["project_title"],
                         "noteCount": len((project or {}).get("notes") or []),
+                        "validationStatus": validation.get("status") or "UNKNOWN",
+                        "timingMismatchCount": validation.get("timingMismatchCount") or 0,
+                        "sharedNoteWordCount": validation.get("sharedNoteWordCount") or 0,
+                        "lyricsMissing": bool(validation.get("lyricsMissing")),
+                        "notesMissing": bool(validation.get("notesMissing")),
                         "duration": ((project or {}).get("source") or {}).get("duration", 0),
                         "inputs": inputs,
                     })

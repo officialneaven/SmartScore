@@ -126,10 +126,24 @@ def audit_session(session_dir):
             if note_id not in note_ids:
                 issue('missing_note_link', 'lyricsDocument.syllables', id=word.get('id'), noteId=note_id)
     refined = build_refined_output(project)
+    alignment = refined.get('validation', {})
+    if alignment.get('lyricsMissing'):
+        issue('lyrics_missing_for_vocal_score', 'lyricsDocument.syllables', noteCount=len(notes))
+    if alignment.get('notesMissing'):
+        issue('notes_missing_for_audio', 'notes', audioDuration=audio.get('durationSeconds'))
+    if alignment.get('sharedNoteWordCount'):
+        issue('multiple_words_on_one_note', 'lyricsDocument.syllables',
+              count=alignment['sharedNoteWordCount'],
+              examples=alignment.get('sharedNoteWords', [])[:12])
+    if alignment.get('timingMismatchCount'):
+        issue('lyric_note_timing_drift', 'lyricsDocument.syllables',
+              count=alignment['timingMismatchCount'],
+              examples=alignment.get('timingMismatchSamples', [])[:12])
     return {'sessionId': manifest.get('sessionId'), 'revision': project.get('revision'),
             'audio': audio, 'noteCount': len(notes), 'uniqueNoteCount': len(note_ids),
             'wordCount': len(words), 'uniqueWordCount': len(word_ids),
             'barCount': refined.get('timeline', {}).get('barCount'),
+            'alignmentStatus': alignment.get('status'),
             'tempoMap': project.get('project', {}).get('tempoMap', []), 'issues': issues}
 
 

@@ -480,6 +480,54 @@ def build_refined_output(project: dict[str, Any], previous: dict[str, Any] | Non
         if (source_keys[index] if index < len(source_keys) else None)
         != (flow_keys[index] if index < len(flow_keys) else None)
     ]
+    # A valid ID link does not imply that the lyric is synchronized with its
+    # audio anchor. Whisper targets are evidence, not a reason to move MIDI.
+    timing_mismatches: list[dict[str, Any]] = []
+    missing_note_links: list[str] = []
+    words_by_note: dict[str, list[dict[str, Any]]] = {}
+    for index, word in enumerate(flow_words):
+        word_id = str(word.get("id") or "")
+        attached_ids = [str(item) for item in (word.get("attachedNoteIds") or ())]
+        for note_id in set(attached_ids):
+            if note_id in note_by_id:
+                words_by_note.setdefault(note_id, []).append({
+                    "wordId": word_id, "text": str(word.get("text") or ""),
+                    "index": index,
+                })
+        linked = [note_by_id[note_id] for note_id in attached_ids if note_id in note_by_id]
+        if not linked and word_id:
+            missing_note_links.append(word_id)
+        target = word.get("targetSample")
+        if not linked or target is None:
+            continue
+        target_sample = _integer(target, -1)
+        if not 0 <= target_sample < duration_samples:
+            continue
+        attack = min(linked, key=lambda note: _integer(note.get("startSample")))
+        note_sample = _integer(attack.get("startSample"))
+        delta_seconds = (note_sample - target_sample) / sample_rate
+        if abs(delta_seconds) > 2.0:
+            timing_mismatches.append({
+                "index": index,
+                "wordId": word_id,
+                "text": str(word.get("text") or ""),
+                "noteId": str(attack.get("id") or ""),
+                "targetSeconds": round(target_sample / sample_rate, 3),
+                "noteSeconds": round(note_sample / sample_rate, 3),
+                "deltaSeconds": round(delta_seconds, 3),
+                "targetBar": bisect_right(bar_starts, target_sample) if bars else None,
+                "noteBar": bisect_right(bar_starts, note_sample) if bars else None,
+            })
+    # A single note attack cannot engrave two distinct lyric syllables. Keep
+    # both source words intact and request an acoustic/MIDI review instead of
+    # silently treating the second word as a melisma.
+    shared_note_words = [
+        {"noteId": note_id, "words": linked_words}
+        for note_id, linked_words in words_by_note.items()
+        if len(linked_words) > 1
+    ]
+    no_lyric_flow = bool(notes) and not flow_words
+    no_note_flow = duration_samples > 0 and not notes
     old = previous or {}
     if old.get("schema") == SCHEMA and old.get("inputDigest") == input_digest:
         canonical_revision = max(1, _integer(old.get("revision"), 1))
@@ -525,7 +573,9 @@ def build_refined_output(project: dict[str, Any], previous: dict[str, Any] | Non
             "lyricDisplaySampleById": lyric_display_samples,
         },
         "validation": {
-            "status": "REVIEW_REQUIRED" if unassigned_words or out_of_range_notes or wording_mismatches else "READY",
+            "status": "REVIEW_REQUIRED" if (unassigned_words or out_of_range_notes
+                or wording_mismatches or timing_mismatches or missing_note_links
+                or no_lyric_flow or no_note_flow or shared_note_words) else "READY",
             "unassignedWordIds": unassigned_words,
             "outOfRangeNoteIds": out_of_range_notes,
             "suppliedWordCount": len(supplied_words),
@@ -533,6 +583,15 @@ def build_refined_output(project: dict[str, Any], previous: dict[str, Any] | Non
             "wordingMatchesSource": not wording_mismatches,
             "wordingMismatchCount": len(wording_mismatches),
             "wordingMismatchSamples": wording_mismatches[:24],
+            "timingMismatchCount": len(timing_mismatches),
+            "timingMismatchWordIds": [item["wordId"] for item in timing_mismatches],
+            "timingMismatchSamples": timing_mismatches[:48],
+            "missingNoteLinkWordIds": missing_note_links,
+            "sharedNoteWordCount": len(shared_note_words),
+            "sharedNoteWordIds": [word["wordId"] for item in shared_note_words for word in item["words"]],
+            "sharedNoteWords": shared_note_words[:48],
+            "lyricsMissing": no_lyric_flow,
+            "notesMissing": no_note_flow,
         },
         "provenance": {
             "pitch": "project MIDI/note events",
