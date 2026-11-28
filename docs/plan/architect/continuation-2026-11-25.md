@@ -461,6 +461,16 @@ Mỗi bước chỉ đổi một lớp hoặc một gesture. Khi lỗi, tắt c�
 
 **Thứ tự triển khai:** A → B → C → D → E → F. Có thể làm overlay read-only của E sau B để xem evidence của C; mọi gesture ghi dữ liệu phải chờ D. Cờ `sync.timingEvidenceV1=false` và `sync.timeCommandsV1=false` mặc định; bật lần lượt trên temporary session sau khi test BE, rồi mới trên hai session thật. Khi flag tắt, giữ playback và projection hiện có; không tự migrate note time. Mỗi bước cập nhật đúng hàng trên thành ☑ Done chỉ khi có artifact và bằng chứng của revision hiện hành.
 
+#### Checkpoint SYNC-02A.1 — baseline cơ học đã hoàn tất, nhãn nghe vẫn chờ
+
+**☑ Done cho audit chỉ đọc; ☐ Not done cho 30–50 nhãn nghe.** Owner Data/QC; input commit `83c053d0`, hai session/revision và audio hash ở trên. Entry point mới `tools/audit_score_timing.py`, test `tools/test_audit_score_timing.py`; sửa import của `tools/test_audit_session.py` để cả bộ audit chạy cùng lệnh. Tool chỉ đọc SQLite snapshot, `project.json`, manifest và audio; từ chối snapshot lệch hoặc hash audio khác. Output chứa mọi bar boundary, note sample, word target/link, RMS 120 ms trước/sau attack và review queue. Ngưỡng năng lượng tương đối và chênh word target ≥300 ms chỉ **xếp hàng để nghe**, không kết luận onset hoặc sửa MIDI.
+
+- [Bông Hoa Mới: JSON gzip revision 17](evidence/timing-audit-bong-hoa-moi-2026-11-28.json.gz): 110 bar, 553 note, 559 word, 11 ứng viên (3 năng lượng thấp, 2 word target lệch, 6 note có hai word). Nốt ở 266,908 s bị gắn cờ −160 dBFS trong cửa sổ 120 ms nhưng vocal bật lại gần 267,0 s; cần nghe/spectral trước khi coi là lỗi.
+- [Cứ Mãi Thế Thôi: JSON gzip revision 3](evidence/timing-audit-cu-mai-the-thoi-2026-11-28.json.gz): 92 bar, 519 note, chưa có lyrics, 9 ứng viên năng lượng thấp. Ba note đầu ở 14,435; 14,975; 17,565 s đo lần lượt −79,2; −81,8; −72,0 dBFS; năng lượng vocal tăng rõ gần 20,8–21,0 s. Đây là nghi vấn MIDI có note trong đoạn stem gần im lặng, **chưa tự xóa**.
+- Failure path đã thử: fixture sai snapshot bị từ chối; audio hash đổi bị từ chối; fixture có một note ở âm thanh và một note ở im lặng tạo cờ đúng, word target lệch 500 ms được ghi, bytes của source không đổi. Test suite audit/refined/command chạy 20/20 bằng `.venv/Scripts/python.exe -m unittest tools.test_audit_score_timing tools.test_audit_session tools.test_refined_alignment tools.test_project_commands`.
+
+**Bước tiếp theo tập trung:** nghe và đánh dấu các ứng viên đầu, nhất là 14–21 s của Cứ Mãi Thế Thôi; đối chiếu F0/spectral trước khi quyết định note thật hay nhiễu. Sau đó mới khóa `audio_sample ↔ bar/beat` ở SYNC-02B. Không dùng hai JSON này làm bản “ground truth” hoàn chỉnh.
+
 ## Lệnh chạy đã xác nhận
 
 ### Checkpoint 28-11-2026 — Notation / Transcription

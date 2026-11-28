@@ -7,7 +7,7 @@ import unittest
 import wave
 from pathlib import Path
 
-from audit_session import audit_session, read_database_project
+from tools.audit_session import audit_session, read_database_project
 
 
 class AuditSessionTest(unittest.TestCase):
