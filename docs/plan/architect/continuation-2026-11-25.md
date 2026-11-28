@@ -471,6 +471,30 @@ Mỗi bước chỉ đổi một lớp hoặc một gesture. Khi lỗi, tắt c�
 
 **Bước tiếp theo tập trung:** nghe và đánh dấu các ứng viên đầu, nhất là 14–21 s của Cứ Mãi Thế Thôi; đối chiếu F0/spectral trước khi quyết định note thật hay nhiễu. Sau đó mới khóa `audio_sample ↔ bar/beat` ở SYNC-02B. Không dùng hai JSON này làm bản “ground truth” hoàn chỉnh.
 
+#### Checkpoint SYNC-02A.2 — bộ nghe và bằng chứng acoustic, 28-11-2026
+
+**☑ Done cho công cụ/bộ rà chỉ đọc; ☐ Not done cho nhãn nghe độc lập, SYNC-02B và nghiệm thu 1:1.** `CYCLE-NOTATION-GRID-20261128 / TASK-P12-SYNC-02A.2`, liên kết SYNC-02A/C; input `d2fe497d`, Bông Hoa Mới revision 17, Cứ Mãi Thế Thôi revision 3, cùng SHA-256 đã ghi ở SYNC-02A.1. Owner triển khai Data/QC tooling; chưa có reviewer nghe độc lập hoặc xác nhận G2/G3. Phạm vi là chuẩn bị bằng chứng cho các nghi vấn ở checkpoint trước, không thay đổi thuật toán editor, timeline hay session.
+
+- Entry point `tools/review_score_acoustics.py`: tái dùng audit kiểm snapshot/hash/duration; tính RMS cửa sổ 20 ms, bước 10 ms, spectral flux và ứng viên cao độ autocorrelation 40 ms. Periodicity ≥0,8 chỉ là mức tương quan, **không phải xác suất có tiếng hát**. Pitch bị bỏ ở vùng dưới ngưỡng năng lượng; octave, legato, nhạc cụ và hơi thở vẫn cần nghe. Mỗi entry giữ note/word ID, audio sample, revision, hash nguồn và hash tool. `audioOnsetSample` của người nghe để `null`, không tự lấy peak gần nhất làm nhãn thật.
+- Output: **41 mốc** (21 Bông Hoa Mới, 20 Cứ Mãi Thế Thôi), gồm mọi note bị gắn cờ, trường hợp lyrics “nguôi”/“Tim”, đầu/cuối và phủ thời gian. Số lượng tối thiểu 20/bài không được làm rơi trường hợp bắt buộc. Mỗi mốc có PNG, WAV mono 8 kHz giữ gain, JSON đo và nhãn `PENDING`. Hai packet đầy đủ ở [Bông Hoa Mới](../../../local_data/acoustic-review-2026-11-28/bong-hoa-moi/README.md) và [Cứ Mãi Thế Thôi](../../../local_data/acoustic-review-2026-11-28/cu-mai-the-thoi/README.md), thuộc `local_data` không commit. Các báo cáo đo được giữ trong Git: [Bông Hoa Mới JSON gzip](evidence/acoustic-review-bong-hoa-moi-2026-11-28.json.gz), [Cứ Mãi Thế Thôi JSON gzip](evidence/acoustic-review-cu-mai-the-thoi-2026-11-28.json.gz).
+- **Finding có giới hạn:** tại ba attack 14,435 / 14,975 / 17,565 s của Cứ Mãi Thế Thôi, cả 12 frame trong 120 ms sau từng attack đều không có pitch candidate đủ điều kiện; RMS frame lớn nhất lần lượt −76,12 / −77,80 / −67,19 dBFS. Trên [phổ 13–23 s](evidence/acoustic-focus-cu-mai-the-thoi-2026-11-28.png), frame đầu vượt ngưỡng năng lượng ở 20,87 s, pitch candidate đầu ở 21,15 s ([dữ liệu](evidence/acoustic-focus-cu-mai-the-thoi-2026-11-28.json.gz)). Đây là bằng chứng cần rà ba note, chưa đủ để xóa hoặc dời. Ở attack 118,375 s bị cờ năng lượng thấp, vẫn có 3/12 frame periodic: cờ năng lượng không tương đương “không có tiếng hát”.
+- **Bông Hoa Mới:** tại note 266,907664 s, 12 frame đầu bằng −160 dBFS và không có pitch; frame đầu sau gap vượt ngưỡng ở 267,04 s, khoảng **132 ms sau attack MIDI**. Đây là mốc đo tự động, chưa là onset do người nghe xác nhận. Không sửa note, link, lời hay MIDI nguồn.
+- Failure paths/verification: **25/25 tests pass**, gồm silence/quiet tone/noise không gán pitch, tone 440 Hz và attack biết trước, absolute audio time/offset, EOF không padding, giữ mọi review flag, output không được nằm trong cây sessions, không ghi đè thư mục nhãn đã có, packet round-trip và hash bytes nguồn bất biến. CLI cũng tái kiểm snapshot/hash sau phân tích để từ chối session thay đổi giữa chừng. Đã kiểm ảnh mốc 14,435 s, toàn vùng 13–23 s và 266,908 s. So hash trước/sau toàn bộ **17/17 tệp** của hai session không đổi; session `137f04d3…` đã dirty từ trước và nằm ngoài công việc này. Không đổi JS/UI/runtime/PDF nên các gate lint/browser/PDF không áp dụng cho checkpoint công cụ này; không dùng kết quả này để thay nghiệm thu các phần đó.
+- Nguồn hướng dẫn: framework `CHU-TRINH-XAY-DUNG.md` trên đĩa có SHA-256 `8685883571e3225a3fdbb855fae385b04e6f3924d54340e2ba777b48bb62cc6a` (không có Git metadata); đã đọc Data `KY-NANG-DU-LIEU-CONTRACT.md`, QC `KY-NANG-KIEM-THU-TICH-HOP-VISUAL.md` và `ENGINEERING-BASELINE.md`. Môi trường `.venv`: NumPy 2.5.2, SciPy 1.18.1, matplotlib 3.11.2; dependency vẽ tùy chọn được khai báo trong `tools/requirements-acoustic-review.txt`. Chưa có kiểm chứng độc lập nên không phát `green_bug_free` hay nghiệm thu production.
+
+Lệnh tái tạo (dùng thư mục output mới nếu packet đã tồn tại để giữ nhãn nghe):
+
+```powershell
+.venv/Scripts/python.exe -m pip install -r tools/requirements-acoustic-review.txt
+.venv/Scripts/python.exe tools/review_score_acoustics.py sessions/02b7bf72-eae1-4e69-9ec2-5f68c2c668c3 --output local_data/acoustic-review-2026-11-28/bong-hoa-moi
+.venv/Scripts/python.exe tools/review_score_acoustics.py sessions/41458bed-19e3-49e1-9a40-0c1670e10012 --output local_data/acoustic-review-2026-11-28/cu-mai-the-thoi
+.venv/Scripts/python.exe -m unittest tools.test_review_score_acoustics tools.test_audit_score_timing tools.test_audit_session tools.test_refined_alignment tools.test_project_commands
+python tools/render_plan.py
+git diff --check
+```
+
+**Bước tiếp theo:** nghe/đánh dấu 41 mốc trong `labels.json`, giữ uncertainty và trường hợp không xác định; đặc biệt ba note trước 20,87 s và note Bông Hoa Mới ở 266,908 s. Gold set hiện **0/41 nhãn xác nhận**, chưa thể chấm median/p95 hay sửa SSOT dựa trên bộ này. SYNC-02B vẫn mở theo dependency đã chốt; phần đo C mới phục vụ rà baseline, chưa là detector onset hoàn chỉnh.
+
 ## Lệnh chạy đã xác nhận
 
 ### Checkpoint 28-11-2026 — Notation / Transcription
