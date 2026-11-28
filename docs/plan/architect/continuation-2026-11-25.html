@@ -379,6 +379,341 @@ Who — owner từng task ở trên, QC độc lập theo framework khi nguồn 
 What missing — kiểm end-to-end hai bài, hội tụ command API, nhạc lý và PDF.
 What bottleneck — logic FE/BE còn trùng, nhiều đường DB, báo cáo cũ thiếu bằng chứng hiện hành.
 What ok — lint inline và ba phép thử gate đã chạy qua trên máy local.</p>
+<h2>Đề xuất chờ người dùng xác nhận — editor theo bar/grid (28-11-2026)</h2>
+<p><strong>Trạng thái:</strong> ☐ Not done, giai đoạn 1 (yêu cầu và đánh giá tác động); chưa sửa hành vi sản phẩm. Mốc đầu vào là commit <code>89f2d9d0</code>, ảnh editor người dùng gửi 28-11-2026, framework <code>E:/Work Hold/.instruction/instructions-main/instructions-main/framework/CHU-TRINH-XAY-DUNG.md</code> đã đọc trên đĩa. Mã chu trình <code>CYCLE-NOTATION-GRID-20261128</code>. Owner triển khai: ScoreLocal FE/BE; Denoise FE sở hữu vỏ trang. QC kiểm chứng độc lập sau triển khai.</p>
+<h3>Quy tắc SSOT đề xuất</h3>
+<ul>
+<li>Audio source (hash, sample rate, sample count) bất biến. Mọi thời điểm hiển thị quy đổi về sample của audio. BPM/tempo map dựng vạch bar và beat, không tự đổi thời điểm của nốt/words đã lưu.</li>
+<li>Note event có ID, pitch, <code>startSample</code>, <code>endSample</code>; word có ID, thứ tự lyrics, <code>attachedNoteIds</code>. <strong>Một piano roll là vùng Notes + Words duy nhất</strong>: mỗi note là một khối có chữ bên trong, cùng X/Y/time. Không có lane Notes/Words riêng hay một duration thứ hai chỉ để vẽ word.</li>
+<li>Một word gắn một note: word và note có cùng hai mép hiển thị. Melisma có một word gắn nhiều note liên tiếp: word trải từ mép đầu note đầu đến mép cuối note cuối, các note giữ riêng ID. Nếu một note có hai word mà chưa có tách attack, hiển thị cờ cần xử lý và lệnh Split; không tự xóa hoặc gộp chữ.</li>
+<li>Chord event có ID, symbol, <code>barIndex</code> và <code>slotIndex</code>. Trong 4/4, mỗi bar có 16 slot: beat 1/2/3/4 bắt đầu ở slot 0/4/8/12. Backend tính sample từ tempo map để phát và vẽ; khi đổi BPM, chord giữ tọa độ bar/slot. Đây là ngoại lệ có chủ ý so với note/word neo vào audio sample.</li>
+<li>Gesture FE chỉ giữ preview tạm. Khi thả chuột, gửi command có <code>expectedRevision</code>; BE xác thực thứ tự, link, pitch, sample và grid, tính projection mới rồi trả về. Hai tab render cùng revision đã chấp nhận. Undo/redo là command, không tự sửa bản sao FE.</li>
+</ul>
+<h3>Phạm vi UI và hợp đồng tác vụ</h3>
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Giao diện / tác vụ</th>
+<th>Command hoặc projection</th>
+<th>Acceptance chính</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>REQ-G01</td>
+<td>Trong Denoise dùng một hàng tài liệu (Back, tên bài, File/Edit/View/Insert/Format), một toolbar theo tab (icon và tooltip), tabs, page bar chỉ ở Transcription, status bar mỏng ở cuối vùng tài liệu; audio transport cố định riêng. Gom nút Split/Duplicate/Tie/note kind, chord, snap, zoom và Retranscript theo nhóm; mỗi lệnh có đúng một vị trí chính.</td>
+<td><code>NotationScorePage.tsx</code>, ScoreLocal <code>index.html</code> CSS/DOM; dùng token Denoise và icon SVG có accessible name.</td>
+<td>Ở 1366×768 và 390px không tràn, không lặp action hoặc thông tin; keyboard/tooltip/focus rõ.</td>
+</tr>
+<tr>
+<td>REQ-G02</td>
+<td>Piano roll tăng row height; <strong>một note là một khối bo góc, chữ nằm ngay trong khối đó</strong> (ảnh người dùng gửi 28-11: “Qua”, “Phố” là hai khối kề nhau cùng hàng D5). Cột trái sticky hiển thị phím/pitch theo từng hàng. Bỏ lane Notes và Words tách rời. Bên dưới chỉ có Chords rồi Waveform. Word dài khi zoom nhỏ hiện ellipsis/tooltip, không kéo giãn thời gian thật.</td>
+<td>Projection gồm <code>noteId</code>, <code>wordIds</code>, <code>startSample</code>, <code>endSample</code>, pitch và trạng thái tie/melisma.</td>
+<td>Hai word cạnh nhau cùng pitch vẫn là hai note ID và hai mép độc lập; không chip chồng hoặc rơi ngoài, không mất từ.</td>
+</tr>
+<tr>
+<td>REQ-G03</td>
+<td>Mép trái/phải của note body chứa word kéo được trực tiếp trên piano roll. Với link 1:1, mép note và word là một. Với melisma, word trải qua nhiều note có mép đầu/cuối từ note biên; kéo vượt attack kế tiếp bị chặn, có lệnh Ripple riêng nếu muốn dời chuỗi sau.</td>
+<td><code>resize_note</code>, <code>resize_word_span</code> (BE quy đổi sang note ID), <code>move_note</code>, <code>move_word_link</code>; preview bằng pointer capture, commit một command ở pointerup.</td>
+<td>Mép composite note trùng thời gian word linked sau zoom/scroll/reload; không tạo duration âm, overlap ngầm hay link mồ côi; undo khôi phục cả hai tab.</td>
+</tr>
+<tr>
+<td>REQ-G04</td>
+<td>Waveform kéo để tạo selection có hai mép chỉnh được, click seek, double-click phát selection, Space+drag pan; chuột phải trên selection mở context: nghe/loop, chọn note hoặc word gần vùng, Link/Unlink, Split tại mép/cursor. Menu hiển thị thời gian và ID trước khi áp dụng.</td>
+<td>Selection là UI state; <code>link_word_note</code>, <code>unlink_word_note</code>, <code>split_note_at_sample</code>; BE kiểm sample thuộc audio và bảo toàn word order.</td>
+<td>Không nhầm drag selection thành seek; vùng chọn giữ đúng sample khi zoom; link đúng nốt/từ rồi cả hai tab và reload đồng nhất.</td>
+</tr>
+<tr>
+<td>REQ-G05</td>
+<td>Ruler hai tầng: số bar và beat 1–4; vạch slot 1/16 khi đủ zoom. Một trục X dùng chung cho ruler, piano roll Notes+Words, Chords và waveform. Chord kéo theo slot, nhiều chord trong một bar được; chord flow về sau giữ thứ tự. Note/word edit snap 1/16 theo bar tương ứng.</td>
+<td>BE xuất bar boundaries + slot-to-sample map từ tempo map; <code>move_chord_to_grid</code>, <code>move_note_to_grid</code>, <code>resize_note_to_grid</code>; migration chord từ <code>startSample</code> cũ sang bar/slot với provenance.</td>
+<td>Bar 8 có 16 vị trí hợp lệ, slot 0/4/8/12 đúng beat 1–4; không có chord đứng giữa slot; tempo change và bar cuối vẫn đúng; audio bytes không đổi.</td>
+</tr>
+<tr>
+<td>REQ-G06</td>
+<td>Gộp horizontal viewport thay cho nhiều <code>scrollLeft</code> riêng; bar number sticky theo chiều dọc, playhead và selection đi xuyên ruler → piano roll Notes+Words → Chords → Waveform. Chỉ dựng chip trong vùng nhìn thấy cộng buffer để tránh lag.</td>
+<td>Shared <code>sampleToX</code>/<code>xToSample</code>, <code>sampleToGrid</code>/<code>gridToSample</code> từ projection; render viewport, drag preview bằng transform/RAF.</td>
+<td>Zoom giữ sample dưới con trỏ; không drift giữa vùng; kéo trong bài 552 note/559 word không re-render toàn score mỗi frame.</td>
+</tr>
+</tbody>
+</table>
+<h3>Thứ tự triển khai và kiểm chứng từng bước</h3>
+<ol>
+<li><strong>P12-A — Baseline:</strong> lưu ảnh/đo chiều cao thanh, số nút trùng, scroll/zoom drift, thời gian drag và render với hai session thật; chụp trường hợp bar 8 và “nguôi đi”. Không đổi dữ liệu session.</li>
+<li><strong>P12-B — BE contract:</strong> thêm grid projection và command ID riêng cho link/resize/split/chord; migration idempotent từ chord sample cũ; test 4/4 bar 8, tempo change, melisma, hai word một note, conflict/retry. Entry point <code>refined_output.py</code>, <code>session_store.py</code>, <code>server.py</code>.</li>
+<li><strong>P12-C — Geometry:</strong> một time axis + một scroll container; ruler theo bar/beat/slot và zoom neo sample. Test pixel alignment tại đầu/giữa/cuối bài và mọi mức zoom.</li>
+<li><strong>P12-D — MIDI composite:</strong> hàng pitch lớn và word chip lồng trong note; chọn/resize/drag bằng command mới. Test ID, độ dài, collision, chain, undo/redo, reload và đồng bộ Transcription.</li>
+<li><strong>P12-E — Waveform:</strong> selection, context menu và link/unlink/split theo sample; test seek/loop, kéo ra ngoài viewport, chuột phải, bàn phím và audio nguồn không đổi.</li>
+<li><strong>P12-F — Chords:</strong> snap 1/16, nhiều chord/bar, audition và ký âm theo projection; test bar 8 và thay BPM.</li>
+<li><strong>P12-G — UI shell:</strong> gom menu/toolbar/page/status theo Denoise, icon + tooltip, responsive và accessibility; bỏ các nút/badge trùng sau khi toàn bộ chức năng đã chuyển chỗ.</li>
+<li><strong>P12-H — Nghiệm thu:</strong> <code>npm ci</code>, <code>npm run test:lint</code>, <code>npm run lint</code>, Python command/refined tests, browser E2E hai tab, playback, save/reload, PDF và visual so với baseline. Chỉ ghi Done khi từng acceptance có bằng chứng ở revision hiện hành.</li>
+</ol>
+<p><strong>Bố cục đã được người dùng chốt:</strong> ruler → piano roll gộp Notes + Words → Chords → Waveform. Thêm/sửa note và word trực tiếp trên piano roll, cùng một command vào SSOT. Với snap 1/16, thao tác sửa mới dùng grid; note/word đã import giữ sample gốc cho tới khi người dùng chạy Quantize riêng, để không tự dịch attack khỏi audio.</p>
+<h3>Đặc tả code cho P12 — chỉ là proposal, chưa bật tính năng</h3>
+<p><strong>Đường đi dữ liệu duy nhất:</strong> <code>source audio + project revision</code> → <code>session_store.py</code> nhận command → <code>refined_output.py</code> chuẩn hóa và dựng bar/slot projection → SQLite commit nguyên transaction → API trả revision và projection → cả Notation/Transcription vẽ lại từ response. FE chỉ đổi vị trí pixel trong lúc kéo để preview; không tự sửa <code>project.notes</code>, <code>project.project.chords</code> hoặc <code>attachedNoteIds</code> trước khi BE chấp nhận. Các hàm cũ <code>pushCommand()</code> và <code>replace_project</code> vẫn có thể phục vụ thao tác chưa di trú nhưng mọi thao tác P12 phải đi typed command. Không có hai bản ghi MIDI/word/chord độc lập theo tab.</p>
+<h4>Cờ triển khai và cài đặt</h4>
+<table>
+<thead>
+<tr>
+<th>Tên cờ/cài đặt</th>
+<th>Chủ sở hữu, mặc định</th>
+<th>Điều kiện bật và tác dụng</th>
+<th>Khi tắt hoặc rollback</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>editor.typedCommandsV2</code></td>
+<td>BE capability, <code>false</code></td>
+<td>Bật sau migration và test 409/retry; cho phép <code>resize/move/split/link/chord</code> qua <code>session_store.apply_command</code>. Là tiền đề mọi cờ sửa dữ liệu ở dưới.</td>
+<td>UI ẩn gesture mới; command V2 trả 403 <code>feature_disabled</code>, dữ liệu V1 còn đọc được.</td>
+</tr>
+<tr>
+<td><code>editor.barGridV2</code></td>
+<td>BE capability, <code>false</code></td>
+<td>BE phát <code>barGrid</code> gồm ID bar, boundary sample, beat và slot; tiền đề snap/ruler/chord.</td>
+<td>FE dùng ruler hiện tại, không ghi slot mới.</td>
+</tr>
+<tr>
+<td><code>editor.compositeMidiWords</code></td>
+<td>FE capability, <code>false</code></td>
+<td>Cần <code>typedCommandsV2</code>; render một note body chứa word label bằng cùng <code>wordId/noteId</code>; ẩn hai lane Notes/Words cũ.</td>
+<td>UI V1 vẫn có lanes cũ để rollback, nhưng khi flag ON chỉ thấy một piano roll.</td>
+</tr>
+<tr>
+<td><code>editor.waveformRangeTools</code></td>
+<td>FE capability, <code>false</code></td>
+<td>Cần <code>typedCommandsV2</code> + <code>barGridV2</code>; bật range, context link/split.</td>
+<td>Waveform chỉ seek/play như hiện tại.</td>
+</tr>
+<tr>
+<td><code>editor.chordGridV2</code></td>
+<td>BE + FE capability, <code>false</code></td>
+<td>Cần <code>typedCommandsV2</code> + <code>barGridV2</code>; chord dùng <code>barId,slotIndex</code>, nhiều chord/bar.</td>
+<td>Chord cũ read-only theo sample projection; không downgrade DB hoặc mất chord.</td>
+</tr>
+<tr>
+<td><code>editor.sharedViewport</code></td>
+<td>FE capability, <code>false</code></td>
+<td>Ruler, lanes, piano roll, waveform dùng một scroll/zoom controller; nên bật trước composite.</td>
+<td>Các scroll hiện hành vẫn hoạt động; không giữ hai controller đồng thời.</td>
+</tr>
+<tr>
+<td><code>editor.virtualizeLanes</code></td>
+<td>FE capability, <code>false</code></td>
+<td>Bật sau <code>sharedViewport</code>, chỉ mount phần nhìn thấy + buffer 1 viewport.</td>
+<td>Render toàn bài như cũ để cô lập lỗi interaction.</td>
+</tr>
+<tr>
+<td><code>editor.compactChrome</code></td>
+<td>Denoise + Score FE, <code>false</code></td>
+<td>Bật sau kiểm tra action parity, icon, tooltip, responsive; đổi vị trí toolbar.</td>
+<td>Khôi phục chrome cũ mà không đổi dữ liệu.</td>
+</tr>
+<tr>
+<td><code>snap.enabled</code></td>
+<td>UI preference, <code>true</code> khi Grid V2 bật</td>
+<td>Kéo/sửa mới snap; toggle toolbar, không âm thầm sửa note import.</td>
+<td>Gesture gửi sample gốc; BE vẫn kiểm bounds và link.</td>
+</tr>
+<tr>
+<td><code>snap.slotsPerQuarter</code></td>
+<td>BE constant + capability, <code>4</code></td>
+<td>4/4 có 16 slot/bar; 6/8 có 12 slot/bar. Không coi <code>16</code> là hằng số cho mọi meter.</td>
+<td>Không áp dụng khi không có grid.</td>
+</tr>
+<tr>
+<td><code>editor.quantizeImported</code></td>
+<td>Tác vụ riêng, <code>false</code></td>
+<td>Chỉ chạy sau nút Quantize + review sai lệch sample; lưu từng thay đổi bằng command.</td>
+<td>Import giữ nguyên sample/time của audio.</td>
+</tr>
+<tr>
+<td><code>editor.ripple</code></td>
+<td>UI command option, <code>false</code></td>
+<td>Chỉ bật rõ trong tool để dời chuỗi phía sau; BE xử lý trong một transaction.</td>
+<td>Resize/move không dịch chuyển event khác.</td>
+</tr>
+</tbody>
+</table>
+<p>Capability lấy từ API theo session và version, không lấy từ <code>localStorage</code>; FE chỉ lưu zoom, vị trí scroll, active tool và trạng thái bật snap/ripple như preference. BE là nơi quyết định cờ ảnh hưởng dữ liệu. Không cho bật cờ phụ khi thiếu tiền đề. Mọi response chứa <code>schemaVersion</code>, <code>revision</code>, <code>capabilities</code>; session cũ đọc được trước và sau migration. Có thể bật theo một session thử nghiệm trước hai session thực, đo log, rồi bật rộng; rollback chỉ tắt UI/command mới, không xóa migration.</p>
+<p>Định nghĩa cụ thể: cấu hình BE <code>EDITOR_V2_ENABLED=false</code> là khóa tổng; bảng/cột <code>session_editor_features</code> trong SQLite chứa các cờ <code>typedCommandsV2,barGridV2,chordGridV2</code> theo session cùng <code>schemaVersion=2</code>; API trả giao của khóa tổng và cờ session. Cờ thuần trình bày <code>compositeMidiWords,waveformRangeTools,sharedViewport,virtualizeLanes,compactChrome</code> nằm trong cấu hình FE nhưng chỉ hiện nếu capability BE tương ứng có mặt. Không rải string cờ ở JSX/DOM: một <code>EditorCapabilities</code> object và hàm <code>canUse(feature, sessionCapabilities)</code> quyết định tất cả. <code>snap.enabled</code>/<code>editor.ripple</code> là preference gửi kèm từng command, không ghi như tính chất của note.</p>
+<h4>BE/DB: tệp, hàm, schema và phép tính</h4>
+<ol>
+<li><code>refined_output.py</code>: tách <code>_bar_grid</code> hiện tại thành <code>build_bar_grid(source, tempo_map, meter)</code> trả <code>barId</code>, <code>index</code>, <code>startSample</code>, <code>endSample</code>, <code>beats</code>, <code>slots</code>. Tạo <code>grid_to_sample(barId, slotIndex)</code> bằng tích phân tempo từng đoạn trong bar, <code>sample_to_grid(sample, rounding)</code> là hàm ngược với tie-break về slot sớm hơn. Slot có tọa độ hữu tỉ theo beat; sample nguyên chỉ là projection. Bar cuối ngắn vẫn nhận slot hợp lệ nằm trong duration; không sinh slot sau EOF. Thêm <code>project_editor_projection()</code> trả note/word/chord ID và khoảng sample, link cùng <code>barGrid</code>; kiểm monotonic, unique ID, boundary và audio hash.</li>
+<li><code>session_store.py</code>: thêm migration idempotent <code>editor_schema_v2</code>. Chord cũ <code>startSample</code> được ánh xạ vào bar/slot gần nhất, giữ <code>legacyStartSample</code> và <code>migrationDeltaSamples</code> để audit; chord mới chỉ lưu <code>barId,slotIndex</code> làm tọa độ chuẩn. Không thay nguồn audio, note, word, lyrics bằng migration này. Tăng revision một lần cho migration có thay đổi; transaction rollback nếu chord ngoài duration hoặc tempo map thiếu. <code>get_session()</code> đọc V1/V2 và trả một projection thống nhất.</li>
+<li><code>session_store.apply_command()</code>: dùng dispatch map thay nhánh logic FE. Thêm validator chung <code>check_expected_revision</code>, <code>check_command_idempotency</code>, <code>require_editor_capability</code>, <code>check_audio_bounds</code>, <code>check_grid_position</code>, <code>check_flow_invariants</code>. <code>commandId</code> retry phải trả cùng result; 409 trả revision hiện tại, 422 trả mã lỗi có <code>entityId/field</code>, không ghi nửa transaction. <code>_validate_editor_snapshot()</code> giữ cho legacy nhưng không là đường P12.</li>
+<li><code>server.py</code>: expose <code>GET /api/sessions/{id}/editor-projection</code> và route command hiện hành với typed payload; nội dung response là <code>{schemaVersion, revision, commandId, accepted, projection, warnings}</code>. Có <code>GET /api/sessions/{id}/editor-capabilities</code> hoặc gộp vào projection để FE gate. Nếu API hiện có đổi tên thì dùng đường hiện hành, không tạo endpoint trùng chỉ để đổi URL.</li>
+<li><code>assets/js/project-commands.js</code>: giữ queue/retry <code>expectedRevision</code> hiện có, thêm <code>submitTypedCommand(type,payload)</code>; dedupe click/drag bởi <code>commandId</code>; 409 fetch projection rồi hiển thị conflict, không tự replay gesture trên dữ liệu mới; 422 trả marker vào đúng chip. Thay đổi projection chỉ xảy ra sau ACK.</li>
+</ol>
+<p><strong>Bất biến BE:</strong> <code>0 ≤ startSample &lt; endSample ≤ source.sampleCount</code>; ID không tái sử dụng; thứ tự lyrics không đảo khi link; không xóa word để chữa lỗi thiếu note; note và word linked 1:1 có cùng hình học theo projection; melisma span bằng min/max của các note linked liên tiếp; chord slot thuộc bar và không trùng vị trí trừ khi được hỗ trợ voice riêng; đổi BPM chỉ dịch vạch bar/chord projection, không dịch audio sample/note/word. <code>refinedOutput</code> sinh lại và lưu trong cùng transaction trước khi trả ACK.</p>
+<p>Projection JSON tối thiểu: <code>{schemaVersion:2,revision,source:{sha256,sampleRate,sampleCount},barGrid:[{barId,index,startSample,endSample,meter,slots:[{slotIndex,sample}]}],notes:[{id,midi,startSample,endSample,kind,wordIds}],words:[{id,ordinal,text,noteIds,startSample,endSample,reviewFlags}],chords:[{id,symbol,barId,slotIndex,startSample}],warnings:[]}</code>. <code>words.startSample/endSample</code> và <code>chords.startSample</code> là giá trị <strong>suy ra</strong>, không lưu làm nguồn sự thật thứ hai. Trường <code>ordinal</code> lấy từ lyrics pasted; khi có word chưa gắn note thì để <code>startSample/endSample=null</code> và hiển thị “cần gán” thay vì âm thầm bỏ chữ. Sample kiểu integer; bar/slot ID ổn định qua một revision, nếu đổi tempo làm thay đổi cấu trúc bar phải có migration/reconciliation rõ ràng trước khi ACK.</p>
+<h4>Typed command: payload, quyết định phía BE, kết quả</h4>
+<p>Envelope dùng queue hiện có: <code>{commandId, expectedRevision, type, payload}</code>. <code>requestedSample</code> là tọa độ thô lấy từ pointer trên waveform/trục X; <code>snap</code> là <code>{enabled, slotsPerQuarter:4}</code>. BE tự tính <code>acceptedSample/barId/slotIndex</code>, không tin tọa độ đã làm tròn từ FE. Kết quả mọi lệnh gồm accepted event IDs, revision và projection mới; FE dùng một renderer cho cả hai tab.</p>
+<table>
+<thead>
+<tr>
+<th><code>type</code> và payload bắt buộc</th>
+<th>BE phải làm</th>
+<th>Test bắt buộc</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>insert_note_with_word</code>: <code>requestedStartSample,requestedEndSample,midi,wordId? OR newWordText?,snap</code></td>
+<td>Trong một transaction cấp <code>noteId</code>; nếu có <code>wordId</code> thì chỉ nhận word chưa gắn và giữ <code>ordinal</code>; nếu nhập chữ mới thì tạo <code>wordId</code>, chèn đúng vị trí trong lyrics flow/phrase và cập nhật raw source tương ứng hoặc yêu cầu user chọn điểm chèn. Không commit note mồ côi do UI bỏ qua bước nhập chữ.</td>
+<td>Double-click vùng trống tạo note + chọn word chưa gắn; reload có cả hai ID; hủy popup không tạo gì.</td>
+</tr>
+<tr>
+<td><code>edit_note_word</code>: <code>noteId,wordId,text?,midi?,requestedStartSample?,requestedEndSample?,snap</code></td>
+<td>Chỉnh trực tiếp phần chữ/pitch/time của composite note, BE kiểm word thuộc note và lyrics order trước commit; sửa text là chỉnh canonical lyrics, không tạo bản chữ riêng trong FE.</td>
+<td>Sửa “Qua” không đổi “Phố”; hai tab/PDF cùng cập nhật.</td>
+</tr>
+<tr>
+<td><code>move_note</code>: <code>noteId, requestedSample, requestedMidi?, snap, ripple</code></td>
+<td>Giữ duration, kiểm pitch 0–127, clamp vào audio; snap nếu bật. Nếu <code>ripple=false</code>, từ chối va chạm với attack sau thay vì tự đẩy chuỗi. Word link đi theo ID note.</td>
+<td>Move note đầu/cuối, pitch, overlap, reload, undo.</td>
+</tr>
+<tr>
+<td><code>resize_note</code>: <code>noteId, edge:left/right, requestedSample, snap, ripple</code></td>
+<td>Giữ cạnh kia, min duration một slot khi snap hoặc một sample khi tắt; cập nhật word span bằng linked note IDs. Không sinh duration thứ hai cho word.</td>
+<td>Kéo hai mép tại các mức zoom, melisma, EOF.</td>
+</tr>
+<tr>
+<td><code>resize_word_span</code>: <code>wordId, edge, requestedSample, snap, ripple</code></td>
+<td>Tra note đầu/cuối linked và gọi cùng domain service <code>resize_note</code>; nếu word chưa linked hoặc nhiều word chung một attack, trả 422 <code>requires_link_or_split</code>.</td>
+<td>1:1 cùng mép; melisma chỉ đổi note biên; shared attack có lỗi cụ thể.</td>
+</tr>
+<tr>
+<td><code>split_note_at_sample</code>: <code>noteId, requestedSample, snap, wordDistribution</code></td>
+<td>BE tạo ID note mới; hai note liền nhau, cùng pitch ban đầu; <code>wordDistribution</code> cho phép chọn <code>keep_left</code>, <code>move_right</code>, <code>split_shared_words</code>. Không tự tách chữ chính tả.</td>
+<td>“nguôi đi” tách thành hai attack, giữ đủ hai word/đúng thứ tự, undo gộp lại.</td>
+</tr>
+<tr>
+<td><code>duplicate_note</code>: <code>noteId, requestedSample, snap, linkPolicy</code></td>
+<td>BE cấp ID mới; mặc định <code>linkPolicy=none</code> và gắn cờ cần gán word, không copy word ID gây hai note cùng sở hữu sai. Có thể chọn melisma rõ ràng.</td>
+<td>Không copy ID, không mất word, không phủ overlap.</td>
+</tr>
+<tr>
+<td><code>link_word_note</code> / <code>unlink_word_note</code>: <code>wordId,noteId,mode:replace/add_melisma</code></td>
+<td><code>replace</code> chuyển link, không xóa word cũ; <code>add_melisma</code> yêu cầu note liên tiếp trong cùng flow; báo conflict khi phá thứ tự lyric.</td>
+<td>Kéo “nguôi/đi”, hai word một note, kéo “Hôm” không làm mất “suy”.</td>
+</tr>
+<tr>
+<td><code>move_chord_to_grid</code>: <code>chordId,targetBarId,targetSlotIndex,ripple</code></td>
+<td>Chỉ dùng bar+slot hợp lệ; BE duy trì thứ tự chord flow, <code>ripple=true</code> dịch các chord sau nếu slot đích đã có chord; không đẩy note/word/audio.</td>
+<td>Bar 8, slot 0/4/8/12, hai/ba chord một bar, bar cuối.</td>
+</tr>
+<tr>
+<td><code>create_chord</code> / <code>update_chord</code> / <code>delete_chord</code>: <code>chordId?,symbol,barId,slotIndex</code></td>
+<td>Kiểm symbol, vị trí và thứ tự; audition FE phát piano theo pitch set suy ra từ symbol nhưng không thay SSOT; score lấy tên từ projection.</td>
+<td>Edit một chord rồi hai tab + PDF cùng tên/vị trí.</td>
+</tr>
+<tr>
+<td><code>quantize_selection</code>: <code>entityIds,slotsPerQuarter,previewToken</code></td>
+<td>Chỉ áp dụng sau BE trả preview sai lệch sample cho từng event và người dùng xác nhận; cấm implicit quantize toàn project.</td>
+<td>Nốt gần attack không bị dịch khi chỉ mở session; sai lệch được báo trước.</td>
+</tr>
+<tr>
+<td><code>undo_command</code> / <code>redo_command</code>: <code>targetCommandId</code></td>
+<td>BE khôi phục state transaction trước/sau command, cấp revision mới, giữ audio source bất biến.</td>
+<td>Undo/redo qua reload và hai tab; conflict 409.</td>
+</tr>
+</tbody>
+</table>
+<p>Nếu code hiện tại đã có lệnh tương đương, tái dùng tên/route cũ nhưng phải đạt cùng hợp đồng. Không triển khai tất cả qua <code>replace_project</code>. Với lệnh split/duplicate, UI phải hiển thị preview phân phối word trước khi commit; nếu không đủ thông tin thì lệnh trả lỗi giải thích được và giữ nguyên state.</p>
+<h4>FE: hàm thay thế, event và vị trí giao diện</h4>
+<ol>
+<li>Tách code trong <code>index.html</code> thành <code>assets/js/editor-axis.js</code> (<code>sampleToX</code>, <code>xToSample</code>, <code>gridToSample</code>, <code>sampleToGrid</code>, <code>zoomAroundPointer</code>), <code>editor-viewport.js</code> (một horizontal scroll owner, rAF playhead, visible range + buffer), <code>editor-gestures.js</code> (pointer capture, edge hit testing, drag preview, commit typed command), <code>editor-projection.js</code> (selector thuần từ BE projection), <code>editor-waveform.js</code> (selection và menu). <code>index.html</code> chỉ wiring DOM và gọi render. Các module không tính lại bar grid từ BPM; nhận projection BE.</li>
+<li>Thay <code>syncAudioFlowScroll()</code> (hiện đồng bộ nhiều <code>scrollLeft</code>) bằng một container sở hữu scroll X. Thứ tự chỉ là ruler → piano roll Notes+Words → Chords → waveform, cùng content width; cột pitch sticky ở trái và không đi theo scroll X. <code>sampleToX(xToSample(px))</code> giữ sai số ≤1px trên ba mốc đầu/giữa/cuối và các zoom Fit, 1×, 4×; zoom quanh pointer giữ cùng sample dưới con trỏ.</li>
+<li><code>renderAudioFlow()</code> chỉ dựng DOM trong <code>[visibleStartSample-buffer,visibleEndSample+buffer]</code>; keys là entity ID ổn định để click không remount toàn trang. Click trực tiếp note body chọn note và word linked; double-click phần chữ sửa word, kéo body sửa pitch/time, kéo mép sửa duration. <code>renderScore()</code>/Transcription đọc cùng revision; khi command ACK, cập nhật projection một lần rồi render cả hai. Không gọi <code>renderAll()</code> mỗi <code>pointermove</code>.</li>
+<li><code>startAudioFlowDrag</code>/<code>endAudioFlowDrag</code>: thêm handle trái/phải trên <strong>một note body</strong>, không tạo ba gesture cạnh tranh ở ba lane; nhận <code>pointerId</code>, <code>setPointerCapture</code>, ngưỡng drag 4px, rAF transform tạm. <code>pointerup</code> chuyển pixel → <code>requestedSample</code> và gửi đúng một command. <code>pointercancel</code>, Escape, mất focus khôi phục projection cũ. Khi backend trả 409/422, xoá preview và hiện lỗi tại chip. Keyboard: Tab tới chip/handle, Arrow theo slot, Shift+Arrow resize cạnh được focus, Enter mở editor, Escape hủy.</li>
+<li>MIDI piano roll: row pitch đủ cao cho note body, padding dọc khoảng 8px; <strong>note body chính là chip chứa chữ căn giữa</strong>, không vẽ thêm một chip nhỏ lệch mép trong nó. X trái/phải lấy từ <code>startSample/endSample</code>; Y lấy từ <code>midi</code>; nhãn phím/pitch sticky ở trái và scroll Y theo quãng C3–C4 hoặc C4–C5, cho đổi octave. Hai note liên tiếp cùng D5 (“Qua”, “Phố” trong ảnh tham chiếu) vẽ thành hai hình chữ nhật kề nhau, mỗi cái có <code>noteId/wordId</code> riêng và hai resize handle riêng; không merge chỉ vì trùng pitch. Một word/một note hiển thị trọn khi đủ zoom. Nhiều word chung một note là trạng thái cần Split: hiển thị đủ chữ khi mở chi tiết và cảnh báo trên note, không âm thầm xếp chồng hay bỏ chữ. Note ngắn vẫn theo thời gian thật; text dùng ellipsis/tooltip thay vì ép min-width làm sai trục X. Không render hai hàng overview Notes/Words khi composite ON.</li>
+<li>Waveform: click dưới 4px seek; drag ≥4px tạo range <code>[startSample,endSample]</code>; hai handle resize range; Alt+wheel/toolbar zoom X; Space+drag pan; double-click selection play/loop. <code>contextmenu</code> chặn menu browser chỉ trong waveform và mở “Link note”, “Link word”, “Unlink”, “Split”, “Audition”, “Loop”; danh sách target lấy từ projection và hiển thị ID, text/pitch, thời gian. Context action gửi typed command; selection chỉ là UI state.</li>
+<li>Chords: thay <code>endAudioChordDrag()</code> đang đổi <code>startSample</code> tự do bằng <code>move_chord_to_grid(barId,slotIndex)</code>. Lane cho thấy beat mạnh 1–4 và vạch 1/16 khi zoom đủ; hiển thị symbol trong slot, kiểm overlap cùng vị trí. Click symbol audition piano; kéo chỉ preview slot, không phát nhiều lần. Score renderer và PDF lấy chord from BE projection, không tái tính từ input lyrics.</li>
+<li>Ruler: <code>bar number</code> ở mép trái mỗi bar; hàng beat 1–4; tick phụ 1/16 chỉ khi mỗi slot ≥8px; hover tooltip <code>bar.beat.slot</code> và thời gian. Với meter khác 4/4, nhãn beat theo meter, số slot theo công thức trên. Playhead xuyên tất cả lane. Màu/spacing/icon dùng token Denoise, không tạo thanh trạng thái trùng trong khung score.</li>
+<li>Vỏ trang: <code>frontend/src/pages/NotationScorePage.tsx</code> giữ điều hướng và một doc header; <code>frontend/src/components/layout/Header.tsx</code> giữ global app header. Score embed chứa menu/toolbar/tabs/page bar/status theo vai trò duy nhất. Các action File/Edit/Preview/Add/Format được liệt kê trong một registry <code>{id, label, icon, shortcut, enabledWhen, handler}</code>; menu và icon toolbar cùng gọi registry, không tạo handler đôi. Dời từng action rồi mới bỏ nút cũ; toolbar dùng tooltip và <code>aria-label</code> tiếng Việt, shortcut hiển thị trong menu. Bridge iframe nếu cần chỉ dùng message type đã liệt kê, kiểm <code>origin</code> + session ID + revision; không gửi code/HTML tự do.</li>
+</ol>
+<h4>Checklist từng thay đổi nhỏ, cờ và bằng chứng trước bước kế</h4>
+<table>
+<thead>
+<tr>
+<th>Bước/commit</th>
+<th>Sửa gì, cờ nào được bật</th>
+<th>Bằng chứng để qua bước</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P12-00 — chụp baseline</td>
+<td>Không bật cờ. Lưu screenshot 1366×768, 1920×1080, 390px; đo số hàng UI, chiều cao, frame time khi drag, alignment bar 8, “nguôi đi”, số render mỗi pointermove, audio seek và PDF hiện hành. Ghi session ID/revision/audio hash.</td>
+<td><code>docs/plan/architect/evidence/...</code> có ảnh + số đo, hai session thật được nhận dạng đúng, không ghi vào DB.</td>
+</tr>
+<tr>
+<td>P12-01 — grid thuần BE</td>
+<td>Thêm <code>build_bar_grid</code>, hàm đổi sample/grid và unit tests. <code>barGridV2=false</code>, chỉ shadow compare với <code>buildMeasures()</code> trên hai session.</td>
+<td>Boundary mẫu đúng tempo map, bar cuối, 4/4 và 6/8; cùng input cho cùng output; sai lệch được liệt kê.</td>
+</tr>
+<tr>
+<td>P12-02 — migration chord</td>
+<td>Thêm schema V2 và migration transaction. Vẫn tắt <code>chordGridV2</code>; log <code>migrationDeltaSamples</code> theo chord.</td>
+<td>Chạy migration hai lần có cùng kết quả; backup/restore; không đổi audio hash, note IDs, word IDs, lyrics order.</td>
+</tr>
+<tr>
+<td>P12-03 — typed commands core</td>
+<td>Thêm dispatch, revision/idempotency/422; bật <code>typedCommandsV2</code> cho session test.</td>
+<td>Retry cùng commandId không tạo event hai lần; 409 không ghi; source bất biến; DB và projection cùng revision.</td>
+</tr>
+<tr>
+<td>P12-04 — note/word commands</td>
+<td>Thêm insert-note-with-word, edit-note-word, move/resize/split/duplicate/link/unlink/undo; FE chưa bật gesture.</td>
+<td>Test “nguôi đi”, “Hôm/suy”, melisma, shared attack, thêm note gắn word chưa dùng, hủy thêm, overlap, EOF, undo/reload; không mất word hoặc ID.</td>
+</tr>
+<tr>
+<td>P12-05 — viewport/ruler</td>
+<td>Tạo axis và một scroll owner, bật <code>barGridV2</code> + <code>sharedViewport</code> chỉ session test.</td>
+<td>6 lane lệch ≤1px ở đầu/giữa/cuối; zoom dưới cursor giữ sample; scroll mobile và playback playhead đúng.</td>
+</tr>
+<tr>
+<td>P12-06 — composite + resize</td>
+<td>Bật <code>compositeMidiWords</code>; bỏ hai lane Notes/Words khi flag ON; thêm handle note body và editor chữ trực tiếp. Tạo fixture hai note D5 liên tiếp “Qua”/“Phố” đúng mẫu ảnh.</td>
+<td>Một note body chứa word; kéo mép phải “Qua” không kéo “Phố” trừ khi bật ripple; kéo note đổi Y nhưng word đi theo note ID; 409/422 rollback preview; chip không chồng ở 3 zoom.</td>
+</tr>
+<tr>
+<td>P12-07 — waveform</td>
+<td>Bật <code>waveformRangeTools</code>; range, menu, Link/Unlink/Split.</td>
+<td>Click seek khác drag select; loop đúng sample; context menu keyboard/mouse; không ghi audio file.</td>
+</tr>
+<tr>
+<td>P12-08 — chord grid</td>
+<td>Bật <code>chordGridV2</code>; create/move/update/delete, audition, score/PDF projection.</td>
+<td>Bar 8 có 16 slot, 1–3 chord/bar; chord trên preview và PDF cùng Y/X theo bar/slot; đổi BPM không đổi note/word samples.</td>
+</tr>
+<tr>
+<td>P12-09 — chrome + performance</td>
+<td>Bật <code>compactChrome</code>, sau đó <code>virtualizeLanes</code>; xoá nút trùng sau khi action parity được kiểm.</td>
+<td>1366×768 và 390px không overflow; các action keyboard/mouse còn chạy; drag không re-render full score mỗi frame; không có thêm scroll lồng ngang.</td>
+</tr>
+<tr>
+<td>P12-10 — rollout</td>
+<td>Bật cờ trên hai session thật sau browser E2E và PDF visual. Update plan/evidence, commit code + plan; không stage file session bị user chỉnh.</td>
+<td>Test/lint xanh, playback audible, save/reload hai tab, PDF từng trang đúng, screenshot đối chiếu baseline; feedback user được ghi.</td>
+</tr>
+</tbody>
+</table>
+<p>Mỗi bước chỉ đổi một lớp hoặc một gesture. Khi lỗi, tắt cờ bước đó và giữ dữ liệu đã commit; nếu lỗi migration thì restore backup trước khi mở editor. Không gọi trạng thái “Done” dựa trên unit test thuần: phải nhìn bằng browser thật sau từng bước UI, kiểm có âm thanh và PDF sau bước P12-08/10.</p>
+<p><strong>Test matrix tối thiểu:</strong> (a) mọi flag OFF, session V1 vẫn xem/chơi được; (b) <code>typedCommandsV2</code> ON nhưng UI flag OFF, không có gesture lộ ra; (c) session V2 edit, reload, hai tab cùng revision; (d) 4/4, 6/8, tempo đổi giữa bar, bar cuối; (e) một word/một note, melisma một word/nhiều note, hai word/một note chờ Split; (f) duplicate/split/link/undo/retry/409/422; (g) zoom Fit/1×/4×, scroll tới bar cuối, kéo ra ngoài viewport; (h) PDF trước/sau chord edit. <code>npm run test:lint</code>, <code>npm run lint</code>, Python command/refined tests là gate code; visual QA là gate UI. Tệp evidence ghi lệnh, exit code, screenshot, session revision, audio hash và kết luận pass/fail khách quan.</p>
+<p><strong>Đã rõ từ hai ảnh và yêu cầu tiếp theo:</strong> layout chỉ có ruler → piano roll <strong>Notes + Words gộp</strong> → Chords → Waveform. Chỉnh sửa ngay trên piano roll. Thêm note phải mở bước gắn/thêm word trong cùng thao tác; nếu có word chưa gắn trong lyrics flow thì đề xuất word đó trước, không tự bịa hoặc xóa lyrics của người dùng. Hai note cùng pitch vẫn là hai ID riêng. <strong>Giả định còn lại để triển khai:</strong> snap 1/16 áp dụng cho thao tác sửa mới, còn event import giữ sample audio gốc đến khi Quantize chủ động.</p>
+<h3>Checkpoint 28-11-2026 — audio ↔ khuông nhạc, ưu tiên từ yêu cầu mới</h3>
+<p><strong>CYCLE-NOTATION-GRID-20261128 / TASK-P12-SYNC-01, ☑ Done cho lỗi playhead bị giữ ở nốt; ☐ Not done cho xác minh attack MIDI so với vocal thật.</strong> Input: <code>89f2d9d0</code>, ScoreLocal <code>index.html</code>, hai session <code>02b7bf72…</code> revision 17 và <code>41458bed…</code> revision 3. Không sửa project/audio/session DB. Ảnh kiểm tra: <a href="evidence/2026-11-28-playhead-gap.png">2026-11-28-playhead-gap.png</a>.</p>
+<ul>
+<li><strong>Finding:</strong> <code>scoreVoiceSampleAtTime()</code> trước đây trả <code>next.start</code> trước nốt đầu và giữ <code>previous.end</code> trong gap &gt;0,12 giây. Vì <code>updatePlayhead()</code> và auto-follow dùng giá trị đó, khuông nhạc chạy trước audio khi bắt đầu, đứng yên qua khoảng nghỉ rồi nhảy; waveform/transport vẫn dùng <code>audio.currentTime</code>. Bông Hoa Mới có gap 14,320–17,491 giây và 243,597–266,908 giây nên lỗi rất dễ thấy.</li>
+<li><strong>Fix:</strong> con trỏ score dùng sample từ <code>audio.currentTime</code> trừ offset, di chuyển liên tục qua ô nghỉ; ngoài phạm vi bản kí âm thì ẩn thay vì giữ vị trí cũ. Overlay bar-focus cũng lấy audio time thật khi ngoài score. Notation synth chia delay theo <code>audio.playbackRate</code> và khởi động lại scheduler khi đổi tốc độ.</li>
+<li><strong>Đối chiếu dữ liệu:</strong> <code>ffprobe</code> xác nhận duration audio Bông Hoa Mới 314,7755 giây và Cứ Mãi Thế Thôi 284,422083 giây, khớp <code>source.duration</code>; cả hai offset hiện bằng 0. Trên browser Edge headless, tại 6 note Bông Hoa Mới (1,164–288,205 giây) và 5 note Cứ Mãi Thế Thôi (14,435–264,695 giây), X của notehead bằng X playhead khi seek đúng <code>startSample</code>. Trong gap Bông Hoa Mới, X playhead đi 596,32 → 619 → 656,8 → 711,73 khi audio 14,4 → 15 → 16 → 17,3 giây; ở 1,5× audio tiến 1,353 giây trong khoảng 0,95 giây quan sát và con trỏ tiến 51,1px. Sau mốc score 276 giây của Cứ Mãi Thế Thôi, audio vẫn ở 278 giây nhưng cursor score ẩn; đoạn 276–284 giây im lặng ở mức đo RMS −160 dBFS. Score Bông Hoa Mới kết thúc 314,286 giây, trước audio 0,49 giây; phần đuôi này cũng im lặng. Denoise Vite proxy <code>/score-engine/</code> và server 8767 cùng trả đúng <code>index.html</code> đã sửa.</li>
+<li><strong>Giới hạn nghiệm thu:</strong> bằng chứng trên xác nhận phép chiếu <code>sample → notehead/playhead</code> và playback cursor, <strong>chưa chứng minh MIDI attack đã khớp âm thanh vocal</strong>. Validator hiện chỉ gắn timing flag khi lệch word target &gt;2 giây; ở Bông Hoa Mới có hai link đầu lệch 0,856 và 0,706 giây mà vẫn không bị flag. Sáu note vẫn mang hai word. Cần kiểm chứng onset trực tiếp trên waveform/spectral và sửa link/note bằng command riêng trước khi tuyên bố bản kí âm 1:1 hoàn chỉnh.</li>
+<li><strong>Gate đã chạy:</strong> <code>npm ci</code> pass, <code>npm run test:lint</code> 7/7 pass, <code>npm run lint</code> pass. Python hệ thống thiếu <code>mido</code>, nên <code>python -m unittest …</code> fail import; chạy lại bằng <code>.venv/Scripts/python.exe -m unittest tools.test_refined_alignment tools.test_project_commands</code> 16/16 pass. Browser Edge headless load audio thật và xác nhận playhead; <code>git diff --check</code> pass sau render plan cuối.</li>
+</ul>
 <h2>Lệnh chạy đã xác nhận</h2>
 <h3>Checkpoint 28-11-2026 — Notation / Transcription</h3>
 <p>Nguồn chỉ dẫn: <code>E:/Work Hold/.instruction/instructions-main/instructions-main/framework/CHU-TRINH-XAY-DUNG.md</code>, phiên bản trên đĩa đã đọc trong đợt triển khai này. Entry point sửa: <code>index.html</code> (ScoreLocal nhúng trong Denoise), <code>session_store.py</code> (first save), <code>tools/test_project_commands.py</code> (regression).</p>

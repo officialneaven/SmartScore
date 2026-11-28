@@ -2790,14 +2790,12 @@ function addNoteAtScorePoint(event){
 
  function scoreTargetAtTime(time,measures=buildMeasures(state.project),layout=scoreLayout()){const p=state.project;if(!p||!measures.length)return null;const sr=p.source.sampleRate||44100,sample=Math.max(0,Math.min(Math.round(scoreTimelineDuration(p)*sr),Math.round(Math.max(0,time)*sr))),mi=measureIndexAtSample(sample,measures),sys=scoreSystemForMeasure(mi),size=state.pageSize||8;return{sample,measureIndex:mi,system:sys,page:Math.floor(sys/size),localSystem:state.viewMode==='all'?sys:sys-Math.floor(sys/size)*size,measures}}
  function scoreVoiceSampleAtTime(time){
-  const p=state.project,notes=p?.notes;if(!p||!notes?.length)return null;
-  let ordered=state._voiceNoteIntervals;
-  if(state._voiceIntervalProject!==p||state._voiceIntervalRevision!==p.revision){
-    ordered=notes.map(note=>{const start=Math.max(0,Number(note.startSample)||0);return{start,end:Math.max(start,Number(note.endSample)||start)}}).sort((a,b)=>a.start-b.start);let maxEnd=0;ordered=ordered.map(interval=>{maxEnd=Math.max(maxEnd,interval.end);return{...interval,prefixEnd:maxEnd}});
-    state._voiceIntervalProject=p;state._voiceIntervalRevision=p.revision;state._voiceNoteIntervals=ordered;
-  }
-  const sr=p.source.sampleRate||44100,sample=Math.min(Math.round(scoreTimelineDuration(p)*sr),scoreSampleAtAudioTime(time,p));
-   let lo=0,hi=ordered.length;while(lo<hi){const mid=(lo+hi)>>1;if(ordered[mid].start<=sample)lo=mid+1;else hi=mid}const previous=lo?ordered[lo-1].prefixEnd:null;if(previous!=null&&sample<previous)return sample;if(lo>=ordered.length)return previous;const next=ordered[lo];if(previous==null)return ordered[0].start;return next.start-previous<=sr*.12?sample:previous;
+  const p=state.project;if(!p)return null;
+  const sr=p.source.sampleRate||44100,offset=scoreAudioOffsetSamples(p),audioSample=Math.round(Math.max(0,Number(time)||0)*sr),scoreEnd=Math.round(scoreTimelineDuration(p)*sr);
+  // The source audio is the clock even during vocal rests. Holding the score
+  // cursor at the last note makes it disagree with the waveform and transport.
+  // Outside the notated span, hide the cursor rather than claiming a stale bar.
+  return audioSample<offset||audioSample>offset+scoreEnd?null:audioSample-offset;
 }
  function syncScoreTarget(target,{force=false,scroll=false}={}){
    if(!target)return null;
@@ -2828,7 +2826,7 @@ function updateInspectorPlayback(active){const piano=$('#piano'),status=$('#ctxP
 function setPlayUI(playing){const b=$('#playBtn');if(!b)return;b.classList.toggle('playing',playing);b.setAttribute('aria-label',playing?'Pause':'Play');b.title=playing?'Pause':'Play'}
 function togglePlay(){if(!state.project)return toast('Open audio first');if(audio.paused){syncScoreToTime(audio.currentTime,{force:true,scroll:true});audio.playbackRate=+$('#speedSelect').value;audio.play();setPlayUI(true);if($('#synthToggle').checked)startSynthScheduler()}else{audio.pause();setPlayUI(false);stopSynth()}}
 function startSynthScheduler(){stopSynth();state.lastScheduled=audio.currentTime;state.scheduler=setInterval(scheduleSynth,450);scheduleSynth()}
-function scheduleSynth(){if(audio.paused||!state.project)return;const ac=getAudioCtx(),from=state.lastScheduled,to=Math.min(state.project.source.duration,audio.currentTime+3);for(const n of state.project.notes){const ns=audioTimeAtScoreSample(n.startSample),ne=audioTimeAtScoreSample(n.endSample);if(ns>=from&&ns<to){const delay=Math.max(.01,ns-audio.currentTime),dur=Math.max(.04,(ne-ns)/audio.playbackRate),o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=freq(n.midi);g.gain.setValueAtTime(.0001,ac.currentTime+delay);g.gain.exponentialRampToValueAtTime(.045,ac.currentTime+delay+.008);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+delay+dur);o.connect(g).connect(ac.destination);o.start(ac.currentTime+delay);o.stop(ac.currentTime+delay+dur+.02);state.synthNodes.push(o)}}state.lastScheduled=to}
+function scheduleSynth(){if(audio.paused||!state.project)return;const ac=getAudioCtx(),rate=Math.max(.1,audio.playbackRate||1),from=state.lastScheduled,to=Math.min(state.project.source.duration,audio.currentTime+3*rate);for(const n of state.project.notes){const ns=audioTimeAtScoreSample(n.startSample),ne=audioTimeAtScoreSample(n.endSample);if(ns>=from&&ns<to){const delay=Math.max(.01,(ns-audio.currentTime)/rate),dur=Math.max(.04,(ne-ns)/rate),o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=freq(n.midi);g.gain.setValueAtTime(.0001,ac.currentTime+delay);g.gain.exponentialRampToValueAtTime(.045,ac.currentTime+delay+.008);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+delay+dur);o.connect(g).connect(ac.destination);o.start(ac.currentTime+delay);o.stop(ac.currentTime+delay+dur+.02);state.synthNodes.push(o)}}state.lastScheduled=to}
 function stopSynth(){if(state.scheduler)clearInterval(state.scheduler);state.scheduler=null;for(const o of state.synthNodes){try{o.stop()}catch{}}state.synthNodes=[]}
 function drawWave(){
  const base=$('#waveCanvas'),played=$('#waveCanvasPlayed');if(!base)return;
@@ -3056,7 +3054,7 @@ function drawCrossModalBase(){
 function drawCrossModalOverlay(){
   const dialog=$('#crossModalDialog'),canvas=$('#crossModalOverlay'),tr=state._crossModalTransform;if(!dialog?.open||!canvas||!tr)return;
   const dpr=Math.min(2,window.devicePixelRatio||1);if(canvas.width!==Math.round(tr.w*dpr)||canvas.height!==Math.round(tr.h*dpr)){canvas.width=Math.round(tr.w*dpr);canvas.height=Math.round(tr.h*dpr)}
-  const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,tr.w,tr.h);const now=Number(audio.currentTime)||0,voiceSample=scoreVoiceSampleAtTime(now),visualTime=voiceSample!=null?audioTimeAtScoreSample(voiceSample,state.project):(!audio.paused?(state._crossModalHeldTime??tr.start):now);if(voiceSample!=null)state._crossModalHeldTime=visualTime;if(visualTime<tr.start||visualTime>tr.end)return;
+  const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,tr.w,tr.h);const now=Number(audio.currentTime)||0,voiceSample=scoreVoiceSampleAtTime(now),visualTime=voiceSample!=null?audioTimeAtScoreSample(voiceSample,state.project):now;if(visualTime<tr.start||visualTime>tr.end)return;
   const x=tr.plot.left+(visualTime-tr.start)/Math.max(.001,tr.end-tr.start)*tr.plot.width;ctx.fillStyle='rgba(34,211,238,.055)';ctx.fillRect(x-5,tr.plot.top,10,tr.h-tr.plot.top-18);ctx.strokeStyle='#22d3ee';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x,tr.plot.top);ctx.lineTo(x,tr.h-20);ctx.stroke();ctx.fillStyle='#67e8f9';ctx.font='10px ui-monospace,Consolas,monospace';ctx.textAlign='center';ctx.fillText(fmtTime(visualTime),x,tr.plot.top-12);
 }
 function startCrossModalPlaybackOverlay(){if(!state._crossModalFrame)state._crossModalFrame=requestAnimationFrame(crossModalPlaybackTick)}
@@ -3218,7 +3216,7 @@ $('#seek').oninput = e => {
   stopSynth();
   if (!audio.paused && $('#synthToggle').checked) startSynthScheduler();
 };
-$('#speedSelect').onchange = e => audio.playbackRate = +e.target.value;
+$('#speedSelect').onchange = e => {audio.playbackRate=+e.target.value;if(!audio.paused&&$('#synthToggle').checked)startSynthScheduler()};
 $('#synthToggle').onchange = e => {
   if (e.target.checked && !audio.paused) startSynthScheduler();
   else stopSynth();
