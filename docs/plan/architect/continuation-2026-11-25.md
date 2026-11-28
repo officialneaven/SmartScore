@@ -561,6 +561,19 @@ git diff --check
 
 **Artifact hiện hành:** [Kết quả PC/chords + source hashes](evidence/ui-reference-chords-2026-11-28.json), [pitch trước/sau trên fixture](evidence/algorithm-review-2026-11-28.json), [ảnh cùng tỷ lệ ref](evidence/ui-reference-pc-reference-2026-11-28.png), [11:10 sidebar gọn](evidence/ui-reference-pc-11-10-2026-11-28.png), [PDF fixture chord](evidence/ui-chord-export-2026-11-28.pdf). Denoise shell được commit riêng `b870ce1`; các thay đổi khác có sẵn trong Denoise giữ nguyên. Sau nạp runtime mới, browser chord PC pass lại; pytest không cần separator **43 pass / 2 deselected**. Score8767 và Denoise5173 health200; server QA8768 đã dừng.
 
+#### Checkpoint FIX/REC planning — 28-11-2026, sau phản hồi lỗi Piano Roll
+
+**CYCLE-PIANO-REPAIR-20261128 / TASK-FIX-PLAN + TASK-REC-PLAN.** Input `0054972c`, branch `Kilo`. User yêu cầu **lên plan**, sau đó bổ sung plan auto-save version, auto recovery hoặc import `.mid`. Lượt này chỉ khảo sát, tái hiện trong session tạm và viết kế hoạch; **chưa sửa mã ứng dụng, chưa chữa dữ liệu session thật**. Framework workflow hiện hành đã đọc lại theo AGENTS; không tuyên bố G1/G2/G3 hoặc independent QA hoàn tất.
+
+- Plan sáu yêu cầu: [timing, Chords, note overlap/grid và Inspector](../../../CodeGPT_plan/2026-11-28-piano-roll-timing-and-editor-fixes.md).
+- Plan bổ sung: [auto-save version, recovery và MIDI](../../../CodeGPT_plan/2026-11-28-piano-roll-autosave-version-recovery-midi.md).
+- **Finding Chords mở lại:** `apply_chord_command` promote chord legacy sang arrangementVersion=1 nhưng thiếu isBlank. Tái hiện bằng LocalSessionStore trong TemporaryDirectory: chord C legacy tại sample48000, audio12s/48kHz/120BPM; insert G bên phải chấp nhận revision2, replace_project sau đó báo `SessionStoreError: Chord blank state must be boolean`. Fixture cũ chỉ tạo slot mới bỏ sót đường migration; pass cũ không nghiệm thu trường hợp này. Kế hoạch: migration an toàn có snapshot, validate đầu ra command trước commit, lỗi field/entity cụ thể, giữ draft.
+- **Inspector:** buildPiano chỉ tô previewMidi; openPiano đặt null nên không tô nốt B3 hiện hành. previewPitch thay DOM phím trước khi document click kiểm contains; đây là nguyên nhân đóng popup suy ra từ code, cần browser regression. Plan tách selected/draft/playing, chỉ đóng chủ ý hoặc Confirm thành công, tổ chức lại nhóm nghe/chỉnh nốt và chuyển Size về bố cục score.
+- **Timing:** resize hiện đổi px thành sample tự do; snapshot validator chưa kiểm overlap giữa nốt. Plan interval nửa mở không overlap trên toàn melody, resize snap theo tempo/meter/phase; imported timing không tự quantize. Đường vàng là giả định thiết kế mốc sửa cố định theo timeline, tách khỏi cyan playhead; phải kiểm prototype và gold set trước xác nhận automatic alignment.
+- **Recovery:** nhánh saveProject có sessionId chưa ghi IndexedDB khi save server lỗi. Plan local draft trước mạng, version backend transaction, restore tạo revision mới, conflict giữ hai bản, MIDI staging với track/offset và kiểm overlap. MIDI không thay backup đầy đủ của audio/word links/chords/history.
+
+Thứ tự tiếp theo: FIX-02 + REC-01 cứu draft → versions/recovery → interval/grid → Inspector → alignment/đường vàng; MIDI preview/import theo REC-04. Giữ scope PC16:9/16:10/16:11/11:10, ở11:10 thu sidebar; mobile hoãn. Chỉ tài liệu thay đổi trong lượt này; npm/lint/browser suite không chạy vì chưa sửa app, không dùng test lịch sử thay kiểm chứng bản sửa tương lai. Hai file session `137f04d3-e916-410a-9075-c40b533052de` đang dirty từ trước được giữ nguyên.
+
 ## Lệnh chạy đã xác nhận
 
 ### Checkpoint 28-11-2026 — Notation / Transcription
