@@ -100,6 +100,14 @@ class ProjectCommandsTest(unittest.TestCase):
         saved = self.store.save_project(self.session, current, expected_revision=2)
         self.assertEqual(saved['project']['notes'][0]['midi'], 67)
 
+    def test_first_snapshot_accepts_empty_session_with_expected_revision_zero(self):
+        fresh = self.store.create('Empty session')['id']
+        snapshot = self.store.get(self.session)['project']
+        snapshot['revision'] = 1
+        saved = self.store.save_project(fresh, snapshot, expected_revision=0)
+        self.assertEqual(saved['project']['revision'], 1)
+        self.assertEqual(self.store.get(fresh)['project']['notes'][0]['id'], 'n1')
+
     def test_precommit_failure_rolls_back(self):
         with patch('session_store.prepare_project_for_storage', side_effect=ValueError('injected')):
             with self.assertRaises(ValueError):

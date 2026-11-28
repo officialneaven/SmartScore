@@ -950,7 +950,7 @@ class LocalSessionStore:
             if requires_base_revision or expected_revision is not None:
                 current_row = conn.execute("SELECT project_json FROM session_info WHERE session_id = ?",
                                            (session_id,)).fetchone()
-                current = json.loads(current_row[0])
+                current = json.loads(current_row[0]) if current_row[0] else {}
                 current_revision = int(current.get("revision") or 0)
                 if project_copy != current and (expected_revision != current_revision
                                                 or project_copy.get("revision") != current_revision + 1):

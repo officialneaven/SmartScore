@@ -380,6 +380,57 @@ What missing — kiểm end-to-end hai bài, hội tụ command API, nhạc lý 
 What bottleneck — logic FE/BE còn trùng, nhiều đường DB, báo cáo cũ thiếu bằng chứng hiện hành.
 What ok — lint inline và ba phép thử gate đã chạy qua trên máy local.</p>
 <h2>Lệnh chạy đã xác nhận</h2>
+<h3>Checkpoint 28-11-2026 — Notation / Transcription</h3>
+<p>Nguồn chỉ dẫn: <code>E:/Work Hold/.instruction/instructions-main/instructions-main/framework/CHU-TRINH-XAY-DUNG.md</code>, phiên bản trên đĩa đã đọc trong đợt triển khai này. Entry point sửa: <code>index.html</code> (ScoreLocal nhúng trong Denoise), <code>session_store.py</code> (first save), <code>tools/test_project_commands.py</code> (regression).</p>
+<table>
+<thead>
+<tr>
+<th>Tác vụ</th>
+<th>Input và kết quả mong đợi</th>
+<th>Đường lỗi</th>
+<th>Bằng chứng hiện tại</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bỏ khoảng trống đầu editor</td>
+<td>Denoise iframe mở session; tabs bắt đầu ngay đầu vùng Score</td>
+<td>Toolbar grid row cũ giữ 38px</td>
+<td>Playwright đo tabs <code>y=0</code> trong iframe, ảnh <code>local_data/qa/notation-embed-2026-11-28.png</code></td>
+</tr>
+<tr>
+<td>Tách một nốt cho hai từ</td>
+<td>Nốt <code>321e402d-4524-4d08-926f-89866fb78480</code> gắn “nguôi đi”; tách tại onset từ “đi”, giữ thứ tự và nguồn MIDI</td>
+<td>Nốt quá ngắn hoặc link melisma phức tạp báo rõ; không sửa file MIDI nguồn</td>
+<td>Browser 552→553 nốt, hai chip từ ở x=487.786 và 505.327; double-click nốt trên Transcription mở inspector và Split thành công; bản lưu session tạm đọc lại 553 nốt và hai link riêng</td>
+</tr>
+<tr>
+<td>Chord lane</td>
+<td>Add, kéo chord đầu để dịch các chord sau, click nghe, double click sửa; tab score hiện tên chord</td>
+<td>Symbol không phân tích được thì báo; không có nốt thì từ chối add</td>
+<td>Browser tạo 2 chord, kéo 70px thì cả 2 dịch 70px; session tạm lưu lại 1 chord và score có <code>.chord-text</code></td>
+</tr>
+<tr>
+<td>Retranscript</td>
+<td>Lưu revision hiện hành qua backend, dùng refined output mở Transcription</td>
+<td>Save thất bại giữ ở Notation và báo lỗi</td>
+<td>Session tạm có audio: nút mở score, 641 glyph note, chord hiện, revision 1→2; trở về Notation còn 552 note và 1 chord</td>
+</tr>
+<tr>
+<td>View/Edit</td>
+<td>Hai nút ở Transcription, đổi <code>scoreMode</code> trên cùng project</td>
+<td>Không có project thì chỉ thay mode UI</td>
+<td>Browser kiểm <code>aria-pressed</code> đổi đúng; cả hai tab không có page error</td>
+</tr>
+<tr>
+<td>First save</td>
+<td>Session mới <code>project_json=NULL</code>, expected revision 0</td>
+<td>Trước sửa trả 500 do <code>json.loads(None)</code></td>
+<td>Unit test mới và API session tạm trả 200; session tạm được xóa sau phép thử</td>
+</tr>
+</tbody>
+</table>
+<p>Trạng thái: các thay đổi này đã qua kiểm tra trình duyệt và test, chưa thay thế cổng nghiệm thu toàn bộ P00–P11. Các tệp dữ liệu session đang thay đổi bởi dịch vụ local được giữ ngoài commit mã nguồn.</p>
 <pre><code class="language-powershell">npm ci
 npm run test:lint
 npm run lint

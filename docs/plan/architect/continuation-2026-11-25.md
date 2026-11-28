@@ -310,6 +310,21 @@ What ok — lint inline và ba phép thử gate đã chạy qua trên máy local
 
 ## Lệnh chạy đã xác nhận
 
+### Checkpoint 28-11-2026 — Notation / Transcription
+
+Nguồn chỉ dẫn: `E:/Work Hold/.instruction/instructions-main/instructions-main/framework/CHU-TRINH-XAY-DUNG.md`, phiên bản trên đĩa đã đọc trong đợt triển khai này. Entry point sửa: `index.html` (ScoreLocal nhúng trong Denoise), `session_store.py` (first save), `tools/test_project_commands.py` (regression).
+
+| Tác vụ | Input và kết quả mong đợi | Đường lỗi | Bằng chứng hiện tại |
+|---|---|---|---|
+| Bỏ khoảng trống đầu editor | Denoise iframe mở session; tabs bắt đầu ngay đầu vùng Score | Toolbar grid row cũ giữ 38px | Playwright đo tabs `y=0` trong iframe, ảnh `local_data/qa/notation-embed-2026-11-28.png` |
+| Tách một nốt cho hai từ | Nốt `321e402d-4524-4d08-926f-89866fb78480` gắn “nguôi đi”; tách tại onset từ “đi”, giữ thứ tự và nguồn MIDI | Nốt quá ngắn hoặc link melisma phức tạp báo rõ; không sửa file MIDI nguồn | Browser 552→553 nốt, hai chip từ ở x=487.786 và 505.327; double-click nốt trên Transcription mở inspector và Split thành công; bản lưu session tạm đọc lại 553 nốt và hai link riêng |
+| Chord lane | Add, kéo chord đầu để dịch các chord sau, click nghe, double click sửa; tab score hiện tên chord | Symbol không phân tích được thì báo; không có nốt thì từ chối add | Browser tạo 2 chord, kéo 70px thì cả 2 dịch 70px; session tạm lưu lại 1 chord và score có `.chord-text` |
+| Retranscript | Lưu revision hiện hành qua backend, dùng refined output mở Transcription | Save thất bại giữ ở Notation và báo lỗi | Session tạm có audio: nút mở score, 641 glyph note, chord hiện, revision 1→2; trở về Notation còn 552 note và 1 chord |
+| View/Edit | Hai nút ở Transcription, đổi `scoreMode` trên cùng project | Không có project thì chỉ thay mode UI | Browser kiểm `aria-pressed` đổi đúng; cả hai tab không có page error |
+| First save | Session mới `project_json=NULL`, expected revision 0 | Trước sửa trả 500 do `json.loads(None)` | Unit test mới và API session tạm trả 200; session tạm được xóa sau phép thử |
+
+Trạng thái: các thay đổi này đã qua kiểm tra trình duyệt và test, chưa thay thế cổng nghiệm thu toàn bộ P00–P11. Các tệp dữ liệu session đang thay đổi bởi dịch vụ local được giữ ngoài commit mã nguồn.
+
 ```powershell
 npm ci
 npm run test:lint
