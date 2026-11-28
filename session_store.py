@@ -33,7 +33,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from refined_output import SCHEMA as REFINED_OUTPUT_SCHEMA, prepare_project_for_storage
+from refined_output import SCHEMA as REFINED_OUTPUT_SCHEMA, build_refined_output, prepare_project_for_storage
 
 
 class SessionStoreError(Exception):
@@ -835,6 +835,8 @@ class LocalSessionStore:
                         raise SessionStoreError("Project revision changed; reload before editing", 409)
                     if command.get("type") == "replace_project":
                         project = self._validate_editor_snapshot(project, command.get("payload"))
+                    elif command.get("type") in {"set_bar_tag", "delete_bar_tag"}:
+                        self._apply_bar_tag(project, command)
                     else:
                         self._apply_note_update(project, command)
                     project["revision"] = revision + 1
@@ -903,7 +905,59 @@ class LocalSessionStore:
             links = word.get("attachedNoteIds", [])
             if not isinstance(links, list) or any(not isinstance(link, str) or link not in ids for link in links):
                 raise SessionStoreError("Word refers to a missing note", 422)
+        LocalSessionStore._validate_bar_tags(candidate)
         return json.loads(json.dumps(candidate))
+
+    @staticmethod
+    def _validate_bar_tags(project: dict[str, Any]) -> None:
+        metadata = project.get("project") or {}
+        if not isinstance(metadata, dict):
+            raise SessionStoreError("Project metadata must be an object", 422)
+        tags = metadata.get("barTags", [])
+        if not isinstance(tags, list):
+            raise SessionStoreError("Bar tags must be an array", 422)
+        ids, indices = set(), set()
+        for tag in tags:
+            if not isinstance(tag, dict):
+                raise SessionStoreError("Bar tag must be an object", 422)
+            tag_id, index, label = tag.get("id"), tag.get("barIndex"), tag.get("label")
+            if not isinstance(tag_id, str) or not 1 <= len(tag_id) <= 128 or tag_id in ids:
+                raise SessionStoreError("Bar tag IDs must be unique nonempty strings", 422)
+            if type(index) is not int or index < 0 or index in indices:
+                raise SessionStoreError("Each bar can have one tag with a nonnegative bar index", 422)
+            if not isinstance(label, str) or not 1 <= len(label.strip()) <= 80 or any(ord(c) < 32 for c in label):
+                raise SessionStoreError("Bar tag name must be 1–80 characters without control characters", 422)
+            ids.add(tag_id)
+            indices.add(index)
+
+    @staticmethod
+    def _apply_bar_tag(project: dict[str, Any], command: dict[str, Any]) -> None:
+        """Tags follow a musical bar, while notes/words keep their audio samples."""
+        payload = command.get("payload")
+        if not isinstance(payload, dict):
+            raise SessionStoreError("Bar tag payload must be an object", 422)
+        LocalSessionStore._validate_bar_tags(project)
+        index = payload.get("barIndex")
+        bars = build_refined_output(project)["timeline"]["bars"]
+        if type(index) is not int or not 0 <= index < len(bars):
+            raise SessionStoreError("Bar tag must refer to an existing bar", 422)
+        metadata = project.setdefault("project", {})
+        tags = metadata.get("barTags", [])
+        if not isinstance(tags, list):
+            raise SessionStoreError("Bar tags must be an array", 422)
+        previous = next((tag for tag in tags if tag.get("barIndex") == index), None)
+        if command["type"] == "delete_bar_tag":
+            if previous is None:
+                raise SessionStoreError("Bar tag does not exist", 404)
+            metadata["barTags"] = [tag for tag in tags if tag["barIndex"] != index]
+            return
+        label = payload.get("label")
+        if not isinstance(label, str) or not 1 <= len(label.strip()) <= 80 or any(ord(c) < 32 for c in label):
+            raise SessionStoreError("Bar tag name must be 1–80 characters without control characters", 422)
+        tag = {"id": previous["id"] if previous else str(uuid.uuid4()),
+               "barIndex": index, "label": label.strip()}
+        metadata["barTags"] = sorted([item for item in tags if item["barIndex"] != index] + [tag],
+                                      key=lambda item: item["barIndex"])
 
     @staticmethod
     def _apply_note_update(project: dict[str, Any], command: dict[str, Any]) -> None:

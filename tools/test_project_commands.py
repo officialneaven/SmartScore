@@ -35,6 +35,44 @@ class ProjectCommandsTest(unittest.TestCase):
             self.command(midi=64)
         self.assertEqual(caught.exception.status_code, 409)
 
+    def test_bar_tags_retry_rename_delete_and_preserve_music(self):
+        before = self.store.get(self.session)['project']
+        command = {'type': 'set_bar_tag', 'payload': {'barIndex': 0, 'label': '  Điệp khúc  '}}
+        result = self.store.apply_command(self.session, 1, 'tag-1', command)
+        self.assertEqual(result, self.store.apply_command(self.session, 1, 'tag-1', command))
+        tag = result['project']['project']['barTags'][0]
+        self.assertEqual(tag['label'], 'Điệp khúc')
+        self.assertEqual(result['project']['notes'], before['notes'])
+        self.assertEqual(result['project']['source'], before['source'])
+        changed = self.store.apply_command(self.session, 2, 'tag-2',
+            {'type': 'set_bar_tag', 'payload': {'barIndex': 0, 'label': '<Intro>'}})
+        self.assertEqual(changed['project']['project']['barTags'][0]['id'], tag['id'])
+        self.assertEqual(self.store.get(self.session)['project']['project']['barTags'][0]['label'], '<Intro>')
+        with self.assertRaises(SessionStoreError) as caught:
+            self.store.apply_command(self.session, 2, 'stale-tag', command)
+        self.assertEqual(caught.exception.status_code, 409)
+        deleted = self.store.apply_command(self.session, 3, 'tag-3',
+            {'type': 'delete_bar_tag', 'payload': {'barIndex': 0}})
+        self.assertEqual(deleted['project']['project']['barTags'], [])
+        # Snapshot undo/redo preserves tag identity and still uses revision checks.
+        undo = self.store.apply_command(self.session, 4, 'tag-undo',
+            {'type': 'replace_project', 'payload': changed['project']})
+        self.assertEqual(undo['project']['project']['barTags'][0]['id'], tag['id'])
+
+    def test_bad_bar_tags_do_not_advance_revision(self):
+        for payload in ({'barIndex': -1, 'label': 'Intro'}, {'barIndex': 999, 'label': 'Intro'},
+                        {'barIndex': True, 'label': 'Intro'}, {'barIndex': 0, 'label': ' '},
+                        {'barIndex': 0, 'label': 'x' * 81}, {'barIndex': 0, 'label': 'x\ny'}):
+            with self.subTest(payload=payload), self.assertRaises(SessionStoreError) as caught:
+                self.store.apply_command(self.session, 1, 'bad-tag', {'type': 'set_bar_tag', 'payload': payload})
+            self.assertEqual(caught.exception.status_code, 422)
+            self.assertEqual(self.store.get(self.session)['project']['revision'], 1)
+        snapshot = self.store.get(self.session)['project']
+        snapshot['project']['barTags'] = [{'id': 'a', 'barIndex': 0, 'label': 'Intro'},
+                                           {'id': 'b', 'barIndex': 0, 'label': 'Verse'}]
+        with self.assertRaises(SessionStoreError):
+            self.store.apply_command(self.session, 1, 'bad-snapshot', {'type': 'replace_project', 'payload': snapshot})
+
     def test_editor_snapshot_derives_revision_and_preserves_audio(self):
         snapshot = self.store.get(self.session)['project']
         snapshot['revision'] = 900

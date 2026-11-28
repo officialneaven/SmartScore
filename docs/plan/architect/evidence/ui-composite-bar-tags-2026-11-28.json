@@ -1,0 +1,268 @@
+{
+  "results": [
+    {
+      "session": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+      "width": 1366,
+      "lanes": [
+        "ruler",
+        "roll",
+        "chords",
+        "wave"
+      ],
+      "pageWidth": 1366,
+      "representedWords": 559,
+      "noteCount": 553,
+      "rowHeight": 36,
+      "status": "Space: play / pause at cursor · Ctrl + wheel: zoom · Click a bar to add a tag"
+    },
+    {
+      "session": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+      "width": 1920,
+      "lanes": [
+        "ruler",
+        "roll",
+        "chords",
+        "wave"
+      ],
+      "pageWidth": 1920,
+      "representedWords": 559,
+      "noteCount": 553,
+      "rowHeight": 36,
+      "status": "Space: play / pause at cursor · Ctrl + wheel: zoom · Click a bar to add a tag"
+    },
+    {
+      "session": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+      "width": 390,
+      "lanes": [
+        "ruler",
+        "roll",
+        "chords",
+        "wave"
+      ],
+      "pageWidth": 390,
+      "representedWords": 559,
+      "noteCount": 553,
+      "rowHeight": 36,
+      "status": "Space: play / pause at cursor · Ctrl + wheel: zoom · Click a bar to add a tag"
+    },
+    {
+      "session": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+      "geometry": {
+        "zoom": 12,
+        "maxError": 0.01559098639455847,
+        "drifts": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "session": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+      "geometry": {
+        "zoom": 72,
+        "maxError": 0.049795918366726255,
+        "drifts": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "session": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+      "geometry": {
+        "zoom": 288,
+        "maxError": 0.04653061224598787,
+        "drifts": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "session": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+      "wheelLane": "ruler",
+      "zoom": 103.19971784834449,
+      "anchorDriftPx": 0.3959088009950683
+    },
+    {
+      "session": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+      "wheelLane": "roll",
+      "zoom": 103.19971784834449,
+      "anchorDriftPx": 0.3959088009950683
+    },
+    {
+      "session": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+      "wheelLane": "wave",
+      "zoom": 103.19971784834449,
+      "anchorDriftPx": 0.3959088009950683
+    },
+    {
+      "session": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+      "singleWaveformAndSpacePlayback": "pass"
+    },
+    {
+      "session": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+      "sourcePlaybackSeconds": 0.499,
+      "tabs": "pass"
+    },
+    {
+      "session": "41458bed-19e3-49e1-9a40-0c1670e10012",
+      "width": 1366,
+      "lanes": [
+        "ruler",
+        "roll",
+        "chords",
+        "wave"
+      ],
+      "pageWidth": 1366,
+      "representedWords": 0,
+      "noteCount": 519,
+      "rowHeight": 36,
+      "status": "Space: play / pause at cursor · Ctrl + wheel: zoom · Click a bar to add a tag"
+    },
+    {
+      "session": "41458bed-19e3-49e1-9a40-0c1670e10012",
+      "width": 1920,
+      "lanes": [
+        "ruler",
+        "roll",
+        "chords",
+        "wave"
+      ],
+      "pageWidth": 1920,
+      "representedWords": 0,
+      "noteCount": 519,
+      "rowHeight": 36,
+      "status": "Space: play / pause at cursor · Ctrl + wheel: zoom · Click a bar to add a tag"
+    },
+    {
+      "session": "41458bed-19e3-49e1-9a40-0c1670e10012",
+      "width": 390,
+      "lanes": [
+        "ruler",
+        "roll",
+        "chords",
+        "wave"
+      ],
+      "pageWidth": 390,
+      "representedWords": 0,
+      "noteCount": 519,
+      "rowHeight": 36,
+      "status": "Space: play / pause at cursor · Ctrl + wheel: zoom · Click a bar to add a tag"
+    },
+    {
+      "session": "41458bed-19e3-49e1-9a40-0c1670e10012",
+      "geometry": {
+        "zoom": 12,
+        "maxError": 0.15999999999999992,
+        "drifts": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "session": "41458bed-19e3-49e1-9a40-0c1670e10012",
+      "geometry": {
+        "zoom": 72,
+        "maxError": 0.040000000004511094,
+        "drifts": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "session": "41458bed-19e3-49e1-9a40-0c1670e10012",
+      "geometry": {
+        "zoom": 288,
+        "maxError": 0.04000000000814907,
+        "drifts": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "session": "41458bed-19e3-49e1-9a40-0c1670e10012",
+      "wheelLane": "ruler",
+      "zoom": 103.19971784834449,
+      "anchorDriftPx": 0.3959088009950683
+    },
+    {
+      "session": "41458bed-19e3-49e1-9a40-0c1670e10012",
+      "wheelLane": "roll",
+      "zoom": 103.19971784834449,
+      "anchorDriftPx": 0.3959088009950683
+    },
+    {
+      "session": "41458bed-19e3-49e1-9a40-0c1670e10012",
+      "wheelLane": "wave",
+      "zoom": 103.19971784834449,
+      "anchorDriftPx": 0.3959088009950683
+    },
+    {
+      "session": "41458bed-19e3-49e1-9a40-0c1670e10012",
+      "singleWaveformAndSpacePlayback": "pass"
+    },
+    {
+      "session": "41458bed-19e3-49e1-9a40-0c1670e10012",
+      "sourcePlaybackSeconds": 0.496,
+      "tabs": "pass"
+    },
+    {
+      "legacyDragAndResize": "36px = one semitone; resize keeps next note; undo pass"
+    },
+    {
+      "fixture": "Qua/Phố + shared + melisma + unlinked",
+      "adjacentGeometry": "pass",
+      "editWordReloadAndScore": "pass",
+      "savedRevision": 2
+    },
+    {
+      "barTags": "create/rename/seek-paused/seek-playing/reload/delete/undo pass",
+      "preservedNotesAndSource": true
+    }
+  ],
+  "pageErrors": [],
+  "blockedRealWrites": [],
+  "realSessionMode": "captured GET snapshots + live audio",
+  "inputRevisions": {
+    "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3": 51,
+    "41458bed-19e3-49e1-9a40-0c1670e10012": 5
+  },
+  "externalSourceChanges": [
+    {
+      "sessionId": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+      "capturedRevision": 51,
+      "currentRevision": 57
+    }
+  ],
+  "embed": {
+    "proxy": "5173/score-engine",
+    "viewports": [
+      1366,
+      390
+    ],
+    "ctrlWheelZoom": [
+      "144.0 px/s",
+      "206.4 px/s"
+    ],
+    "transportHidden": true,
+    "volumeRemoved": true,
+    "minRollHeight": 320,
+    "pageErrors": [],
+    "blockedWrites": []
+  },
+  "implementationSha256": {
+    "index.html": "83fa0adb1539c3e15a606fef9e8c3601f33694c0fad5544801711f18f9902240",
+    "session_store.py": "0c7b1ebadd2f312cfb955fea9381c953077d1a32fb14b27aab770d05f9b950bc",
+    "assets/js/project-commands.js": "79529cfdf640b130f888e3e2cdb30486413ce45dc5efcfb26b663db1d6b92b1c"
+  }
+}

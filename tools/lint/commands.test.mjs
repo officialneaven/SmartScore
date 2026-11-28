@@ -34,3 +34,13 @@ test('conflict blocks subsequent snapshots until an explicit reload',async()=>{
   await assert.rejects(queue.save('session',{}));
   assert.equal(calls,1);
 });
+
+test('bar tags and legacy snapshots share the acknowledged revision queue',async()=>{
+  const seen=[];
+  const queue=new Commands(async(_url,{body})=>{seen.push(body);return {revision:body.expectedRevision+1};});
+  queue.open('session',7);
+  await Promise.all([queue.save('session',{notes:[]}),queue.submit('session',{type:'set_bar_tag',payload:{barIndex:2,label:'Chorus'}})]);
+  assert.deepEqual(seen.map(x=>x.expectedRevision),[7,8]);
+  assert.equal(seen[1].command.type,'set_bar_tag');
+  assert.equal(seen[1].command.payload.label,'Chorus');
+});

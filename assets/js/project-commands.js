@@ -3,6 +3,9 @@ window.ScoreCommands = class {
   constructor(request) { this.request = request; this.sessions = new Map(); }
   open(id, revision) { this.sessions.set(id, {revision, tail: Promise.resolve(), pending: null, blocked: null}); }
   save(id, snapshot) {
+    return this.submit(id, {type:'replace_project', payload:snapshot});
+  }
+  submit(id, command) {
     const entry = this.sessions.get(id);
     if (!entry) return Promise.reject(new Error('Reload the session before saving'));
     const run = async () => {
@@ -20,7 +23,7 @@ window.ScoreCommands = class {
         }
       };
       if (entry.pending) await send();
-      entry.pending = {expectedRevision:entry.revision, commandId:crypto.randomUUID(), command:{type:'replace_project', payload:snapshot}};
+      entry.pending = {expectedRevision:entry.revision, commandId:crypto.randomUUID(), command};
       return send();
     };
     const result = entry.tail.then(run);

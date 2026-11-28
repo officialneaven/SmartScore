@@ -785,6 +785,56 @@ python tools/render_plan.py
 git diff --check
 </code></pre>
 <p><strong>Bước tiếp theo:</strong> nghe/đánh dấu 41 mốc trong <code>labels.json</code>, giữ uncertainty và trường hợp không xác định; đặc biệt ba note trước 20,87 s và note Bông Hoa Mới ở 266,908 s. Gold set hiện <strong>0/41 nhãn xác nhận</strong>, chưa thể chấm median/p95 hay sửa SSOT dựa trên bộ này. SYNC-02B vẫn mở theo dependency đã chốt; phần đo C mới phục vụ rà baseline, chưa là detector onset hoàn chỉnh.</p>
+<h4>Checkpoint UI-01 — piano roll gộp lời, zoom con trỏ và tag bar, 28-11-2026</h4>
+<p><strong>☑ Done cho phạm vi UI-01 bên dưới; ☐ Not done cho toàn bộ P12/V2 và nghiệm thu âm nhạc.</strong> <code>CYCLE-NOTATION-GRID-20261128 / TASK-P12-UI-01</code>, input commit <code>d76b946d</code>, branch <code>Kilo</code>. Theo yêu cầu triển khai dần và các bổ sung trực tiếp của người dùng: Ctrl + wheel zoom ngang; đặt tên/tag bar rồi click seek; bỏ waveform/Play/volume dưới; làm piano roll cao và rộng hơn. Owner triển khai FE/BE, tự kiểm browser và regression; chưa có reviewer độc lập, không phát <code>green_bug_free</code> hoặc G3.</p>
+<table>
+<thead>
+<tr>
+<th>Phần và entry point</th>
+<th>Hành vi đã triển khai</th>
+<th>Bằng chứng / giới hạn</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>REQ-G02, presentation trước V2 — <code>index.html::renderAudioFlow</code></td>
+<td>Bốn vùng hiện hữu theo thứ tự <strong>Bars → Notes+Words piano roll → Chords → Waveform</strong>. Chữ nằm trong đúng khối note, chiều rộng theo duration thật; label dài ellipsis/title, giữ ID. Một word nhiều note có dấu tiếp diễn; note có nhiều word dùng picker và nút Edit word. Word chưa gắn nằm trong mục riêng, không mất chữ.</td>
+<td>553 note/559 word Bông Hoa Mới và 519 note Cứ Mãi Thế Thôi; fixture “Qua/Phố” hai note D5 cạnh nhau, shared-word, melisma, unlinked. Lane Notes/Words cũ được ẩn để giữ đường rollback, chưa xóa renderer legacy. Không bật các capability V2 chưa có BE contract.</td>
+</tr>
+<tr>
+<td>Kích thước / mobile — CSS và <code>AUDIO_ROLL_ROW_HEIGHT</code></td>
+<td>Hàng pitch <strong>36 px</strong>, note <strong>28 px</strong>, zoom mặc định <strong>144 px/s</strong>. Panel cao tối thiểu <strong>320 px</strong>, tự lớn theo viewport; tận dụng hết chiều ngang khả dụng. Phím pitch sticky, mỗi semitone có nhãn. Mobile có nút Project để mở/đóng sidebar thay vì chiếm vùng timeline.</td>
+<td>Desktop 1366×768, 1920×1080, mobile 390×844; không tràn ngang trang. Piano roll có scroll dọc để xem hết dải cao độ.</td>
+</tr>
+<tr>
+<td>Zoom ngang — <code>setAudioFlowZoom</code>, <code>zoomAudioFlowWheel</code></td>
+<td><strong>Ctrl + lăn bánh xe</strong> trên Bars, note/lời và waveform; giữ thời gian dưới con trỏ. Zoom từ 0,5 đến 384 px/s; canvas giới hạn độ phân giải riêng, không còn ép toàn timeline dưới 32700 CSS px. Đồng bộ scroll hiện có được sửa clamp chung, chưa thay bằng một scroll owner V2.</td>
+<td>Ba lane trên hai bài: sai lệch mốc dưới con trỏ tối đa <strong>0,396 px</strong>. Ba mức zoom 12/72/288 px/s và đầu/giữa/cuối timeline; không zoom toàn trang. Khi đang giữ một gesture drag, Ctrl-wheel không đổi geometry giữa chừng.</td>
+</tr>
+<tr>
+<td>Tag Bars — <code>openBarTagEditor</code>, <code>submitBarTag</code>, <code>session_store.py::_apply_bar_tag</code>, <code>assets/js/project-commands.js::submit</code></td>
+<td>Click bar chưa tag → chọn Intro/Verse/Chorus/Bridge/Outro hoặc nhập tên. Click tag → seek đầu bar, giữ trạng thái play/pause; double-click, F2 hoặc menu chuột phải mở đổi tên/xóa. Tag lưu tại <code>project.barTags</code> với ID ổn định, <code>barIndex</code> 0-based và label 1–80 ký tự; tag đi theo bar, không thay sample nốt/lời. Command <code>set_bar_tag</code>/<code>delete_bar_tag</code> dùng cùng queue revision/retry với snapshot; flush sửa legacy trước khi gửi tag, chỉ hiển thị tag sau ACK.</td>
+<td>Backend kiểm bar tồn tại, tên hợp lệ, unique ID/bar; 409 stale/retry, 422 bad payload, reload, xóa/undo giữ ID. Snapshot undo cũng kiểm schema tag. Không thay schema SQLite hay source audio.</td>
+</tr>
+<tr>
+<td>Một waveform / bàn phím — CSS app grid, <code>bindAudioFlowUI</code>, keydown</td>
+<td><strong>Ẩn toàn thanh transport dưới</strong>, bỏ DOM và handler volume/mute; bỏ track grid trống. Giữ waveform trên, click để đặt con trỏ và nhận focus; <strong>Space phát/tạm dừng tại vị trí hiện tại</strong>, giữ Space không lặp toggle. Space khi nhập lời/tên tag không điều khiển playback.</td>
+<td>Browser dùng audio thật xác nhận click → Space chạy từ mốc 2 s → Space pause; kiểm không còn transport/volume thấy được. Các node transport không-volume còn hidden để tương thích scheduler cũ. Không đổi đường in PDF.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Gate hiện hành:</strong> <code>npm ci</code> pass; <code>npm run test:lint</code> <strong>8/8</strong>; <code>npm run lint</code> pass; Python command/refined/audit/acoustic <strong>27/27</strong>. Browser <code>tools/check_composite_audio_flow.py</code> <strong>25 nhóm kiểm pass</strong>, 0 page/console error và 0 request ghi vào hai session thật. Có kiểm drag lên đúng một semitone với 36 px, resize không dời “Phố”, undo, sửa “Qua!” → Transcription → save/reload; tag create/rename/seek khi paused và playing/reload/delete/undo trên session tạm qua API thật. Session tạm được xóa sau kiểm. Bản nhúng qua Denoise <code>/score-engine/?embed=1&amp;api_prefix=/score-engine</code> đã kiểm 1366/390 px và Ctrl-wheel 144→206,4 px/s. Server ScoreLocal 8767 đã nạp backend mới; Denoise 8000/5173 giữ chạy, server QA 8768 đã dừng.</p>
+<p><strong>Revision và giới hạn evidence:</strong> trong lúc kiểm live, có request chỉnh session thật từ phía ngoài harness; không hoàn tác các chỉnh sửa đó. Lượt cuối dùng GET snapshot đã chụp tại Bông Hoa Mới <strong>r51</strong>, Cứ Mãi Thế Thôi <strong>r5</strong>, vẫn tải audio thật, chặn mọi mutation của harness vào hai session. Bông Hoa Mới tiến đến r57 ở cuối lượt; kết quả UI gắn với snapshot đầu vào, không khẳng định r57 là dữ liệu bất biến hay đã nghiệm thu nhạc lý. Các test sửa dữ liệu/tag dùng session tạm riêng. JSON evidence lưu mode, input revisions, external revision changes và SHA-256 của ba file implementation.</p>
+<p>Artifacts: <a href="evidence/ui-composite-bar-tags-2026-11-28.json">JSON kiểm chứng</a>, <a href="evidence/ui-composite-before-2026-11-28.png">baseline trước sửa</a>, <a href="evidence/ui-composite-denoise-2026-11-28.png">Denoise sau sửa</a>, <a href="evidence/ui-bar-tag-2026-11-28.png">tag bar</a>, <a href="evidence/ui-composite-mobile-2026-11-28.png">mobile</a>. Ảnh/log đầy đủ nằm ở <code>local_data/qa/composite-final-2026-11-28/</code>.</p>
+<p>Nguồn hướng dẫn: <code>frontend-design/SKILL.md</code>, FE <code>KY-NANG-FRONTEND-CONTRACT.md</code> và framework trên đĩa đã đọc, SHA-256 framework như checkpoint SYNC-02A.2. Đây là bước trình bày nhỏ dùng thao tác note/word legacy hiện có, cộng command tag riêng theo yêu cầu mới; <strong>chưa triển khai</strong> lưới/snap 1/16 V2, resize mép trái, waveform range/link/split, migration chord hay virtualization. Các phần đó giữ dependency và acceptance P12; không coi UI-01 thay nghiệm thu đầy đủ P12-06/10 hoặc audio 1:1.</p>
+<pre><code class="language-powershell">python tools/check_composite_audio_flow.py --base-url http://localhost:8767 --output local_data/qa/composite-final-2026-11-28 --freeze-real-snapshots
+npm run test:lint
+npm run lint
+.venv/Scripts/python.exe -m unittest tools.test_project_commands tools.test_refined_alignment tools.test_audit_score_timing tools.test_audit_session tools.test_review_score_acoustics
+python tools/render_plan.py
+python tools/render_plan.py --check
+git diff --check
+</code></pre>
 <h2>Lệnh chạy đã xác nhận</h2>
 <h3>Checkpoint 28-11-2026 — Notation / Transcription</h3>
 <p>Nguồn chỉ dẫn: <code>E:/Work Hold/.instruction/instructions-main/instructions-main/framework/CHU-TRINH-XAY-DUNG.md</code>, phiên bản trên đĩa đã đọc trong đợt triển khai này. Entry point sửa: <code>index.html</code> (ScoreLocal nhúng trong Denoise), <code>session_store.py</code> (first save), <code>tools/test_project_commands.py</code> (regression).</p>
