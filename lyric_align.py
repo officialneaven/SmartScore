@@ -8,9 +8,7 @@ lyrics he gave). So alignment is **sequential and explicitly a DRAFT**:
 
 1. Notes and syllables are both walked in time order.
 2. Syllable *k* attaches to note *k* (1:1 from the first note). This is
-   the least-wrong default: pasted lyrics are a phrase that starts at
-   the beginning of the audio, and for full-song lyrics the syllable
-   count is close to the note count, so sequential ≈ any smarter split.
+   an unverified placement proposal, not evidence of acoustic alignment.
    (An earlier duration-proportional version spread a 7-syllable phrase
    over all 160 notes of an 80 s fixture — plainly wrong for a fragment.)
 3. Melisma: only an explicit ``_`` in the lyric text marks a hold; the
@@ -76,11 +74,7 @@ def align_syllables_to_notes(
         result.syllables = list(syllables)
         return result
 
-    durations = [
-        max(0.0, _note_times(n, sample_rate)[1] - _note_times(n, sample_rate)[0])
-        for n in ordered
-    ]
-    total = sum(durations)
+    result.warnings.append('Sequential lyric placement has no word timestamps; all links need listening review.')
 
     n_syl = len(syllables)
     n_notes = len(ordered)
@@ -96,6 +90,9 @@ def align_syllables_to_notes(
     # while MusicXML claimed note 0 had <extend/> — self-contradictory.
     idx = 0  # next free note index
     for k, syl in enumerate(syllables):
+        syl.needs_review = True
+        syl.note_id = None
+        syl.unassigned = False
         if idx >= n_notes:
             syl.unassigned = True
             result.unassigned.append(syl)

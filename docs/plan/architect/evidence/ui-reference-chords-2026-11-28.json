@@ -1,0 +1,571 @@
+{
+  "inputCommit": "cafbe777",
+  "implementationSha256": {
+    "index.html": "b0245e198e10672c8c6bc050bb9c5ed559b053377a20d880b5baf96829b2d1be",
+    "assets/js/chord-editor.js": "d69825904ee6bbd3b8848a293bd321b05c0829cca562ee23fde9a427badd7667",
+    "assets/css/chord-editor.css": "bdd56bbf88cc244b80c8e411b3faab2596e7ef997781c72ecdbd01bb25862028",
+    "assets/css/reference-layout.css": "bde193a4e064beaccc8b00ee5bdcdbc065b61f00025ef6ff96363a88c219d4c4",
+    "pitch_segmentation.py": "18284d7aa2f4e5a4a54073121b45b05eefdbba9b6b3626e44180d8ecfd2a2e45",
+    "chord_arrangement.py": "8a953a9b0fc891b066730585d7d0aa55fd071872dcd2a084080cc7a7fda7a653",
+    "session_store.py": "81433706656cd7ff0540bbb628ee94f1e329679a1e1a31861ca530c604060fa4",
+    "schemas.py": "585eb15c39ae1c9f129f3986d6be3d2f91647605441becbaa0a54205cfc94654",
+    "refined_output.py": "dea5ca12a2dafd8229fb070961c75c2c1fba308a5fd5eb127809ac434eb623df",
+    "export_musicxml.py": "7bc9c85649a26d96161a2aa9c05df574044dae9db1cf4d19429d998577c05d89",
+    "lyric_align.py": "17a8edf1083c828de6f1c4dad3f539ea91a396c21cbe0a06c0a17ad4de8114b7",
+    "score_timeline.py": "5be96b5c80379ffbdf9441e54a29e30539f7c7d32cef07de6ce18f4581226372",
+    "E:\\Work Hold\\Denoise\\frontend\\src\\pages\\NotationScorePage.tsx": "a2468929d26a59d5b500dc90806735c706a73f35c48ccd17393da454a065649c",
+    "E:\\Work Hold\\Denoise\\frontend\\src\\pages\\NotationScorePage.css": "063c7ba2bbc13be9becc441cc23d013ac43c66d6253a6be8b15141d7bec54f95"
+  },
+  "pc": {
+    "sourceRevision": 82,
+    "sourceHash": "12b6c344a53aa8328a75135a248284e067575631ba16ce95418ced43390fc3a6",
+    "results": [
+      {
+        "bounds": {
+          "audioBarRuler": {
+            "x": -348,
+            "y": 76,
+            "width": 45413.671875,
+            "height": 32,
+            "bottom": 108
+          },
+          "audioRollScroll": {
+            "x": 13,
+            "y": 117,
+            "width": 1626,
+            "height": 693.203125,
+            "bottom": 810.203125
+          },
+          "audioChordFlow": {
+            "x": -348,
+            "y": 819.203125,
+            "width": 45413.671875,
+            "height": 47,
+            "bottom": 866.203125
+          },
+          "audioWaveContent": {
+            "x": -348,
+            "y": 875.203125,
+            "width": 45413.671875,
+            "height": 110,
+            "bottom": 985.203125
+          }
+        },
+        "small": [],
+        "clipped": [],
+        "innerWidth": 1664,
+        "innerHeight": 1016,
+        "overflow": false,
+        "notes": 553,
+        "revision": 82,
+        "name": "16-9",
+        "width": 1920,
+        "height": 1080,
+        "sidebarWidth": 256
+      },
+      {
+        "bounds": {
+          "audioBarRuler": {
+            "x": -348,
+            "y": 76,
+            "width": 45413.671875,
+            "height": 32,
+            "bottom": 108
+          },
+          "audioRollScroll": {
+            "x": 13,
+            "y": 117,
+            "width": 1626,
+            "height": 813.203125,
+            "bottom": 930.203125
+          },
+          "audioChordFlow": {
+            "x": -348,
+            "y": 939.203125,
+            "width": 45413.671875,
+            "height": 47,
+            "bottom": 986.203125
+          },
+          "audioWaveContent": {
+            "x": -348,
+            "y": 995.203125,
+            "width": 45413.671875,
+            "height": 110,
+            "bottom": 1105.203125
+          }
+        },
+        "small": [],
+        "clipped": [],
+        "innerWidth": 1664,
+        "innerHeight": 1136,
+        "overflow": false,
+        "notes": 553,
+        "revision": 82,
+        "name": "16-10",
+        "width": 1920,
+        "height": 1200,
+        "sidebarWidth": 256
+      },
+      {
+        "bounds": {
+          "audioBarRuler": {
+            "x": -348,
+            "y": 76,
+            "width": 45413.671875,
+            "height": 32,
+            "bottom": 108
+          },
+          "audioRollScroll": {
+            "x": 13,
+            "y": 117,
+            "width": 1306,
+            "height": 713.203125,
+            "bottom": 830.203125
+          },
+          "audioChordFlow": {
+            "x": -348,
+            "y": 839.203125,
+            "width": 45413.671875,
+            "height": 47,
+            "bottom": 886.203125
+          },
+          "audioWaveContent": {
+            "x": -348,
+            "y": 895.203125,
+            "width": 45413.671875,
+            "height": 110,
+            "bottom": 1005.203125
+          }
+        },
+        "small": [],
+        "clipped": [],
+        "innerWidth": 1344,
+        "innerHeight": 1036,
+        "overflow": false,
+        "notes": 553,
+        "revision": 82,
+        "name": "16-11",
+        "width": 1600,
+        "height": 1100,
+        "sidebarWidth": 256
+      },
+      {
+        "bounds": {
+          "audioBarRuler": {
+            "x": -348,
+            "y": 105.1875,
+            "width": 45413.671875,
+            "height": 32,
+            "bottom": 137.1875
+          },
+          "audioRollScroll": {
+            "x": 13,
+            "y": 146.1875,
+            "width": 998,
+            "height": 584.015625,
+            "bottom": 730.203125
+          },
+          "audioChordFlow": {
+            "x": -348,
+            "y": 739.203125,
+            "width": 45413.671875,
+            "height": 47,
+            "bottom": 786.203125
+          },
+          "audioWaveContent": {
+            "x": -348,
+            "y": 795.203125,
+            "width": 45413.671875,
+            "height": 110,
+            "bottom": 905.203125
+          }
+        },
+        "small": [],
+        "clipped": [],
+        "innerWidth": 1036,
+        "innerHeight": 936,
+        "overflow": false,
+        "notes": 553,
+        "revision": 82,
+        "name": "11-10",
+        "width": 1100,
+        "height": 1000,
+        "sidebarWidth": 64
+      },
+      {
+        "bounds": {
+          "audioBarRuler": {
+            "x": -348,
+            "y": 76,
+            "width": 45413.671875,
+            "height": 32,
+            "bottom": 108
+          },
+          "audioRollScroll": {
+            "x": 13,
+            "y": 117,
+            "width": 1580,
+            "height": 567.203125,
+            "bottom": 684.203125
+          },
+          "audioChordFlow": {
+            "x": -348,
+            "y": 693.203125,
+            "width": 45413.671875,
+            "height": 47,
+            "bottom": 740.203125
+          },
+          "audioWaveContent": {
+            "x": -348,
+            "y": 749.203125,
+            "width": 45413.671875,
+            "height": 110,
+            "bottom": 859.203125
+          }
+        },
+        "small": [],
+        "clipped": [],
+        "innerWidth": 1618,
+        "innerHeight": 890,
+        "overflow": false,
+        "notes": 553,
+        "revision": 82,
+        "name": "reference",
+        "width": 1874,
+        "height": 954,
+        "sidebarWidth": 256
+      },
+      {
+        "bounds": {
+          "audioBarRuler": {
+            "x": -348,
+            "y": 105.1875,
+            "width": 45413.671875,
+            "height": 32,
+            "bottom": 137.1875
+          },
+          "audioRollScroll": {
+            "x": 13,
+            "y": 146.1875,
+            "width": 1072,
+            "height": 352.015625,
+            "bottom": 498.203125
+          },
+          "audioChordFlow": {
+            "x": -348,
+            "y": 507.203125,
+            "width": 45413.671875,
+            "height": 47,
+            "bottom": 554.203125
+          },
+          "audioWaveContent": {
+            "x": -348,
+            "y": 563.203125,
+            "width": 45413.671875,
+            "height": 110,
+            "bottom": 673.203125
+          }
+        },
+        "small": [],
+        "clipped": [],
+        "innerWidth": 1110,
+        "innerHeight": 704,
+        "overflow": false,
+        "notes": 553,
+        "revision": 82,
+        "name": "small-pc",
+        "width": 1366,
+        "height": 768,
+        "sidebarWidth": 256
+      }
+    ],
+    "errors": [],
+    "blockedWrites": [],
+    "mobile": "Deferred by user"
+  },
+  "chords": {
+    "results": [
+      "Fill C/Am7 from cursor at 0.5 s, not bar start",
+      "All six context actions, blank slots and undo pass",
+      "Drag/reload retains IDs; notes and audio unchanged"
+    ],
+    "fonts": [
+      {
+        "width": 1920,
+        "smallText": []
+      },
+      {
+        "width": 1920,
+        "smallText": []
+      },
+      {
+        "width": 1600,
+        "smallText": []
+      },
+      {
+        "width": 1100,
+        "smallText": []
+      }
+    ],
+    "errors": [],
+    "realSessionWrites": 0
+  },
+  "composite": {
+    "results": [
+      {
+        "session": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+        "width": 1366,
+        "lanes": [
+          "ruler",
+          "roll",
+          "chords",
+          "wave"
+        ],
+        "pageWidth": 1366,
+        "representedWords": 559,
+        "noteCount": 553,
+        "rowHeight": 36,
+        "status": "Space: play / pause at cursor · Ctrl + wheel: zoom · Click a bar to add a tag"
+      },
+      {
+        "session": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+        "width": 1920,
+        "lanes": [
+          "ruler",
+          "roll",
+          "chords",
+          "wave"
+        ],
+        "pageWidth": 1920,
+        "representedWords": 559,
+        "noteCount": 553,
+        "rowHeight": 36,
+        "status": "Space: play / pause at cursor · Ctrl + wheel: zoom · Click a bar to add a tag"
+      },
+      {
+        "session": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+        "width": 390,
+        "lanes": [
+          "ruler",
+          "roll",
+          "chords",
+          "wave"
+        ],
+        "pageWidth": 390,
+        "representedWords": 559,
+        "noteCount": 553,
+        "rowHeight": 36,
+        "status": "Space: play / pause at cursor · Ctrl + wheel: zoom · Click a bar to add a tag"
+      },
+      {
+        "session": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+        "geometry": {
+          "zoom": 12,
+          "maxError": 0.01559098639455847,
+          "drifts": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "session": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+        "geometry": {
+          "zoom": 72,
+          "maxError": 0.049795918366726255,
+          "drifts": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "session": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+        "geometry": {
+          "zoom": 288,
+          "maxError": 0.04653061224598787,
+          "drifts": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "session": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+        "wheelLane": "ruler",
+        "zoom": 103.19971784834449,
+        "anchorDriftPx": 0.20406768636705502
+      },
+      {
+        "session": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+        "wheelLane": "roll",
+        "zoom": 103.19971784834449,
+        "anchorDriftPx": 0.20406768636705502
+      },
+      {
+        "session": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+        "wheelLane": "wave",
+        "zoom": 103.19971784834449,
+        "anchorDriftPx": 0.20406768636705502
+      },
+      {
+        "session": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+        "singleWaveformAndSpacePlayback": "pass"
+      },
+      {
+        "session": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+        "sourcePlaybackSeconds": 0.508,
+        "tabs": "pass"
+      },
+      {
+        "session": "41458bed-19e3-49e1-9a40-0c1670e10012",
+        "width": 1366,
+        "lanes": [
+          "ruler",
+          "roll",
+          "chords",
+          "wave"
+        ],
+        "pageWidth": 1366,
+        "representedWords": 0,
+        "noteCount": 519,
+        "rowHeight": 36,
+        "status": "Space: play / pause at cursor · Ctrl + wheel: zoom · Click a bar to add a tag"
+      },
+      {
+        "session": "41458bed-19e3-49e1-9a40-0c1670e10012",
+        "width": 1920,
+        "lanes": [
+          "ruler",
+          "roll",
+          "chords",
+          "wave"
+        ],
+        "pageWidth": 1920,
+        "representedWords": 0,
+        "noteCount": 519,
+        "rowHeight": 36,
+        "status": "Space: play / pause at cursor · Ctrl + wheel: zoom · Click a bar to add a tag"
+      },
+      {
+        "session": "41458bed-19e3-49e1-9a40-0c1670e10012",
+        "width": 390,
+        "lanes": [
+          "ruler",
+          "roll",
+          "chords",
+          "wave"
+        ],
+        "pageWidth": 390,
+        "representedWords": 0,
+        "noteCount": 519,
+        "rowHeight": 36,
+        "status": "Space: play / pause at cursor · Ctrl + wheel: zoom · Click a bar to add a tag"
+      },
+      {
+        "session": "41458bed-19e3-49e1-9a40-0c1670e10012",
+        "geometry": {
+          "zoom": 12,
+          "maxError": 0.15999999999999992,
+          "drifts": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "session": "41458bed-19e3-49e1-9a40-0c1670e10012",
+        "geometry": {
+          "zoom": 72,
+          "maxError": 0.040000000004511094,
+          "drifts": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "session": "41458bed-19e3-49e1-9a40-0c1670e10012",
+        "geometry": {
+          "zoom": 288,
+          "maxError": 0.04000000000814907,
+          "drifts": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      {
+        "session": "41458bed-19e3-49e1-9a40-0c1670e10012",
+        "wheelLane": "ruler",
+        "zoom": 103.19971784834449,
+        "anchorDriftPx": 0.20406768636705502
+      },
+      {
+        "session": "41458bed-19e3-49e1-9a40-0c1670e10012",
+        "wheelLane": "roll",
+        "zoom": 103.19971784834449,
+        "anchorDriftPx": 0.20406768636705502
+      },
+      {
+        "session": "41458bed-19e3-49e1-9a40-0c1670e10012",
+        "wheelLane": "wave",
+        "zoom": 103.19971784834449,
+        "anchorDriftPx": 0.20406768636705502
+      },
+      {
+        "session": "41458bed-19e3-49e1-9a40-0c1670e10012",
+        "singleWaveformAndSpacePlayback": "pass"
+      },
+      {
+        "session": "41458bed-19e3-49e1-9a40-0c1670e10012",
+        "sourcePlaybackSeconds": 0.489,
+        "tabs": "pass"
+      },
+      {
+        "legacyDragAndResize": "36px = one semitone; resize keeps next note; undo pass"
+      },
+      {
+        "fixture": "Qua/Phố + shared + melisma + unlinked",
+        "adjacentGeometry": "pass",
+        "editWordReloadAndScore": "pass",
+        "savedRevision": 2
+      },
+      {
+        "barTags": "create/rename/seek-paused/seek-playing/reload/delete/undo pass",
+        "preservedNotesAndSource": true
+      }
+    ],
+    "pageErrors": [],
+    "blockedRealWrites": [],
+    "realSessionMode": "captured GET snapshots + live audio",
+    "inputRevisions": {
+      "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3": 82,
+      "41458bed-19e3-49e1-9a40-0c1670e10012": 5
+    },
+    "externalSourceChanges": []
+  },
+  "checks": {
+    "npm_ci": "pass",
+    "js_tests": "10/10",
+    "eslint": "pass",
+    "python_unittest": "42/42",
+    "v54_pytest": "43 pass, 2 environment failures: missing audio-separator; follow-up 43 pass / 2 deselected",
+    "denoise_build": "pass",
+    "print": "one A4 page, visually inspected",
+    "musicxml": "rhythm unit checks pass; MuseScore conversion not verified"
+  },
+  "limits": [
+    "Mobile deferred by user",
+    "No independent reviewer",
+    "No vocal gold-set validation",
+    "Tuning estimation and backend lyric SSOT migration remain open",
+    "Existing chord slot tempo/meter reflow remains open"
+  ]
+}

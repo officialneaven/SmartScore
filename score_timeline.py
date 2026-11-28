@@ -87,3 +87,9 @@ class SampleTempoTimeline:
     def beats_between(self, start_sample: int | float, end_sample: int | float) -> float:
         return self.sample_to_beats(end_sample) - self.sample_to_beats(start_sample)
 
+    def beats_to_sample(self, beat: float) -> int:
+        value = max(0.0, float(beat))
+        index = max(0, bisect_right([point.beat for point in self.points], value) - 1)
+        point = self.points[index]
+        return round(point.sample + (value-point.beat)*self.sample_rate*60/point.bpm)
+

@@ -835,6 +835,72 @@ python tools/render_plan.py
 python tools/render_plan.py --check
 git diff --check
 </code></pre>
+<h4>Checkpoint UI-02 / ALGO-01 — ảnh ref PC, vòng chord và kiểm chứng báo cáo Claude, 28-11-2026</h4>
+<p><strong>CYCLE-REF-CHORDS-20261128 / TASK-UI-02; CYCLE-ALGORITHM-REVIEW-20261128 / TASK-ALGO-01.</strong> Input <code>cafbe777</code>, branch <code>Kilo</code>. Owner thực thi/tự kiểm: Codex; không có reviewer độc lập, không tuyên bố G2/G3 hoặc toàn bộ P12 hoàn tất. Framework đã đọc lại: <code>E:/Work Hold/.instruction/instructions-main/instructions-main/framework/CHU-TRINH-XAY-DUNG.md</code> (SHA-256 <code>8685883571e3225a3fdbb855fae385b04e6f3924d54340e2ba777b48bb62cc6a</code>); contract BE/Data/FE trong cùng framework, skill frontend-design và PDF. Nguồn yêu cầu: ảnh <code>E:/Work Hold/KiAm/ref_img/changeLayout.png</code>, plan Nemotron do user dán vào chat, xác nhận vòng hợp âm bắt đầu sau vài câu hát; cuối cùng <strong>hoãn mobile, ưu tiên 16:9 / 16:10 / 16:11 / 11:10, 11:10 thu sidebar</strong>.</p>
+<p><strong>UI-02 — đã triển khai, nghiệm thu PC theo bằng chứng riêng:</strong></p>
+<ul>
+<li><code>index.html</code>, <code>assets/css/reference-layout.css</code>: một toolbar dùng lại ID/handler; Bars → piano roll Notes+Words → Chords → waveform. Piano roll chiếm phần chiều cao còn lại, chữ nhỏ tối thiểu 12 px; các controls wrap thay vì bị cắt. Không đưa lại footer Play/volume. Space, Ctrl+wheel, tag bar, note drag/resize vẫn giữ.</li>
+<li>Denoise <code>frontend/src/pages/NotationScorePage.tsx</code> + <code>.css</code>: bỏ hàng tiêu đề trùng, giữ Back; ở màn PC ≥900px và aspect ratio ≤6/5 thu sidebar còn 64px, rời tỷ lệ đó khôi phục trạng thái trước. Không triển khai mobile. Các file Denoise khác đang dirty từ trước không thuộc thay đổi này.</li>
+<li><code>assets/js/chord-editor.js</code>, <code>chord_arrangement.py</code>, command dispatch trong <code>session_store.py</code>: [+] chọn N, nhập N ký hiệu, lấy thời gian audio từ con trỏ có thể sửa, lặp một chord/bar tới EOF; <strong>không bắt đầu mặc định tại bar 1, không phải N chord/bar</strong>. Có checkbox thay thế nếu đã có chord. Menu đủ sáu action; insertion dịch các chord tiếp theo, drag dịch chord đang chọn và phần sau, snap 1/16 do backend tính; không cho overlap với ô trước. Delete chỉ xóa ô chọn, giữ thời gian các ô khác. Undo/retry/reload giữ ID và revision.</li>
+<li>Các ô chord/blank user thêm vượt cuối audio được giữ trong timeline bản nhạc, tối đa 128 bar thêm; audio, notes, words không bị kéo dài/dịch chuyển. Chord cũ chưa có duration hiển thị bề rộng một bar; chuyển sang slot khi người dùng chủ động dùng command, không tự ghi lại session khi xem. <code>ChordSymbol</code> bổ sung metadata thời lượng; <code>refined_output.py</code> tính hết phần chord tail; MusicXML tính phần cuối chord khi tạo bars.</li>
+<li>Plan theo yêu cầu nằm ở <code>E:/Work Hold/KiAm/CodeGPT_plan/1788423497053-score-local-ui-ref-and-chords.md</code>. File không có sẵn lúc đầu; user gửi nội dung, Codex lưu bản đã đối chiếu và các quyết định thay thế. Không scaffold lại NextJS/Storybook hay triển khai cloud theo lịch 8 tuần trong bản đề xuất.</li>
+</ul>
+<p><strong>ALGO-01 — đối chiếu từng finding, không coi báo cáo cũ là trạng thái hiện tại:</strong></p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Kết luận trên input hiện tại và thay đổi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Snap 1/16 đã bị bỏ trước <code>cafbe777</code>; <code>segment_notes</code> không nhận BPM. Thêm regression giữ sample/cents. Không sửa lại lịch sử timestamps của session.</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Bước merge 90ms đã bỏ, nhưng vòng chính còn nối unvoiced: fixture 6 attack/gap60ms → 1. Đã tách voiced runs, không bridge frame thiếu, sau sửa 6 event. Tracker dropout cũng tách; đây là lựa chọn bảo toàn evidence.</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Tái hiện vibrato 6Hz ±0,5/0,8/1 st thành 35/36/36 event; sau sửa đều 1. Kiểm thêm 4/5/6/8Hz, ba pha và short semitone steps. Đây là ca tổng hợp, chưa phải gold set vocal thật.</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Slide 60→67 trong 0,3s mất khoảng 240ms. Giữ tất cả voiced spans, không drop đoạn ngắn; slide thành 3 event liên tục có <code>needs_review</code>/<code>reviewReasons</code>. Không gọi MIDI slide là đã xác định đúng nốt.</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Bỏ global median fill; median 3 frame chỉ trong từng voiced island, edge-pad bằng pitch của island.</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Không còn merge nên lỗi giữ cents đoạn đầu không áp dụng. Cents tính từ median từng event, chuẩn A440 theo schema. <strong>Chưa ước lượng tuning của bài</strong>, không âm thầm đổi chuẩn cao độ.</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Rest, backup, tie qua bar, dots và tempo map đã có trước turn. Sửa phần còn sai: type/dots có time-modification tỷ lệ chính xác với duration; clamp sub-tick attack cuối bar không overfill. Theo <a href="https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/time-modification/">MusicXML time-modification</a>. Unit checks thời lượng từng voice đạt; <strong>MuseScore CLI chưa xuất được PDF</strong> (offscreen crash, normal conversion exit1320), không tuyên bố đã nghiệm thu importer MuseScore.</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Backend sequential fallback và frontend timed DP vẫn là hai đường khác nhau. <strong>Chưa hoàn tất hợp nhất căn lời về BE</strong>; fallback được gắn review cho mọi syllable và cảnh báo không có word timestamps. Không thay thuật toán bằng suy đoán vị trí lời.</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Global alignment/threshold0,52 còn là heuristic chưa hiệu chỉnh. Nhận xét “không ngoại suy” không đúng với <code>alignLyricsToNotes</code> hiện tại: đã có before/after-anchor extrapolation. Phát hiện/sửa lỗi thật khác: <code>lyricSimilarity</code> lấy max cả hàng DP thay vì ô cuối; nay dùng edit distance cuối, thêm test đối xứng/Vietnamese/extra tokens. Nội suy giữa anchor và threshold vẫn cần gold set.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Kiểm chứng và giới hạn:</strong></p>
+<ul>
+<li><code>npm ci</code>, <code>npm run test:lint</code> <strong>10/10</strong>, <code>npm run lint</code> pass. Python regression <strong>42/42</strong> gồm chord commands, segmentation, rhythm, session/revision, refined output và audits. <code>tests/test_v54.py</code> lượt đầy đủ <strong>43 pass / 2 fail</strong> vì môi trường không có audio-separator CLI; hai failure được giữ trong báo cáo, không đổi test thành pass giả.</li>
+<li>Browser composite <strong>25 nhóm pass</strong>, 0 page errors / 0 blocked write vào session thật. Browser chord trên server tạm8768: fill từ0,5s, cả6 menu actions, drag/edit/delete/blank, undo, save/reload, notes/source bất biến. Các câu lệnh test dùng session riêng và xóa sau chạy.</li>
+<li><code>tools/check_reference_pc.py</code>: 1920×1080,1920×1200,1600×1100,1100×1000; thêm1874×954 để so ref và1366×768. Font≥12px, không overflow/cắt toolbar, waveform nằm trong viewport;11:10 sidebar64px, quay lại tỷ lệ rộng256px. Chụp source Bông Hoa Mới revision82, GET snapshot cố định, không ghi session thật. Không dùng phần trăm “95% giống” không có metric; đối chiếu bằng ảnh và bounds.</li>
+<li>PDF nhúng phát hiện trang preview in kèm trang export do CSS <code>#editorApp</code>; đã sửa print-only specificity. PDF fixture chord hiện1 trang A4, đã render PNG và xem. Không coi fixture chord là xác minh vocal/lyric thật. UI print và MusicXML là hai đường kiểm chứng khác nhau.</li>
+<li>Denoise production build pass; không commit/stage các session đang được user chỉnh, không tự sửa nốt/lời của hai bài thật. Không phát hành cloud, không tuyên bố independent QA hay full P12 done. Còn mở: tuning, lyric SSOT migration, calibration/gold-set acoustic, MuseScore import visual, tempo/meter reflow đầy đủ cho slot đã lưu.</li>
+</ul>
+<p><strong>Artifact hiện hành:</strong> <a href="evidence/ui-reference-chords-2026-11-28.json">Kết quả PC/chords + source hashes</a>, <a href="evidence/algorithm-review-2026-11-28.json">pitch trước/sau trên fixture</a>, <a href="evidence/ui-reference-pc-reference-2026-11-28.png">ảnh cùng tỷ lệ ref</a>, <a href="evidence/ui-reference-pc-11-10-2026-11-28.png">11:10 sidebar gọn</a>, <a href="evidence/ui-chord-export-2026-11-28.pdf">PDF fixture chord</a>. Denoise shell được commit riêng <code>b870ce1</code>; các thay đổi khác có sẵn trong Denoise giữ nguyên. Sau nạp runtime mới, browser chord PC pass lại; pytest không cần separator <strong>43 pass / 2 deselected</strong>. Score8767 và Denoise5173 health200; server QA8768 đã dừng.</p>
 <h2>Lệnh chạy đã xác nhận</h2>
 <h3>Checkpoint 28-11-2026 — Notation / Transcription</h3>
 <p>Nguồn chỉ dẫn: <code>E:/Work Hold/.instruction/instructions-main/instructions-main/framework/CHU-TRINH-XAY-DUNG.md</code>, phiên bản trên đĩa đã đọc trong đợt triển khai này. Entry point sửa: <code>index.html</code> (ScoreLocal nhúng trong Denoise), <code>session_store.py</code> (first save), <code>tools/test_project_commands.py</code> (regression).</p>

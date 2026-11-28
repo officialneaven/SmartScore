@@ -196,7 +196,7 @@ def _latest_score_event_end(project: dict[str, Any]) -> int | None:
         anchor = note_by_id.get(str(chord.get("anchorNoteId") or ""))
         sample = _integer(anchor.get("startSample")) if anchor else _integer(chord.get("startSample"), -1)
         if sample >= 0:
-            events.append(sample + 1)
+            events.append(max(sample + 1, _integer(chord.get("endSample"))))
     for item in metadata.get("dynamics") or ():
         if not isinstance(item, dict):
             continue
@@ -312,6 +312,9 @@ def build_refined_output(project: dict[str, Any], previous: dict[str, Any] | Non
     duration_samples = max(0, int(round(duration * sample_rate)))
     metadata = project.get("project") or {}
     analysis = project.get("analysis") or {}
+    duration_samples = max(duration_samples, max((_integer(chord.get('endSample'))
+        for chord in metadata.get('chords') or [] if isinstance(chord, dict)
+        and chord.get('arrangementVersion') == 1), default=0))
     meter = analysis.get("meter") or metadata.get("meter") or "4/4"
     points = _tempo_points(project, sample_rate)
     grid_inputs = {

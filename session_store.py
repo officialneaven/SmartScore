@@ -837,6 +837,12 @@ class LocalSessionStore:
                         project = self._validate_editor_snapshot(project, command.get("payload"))
                     elif command.get("type") in {"set_bar_tag", "delete_bar_tag"}:
                         self._apply_bar_tag(project, command)
+                    elif command.get("type") in {"fill_chord_pattern", "insert_chord_slot", "update_chord_slot", "delete_chord_slot"}:
+                        from chord_arrangement import apply_chord_command
+                        try:
+                            apply_chord_command(project, command)
+                        except (ValueError, TypeError, KeyError) as error:
+                            raise SessionStoreError(str(error), 422) from error
                     else:
                         self._apply_note_update(project, command)
                     project["revision"] = revision + 1
@@ -906,6 +912,11 @@ class LocalSessionStore:
             if not isinstance(links, list) or any(not isinstance(link, str) or link not in ids for link in links):
                 raise SessionStoreError("Word refers to a missing note", 422)
         LocalSessionStore._validate_bar_tags(candidate)
+        from chord_arrangement import validate_chord_slots
+        try:
+            validate_chord_slots(candidate)
+        except (ValueError, TypeError) as error:
+            raise SessionStoreError(str(error), 422) from error
         return json.loads(json.dumps(candidate))
 
     @staticmethod

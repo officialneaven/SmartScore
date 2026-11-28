@@ -40,6 +40,8 @@ class NoteEvent(BaseModel):
     midi: int = Field(ge=0, le=127, description="MIDI note number (C-1=0, C4=60)")
     pitchCents: float = Field(default=0.0, ge=-50.0, le=50.0, description="Deviation from equal temperament in cents")
     confidence: float = Field(ge=0.0, le=1.0, description="ML or MIDI-derived confidence")
+    needs_review: bool = Field(default=False, description="Pitch segmentation needs listening review")
+    reviewReasons: list[str] = Field(default_factory=list, description="Reasons retained from pitch segmentation")
     lyric: str = Field(default='', description="Attached syllable; empty = melisma/vocalise")
     source: Literal['AI_DRAFT', 'MIDI_IMPORT', 'STEM_ANALYSIS', 'USER_EDIT'] = 'AI_DRAFT'
     velocity: int = Field(default=80, ge=0, le=127, description="MIDI velocity (1-127)")
@@ -143,6 +145,11 @@ class ChordSymbol(BaseModel):
     model_config = ConfigDict(extra='ignore')
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     startSample: int = Field(ge=0, description="Position in samples @ project SR")
+    endSample: Optional[int] = Field(default=None, ge=0)
+    startBeat: Optional[float] = Field(default=None, ge=0)
+    durationBeats: Optional[float] = Field(default=None, gt=0)
+    arrangementVersion: Optional[int] = None
+    isBlank: bool = False
     symbol: str = Field(default='', description="e.g. 'Am7', 'Gmaj7', 'F'")
     source: str = Field(default='ENGINE', description="Origin: USER_REFERENCE, SHEETSAGE2, or ENGINE")
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)

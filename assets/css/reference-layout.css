@@ -1,0 +1,50 @@
+/* AudioLytic reference: one editor toolbar, one tall roll, one waveform. */
+body[data-session-screen="detail"]{--editor-small-text:12px;--editor-toolbar-height:66px}
+body[data-session-screen="detail"] .workspace-view-tabs{position:relative;top:auto;min-height:var(--editor-toolbar-height);gap:6px;padding:8px 0;margin:0 12px;border:0;border-bottom:1px solid #20334b;border-radius:0;background:#070e1b;box-shadow:none;flex-wrap:wrap;color:#e2e8f0}
+body[data-session-screen="detail"] .workspace-view-tab{width:40px;height:40px;padding:0;flex:0 0 40px;font-size:16px}
+body[data-session-screen="detail"] .workspace-view-meta{display:none}
+body[data-session-screen="detail"] .audio-flow-title{min-width:140px;flex:1 1 150px;gap:4px;padding:0 10px}
+body[data-session-screen="detail"] .audio-flow-title strong{font-size:16px;color:#f8fafc}
+body[data-session-screen="detail"] .audio-flow-title span{font-size:12px;color:#94a3b8;white-space:nowrap}
+body[data-session-screen="detail"] .audio-roll-inspector{min-height:0;flex-wrap:wrap;gap:5px;border:0;padding:0;background:transparent}
+body[data-session-screen="detail"] .audio-roll-inspector strong{min-width:0;font-size:12px}
+body[data-session-screen="detail"] #audioSelectionHint{display:none}
+body[data-session-screen="detail"] .audio-flow-tools{gap:5px;flex-wrap:wrap;justify-content:flex-start}
+body[data-session-screen="detail"] .audio-flow-tools button,body[data-session-screen="detail"] .audio-note-kind{font-size:12px;min-height:28px;padding:0 7px}
+body[data-session-screen="detail"] .audio-flow-zoom{font-size:12px;white-space:nowrap}
+body[data-session-screen="detail"] .audio-flow-review{position:relative;max-width:190px;font-size:12px}
+body[data-session-screen="detail"] #audioFlowReviewText{display:none}
+body[data-session-screen="detail"] .audio-flow-page{min-height:0;border:0;border-radius:0;padding:0 24px 8px 12px;margin:0;background:#070e1b}
+body[data-session-screen="detail"] .audio-flow-head{display:none}
+body[data-session-screen="detail"] .audio-flow-lanes{gap:7px;padding-top:9px}
+body[data-session-screen="detail"] .audio-roll-lane{height:clamp(360px,calc(100dvh - 350px),1000px)}
+body[data-embed="true"][data-session-screen="detail"] .audio-roll-lane{height:clamp(320px,calc(100dvh - 308px),1000px)}
+body[data-session-screen="detail"] #audioBarRuler{--lane-height:32px!important;height:32px!important;min-height:32px}
+body[data-session-screen="detail"] .audio-bar-cell{height:32px;padding:2px 5px}
+body[data-session-screen="detail"] .audio-roll-content{background-color:#030708;background-image:linear-gradient(90deg,#263b5322 1px,transparent 1px);background-size:var(--beat-px,144px) 100%}
+body[data-session-screen="detail"] .audio-roll-note{font-size:12px;background:#087f93;border-color:#22bdd3}
+body[data-session-screen="detail"] .audio-roll-note.timing-review{background:#5b4725;border-color:#eab95b}
+body[data-session-screen="detail"] .audio-pitch-label{font-size:12px;background:#162334;color:#bed5ef}
+body[data-session-screen="detail"] .audio-pitch-label.black-key-row{background:#080f1c}
+body[data-session-screen="detail"] .audio-pitch-label.c-note{background:#1c3544;color:#effaff}
+body[data-session-screen="detail"] .audio-flow-lane-label{font-size:12px;letter-spacing:.02em;padding:0 8px}
+body[data-session-screen="detail"] .audio-flow-lane-label button{min-width:22px;min-height:28px;font-size:16px}
+body[data-session-screen="detail"] .audio-wave-content{--lane-height:112px!important}
+body[data-session-screen="detail"] .audio-flow-status{font-size:12px;margin-top:5px}
+body[data-session-screen="detail"] .audio-flow-seek-hint{font-size:12px}
+body[data-main-view="transcription"] .workspace-view-tabs .audio-roll-inspector,
+body[data-main-view="transcription"] .workspace-view-tabs .audio-flow-tools{display:none}
+body[data-embed="true"][data-session-screen="detail"] .workspace-view-tabs{padding-left:42px}
+@media(max-width:1500px){body[data-session-screen="detail"] .audio-flow-title{flex:1 1 180px}body[data-session-screen="detail"] .audio-roll-inspector{order:2}body[data-session-screen="detail"] .audio-flow-tools{order:3}}
+@media(max-width:700px){body[data-session-screen="detail"] .workspace-view-tabs{margin:0 8px;gap:5px}body[data-session-screen="detail"] .audio-flow-page{padding:0 8px 8px}body[data-session-screen="detail"] .audio-flow-title{min-width:0;flex-basis:100px;padding:0 4px}body[data-session-screen="detail"] .audio-roll-inspector{width:100%}body[data-session-screen="detail"] .audio-flow-tools{width:100%}body[data-session-screen="detail"] .audio-roll-lane{height:420px}body[data-session-screen="detail"] .audio-flow-review{max-width:140px}body[data-session-screen="detail"] .audio-flow-tools button{padding:0 5px}}
+@media(max-width:700px){body[data-embed="true"][data-session-screen="detail"] .audio-roll-lane{height:420px}}
+@media print{body.printing[data-embed="true"] #editorApp{display:none!important}}
+@media screen and (min-width:900px){
+  body[data-embed="true"][data-main-view="notation"] .score-shell{display:flex;flex-direction:column;overflow:hidden}
+  body[data-embed="true"][data-main-view="notation"] .workspace-view-tabs{flex:0 0 auto}
+  body[data-embed="true"][data-main-view="notation"] .audio-flow-page{display:flex;flex-direction:column;flex:1 1 0;min-height:0}
+  body[data-embed="true"][data-main-view="notation"] .audio-flow-lanes{flex:1 1 0;min-height:0;grid-template-rows:34px minmax(200px,1fr)49px 112px}
+  body[data-embed="true"][data-main-view="notation"] .audio-flow-lane:has(#audioRollScroll){min-height:0}
+  body[data-embed="true"][data-main-view="notation"] #audioRollScroll{height:100%!important}
+  body[data-embed="true"][data-main-view="notation"] .audio-flow-status{flex:0 0 auto}
+}

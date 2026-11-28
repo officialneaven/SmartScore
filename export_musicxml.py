@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 from typing import Any
 from xml.sax.saxutils import escape as _xml_escape
 
@@ -73,6 +74,24 @@ def _pitch_xml(midi: int) -> str:
     octave = pitch // 12 - 1
     accidental = f"<alter>{alter}</alter>" if alter else ""
     return f"<pitch><step>{step}</step>{accidental}<octave>{octave}</octave></pitch>"
+
+
+def _rhythm_xml(units: int) -> str:
+    """Keep written type/dots mathematically consistent with played duration.
+
+    Arbitrary audio durations stay exact at export resolution. They must not
+    masquerade as a different conventional note value; time-modification
+    records the ratio without quantizing the project's sample timestamps.
+    """
+    name, dots = _duration_type(units / DIVISIONS)
+    base = next(value for value, kind in _DURATION_TYPES if kind == name)
+    written = Fraction(str(base)) * (2 - Fraction(1, 2**dots)) * DIVISIONS
+    ratio = written / units
+    out = f'<type>{name}</type>' + '<dot/>' * dots
+    if ratio != 1:
+        out += (f'<time-modification><actual-notes>{ratio.numerator}</actual-notes>'
+                f'<normal-notes>{ratio.denominator}</normal-notes></time-modification>')
+    return out
 
 
 def _chord_root_and_kind(symbol: str) -> tuple[str, str]:
@@ -163,7 +182,8 @@ def build_musicxml(analysis: Any) -> str:
     max_sample = max([audio_end, *[
         int(_value(n, "endSample", default=0) or 0) for n in notes], *[
         int(_value(item, "startSample", default=0) or 0)
-        for item in chords + dynamics]])
+        for item in chords + dynamics], *[
+        int(_value(chord, "endSample", default=0) or 0) for chord in chords]])
     total_beats = max(0.0, timeline.sample_to_beats(max_sample))
     measure_count = max(1, int(math.ceil(total_beats / beats_per_bar - 1e-10)))
     total_units = measure_count * bar_units
@@ -283,10 +303,8 @@ def build_musicxml(analysis: Any) -> str:
     def emit_rest(units: int, voice: int) -> str:
         if units <= 0:
             return ""
-        beats = units / DIVISIONS
-        note_type, dots = _duration_type(beats)
         return (f"<note><rest/><duration>{units}</duration><voice>{voice}</voice>"
-                f"<type>{note_type}</type>" + "<dot/>" * dots + "</note>")
+                + _rhythm_xml(units) + "</note>")
 
     for measure_index in range(measure_count):
         out.append(f'<measure number="{measure_index + 1}">')
@@ -345,7 +363,7 @@ def build_musicxml(analysis: Any) -> str:
                                                                   item["id"]))
             cursor = 0
             for fragment in fragments:
-                start_unit = max(0, min(bar_units, int(round(fragment["local_start"] * DIVISIONS))))
+                start_unit = max(0, min(bar_units - 1, int(round(fragment["local_start"] * DIVISIONS))))
                 end_unit = max(start_unit + 1,
                                min(bar_units, int(round(fragment["local_end"] * DIVISIONS))))
                 if start_unit > cursor:
@@ -358,8 +376,6 @@ def build_musicxml(analysis: Any) -> str:
                     cursor = start_unit
                 duration = max(1, end_unit - start_unit)
                 model = fragment["model"]
-                beats = duration / DIVISIONS
-                note_type, dots = _duration_type(beats)
                 out.append("<note>")
                 out.append(_pitch_xml(_value(model, "midi", default=60)))
                 out.append(f"<duration>{duration}</duration>")
@@ -367,8 +383,7 @@ def build_musicxml(analysis: Any) -> str:
                     out.append('<tie type="stop"/>')
                 if fragment["tie_out"]:
                     out.append('<tie type="start"/>')
-                out.append(f"<voice>{voice}</voice><type>{note_type}</type>")
-                out.append("<dot/>" * dots)
+                out.append(f"<voice>{voice}</voice>" + _rhythm_xml(duration))
                 out.append("<stem>up</stem>")
                 if fragment["tie_in"] or fragment["tie_out"]:
                     out.append("<notations>")

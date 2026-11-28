@@ -62,6 +62,7 @@ from sheetsage2_adapter import transcribe_audio as ss2_transcribe, transcribe_wi
 from whisper_adapter import transcribe_audio as whisper_transcribe, WhisperLyricsEngine
 from midi_parser import parse_midi
 from lyric_align import align_lyrics
+from pitch_segmentation import segment_notes
 from export_musicxml import build_musicxml
 from export_midi import build_midi
 from session_store import session_store, SessionStoreError
@@ -539,87 +540,6 @@ def robust_bpm(path: Path) -> tuple[float, float]:
 
 def midi_from_hz(f):
     return 69 + 12 * np.log2(np.maximum(f, 1e-9) / 440.0)
-
-
-def segment_notes(times, freq, conf, duration, sr_out) -> list[NoteEvent]:
-    """Segment audio evidence into note events without moving their audio times.
-
-    ``times`` comes from the source-audio pitch track. Keep those boundaries on
-    that timeline; tempo/bar-grid quantization belongs to notation projection,
-    never to the audio-derived event record.
-    """
-    voiced = (freq >= 65) & (freq <= 1200) & (conf >= 0.08)
-    midi = midi_from_hz(freq)
-    sm = midi.copy()
-    try:
-        from scipy.signal import medfilt
-        vals = np.where(voiced, midi, np.nan)
-        fill = np.where(np.isfinite(vals), vals, np.nanmedian(vals[np.isfinite(vals)]) if np.any(np.isfinite(vals)) else 60)
-        sm = medfilt(fill, 5)
-    except Exception:
-        pass
-    hop = float(np.median(np.diff(times))) if len(times) > 1 else .01
-    max_gap = max(2, int(round(.065 / max(hop, 1e-3))))
-    min_frames = max(4, int(round(.07 / max(hop, 1e-3))))
-    segs = []
-    i = 0
-    while i < len(times):
-        if not voiced[i]:
-            i += 1
-            continue
-        st = i
-        last = i
-        pitch_hist = [sm[i]]
-        gap = 0
-        i += 1
-        while i < len(times):
-            if not voiced[i]:
-                gap += 1
-                if gap > max_gap:
-                    break
-                i += 1
-                continue
-            candidate = float(np.median(pitch_hist[-9:]))
-            if abs(sm[i] - candidate) > 0.72:
-                look = []
-                for j in range(i, min(len(times), i + 4)):
-                    if voiced[j]:
-                        look.append(sm[j])
-                if len(look) >= 2 and abs(float(np.median(look)) - candidate) > 0.72:
-                    break
-            gap = 0
-            last = i
-            pitch_hist.append(sm[i])
-            i += 1
-        if last - st + 1 >= min_frames:
-            idx = np.arange(st, last + 1)
-            idx = idx[voiced[idx]]
-            if len(idx):
-                med = float(np.median(midi[idx]))
-                q = int(round(med))
-                cents = (med - q) * 100
-                c = float(np.median(conf[idx]))
-                start = max(0, float(times[st]) - hop * .5)
-                end = min(duration, float(times[last]) + hop * .5)
-                if end - start >= .065:
-                    segs.append({'start': start, 'end': end, 'midi': q, 'cents': round(cents, 1), 'confidence': round(c, 4)})
-        if i == st:
-            i += 1
-
-    notes = []
-    # Keep separate same-pitch events separate. The old 90 ms merge could erase
-    # a repeated vocal attack and turn two note/word events into one. A tie is a
-    # notation relationship, not a pitch-tracker segmentation heuristic.
-    for s in segs:
-        notes.append(NoteEvent(
-            startSample=int(round(s['start'] * sr_out)),
-            endSample=int(round(s['end'] * sr_out)),
-            midi=int(s['midi']),
-            pitchCents=s['cents'],
-            confidence=float(s['confidence']),
-            source='AI_DRAFT',
-        ))
-    return notes
 
 
 # ---------------------------------------------------------------------------
