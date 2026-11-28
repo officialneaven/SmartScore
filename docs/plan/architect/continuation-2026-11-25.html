@@ -714,6 +714,50 @@ What ok — lint inline và ba phép thử gate đã chạy qua trên máy local
 <li><strong>Giới hạn nghiệm thu:</strong> bằng chứng trên xác nhận phép chiếu <code>sample → notehead/playhead</code> và playback cursor, <strong>chưa chứng minh MIDI attack đã khớp âm thanh vocal</strong>. Validator hiện chỉ gắn timing flag khi lệch word target &gt;2 giây; ở Bông Hoa Mới có hai link đầu lệch 0,856 và 0,706 giây mà vẫn không bị flag. Sáu note vẫn mang hai word. Cần kiểm chứng onset trực tiếp trên waveform/spectral và sửa link/note bằng command riêng trước khi tuyên bố bản kí âm 1:1 hoàn chỉnh.</li>
 <li><strong>Gate đã chạy:</strong> <code>npm ci</code> pass, <code>npm run test:lint</code> 7/7 pass, <code>npm run lint</code> pass. Python hệ thống thiếu <code>mido</code>, nên <code>python -m unittest …</code> fail import; chạy lại bằng <code>.venv/Scripts/python.exe -m unittest tools.test_refined_alignment tools.test_project_commands</code> 16/16 pass. Browser Edge headless load audio thật và xác nhận playhead; <code>git diff --check</code> pass sau render plan cuối.</li>
 </ul>
+<h3>Kế hoạch sửa tiếp P12-SYNC-02 — nốt/từ theo tiếng hát thật</h3>
+<p><strong>Trạng thái: ☐ Not done (kế hoạch, chưa sửa dữ liệu).</strong> Đầu vào: commit <code>83c053d0</code>, Bông Hoa Mới <code>02b7bf72-eae1-4e69-9ec2-5f68c2c668c3</code> revision 17, Cứ Mãi Thế Thôi <code>41458bed-19e3-49e1-9a40-0c1670e10012</code> revision 3. Audio SHA-256 lần lượt <code>12b6c344a53aa8328a75135a248284e067575631ba16ce95418ced43390fc3a6</code> và <code>b7d78b5201f423cab13116e19f1d0288b437f2ae1d14386f4143258c171080d7</code>. Source audio tuyệt đối không ghi đè. Cứ Mãi Thế Thôi hiện không có lyric flow nên chỉ dùng để nghiệm thu audio↔note/bar; kiểm lyric↔note dùng Bông Hoa Mới và fixture có lyrics.</p>
+<table>
+<thead>
+<tr>
+<th>Bước / owner</th>
+<th>Chỗ code và output cụ thể</th>
+<th>Trường hợp lỗi và cổng nghiệm thu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SYNC-02A — Data/QC: baseline bất biến</td>
+<td><code>tools/audit_session.py</code> thêm report <strong>chỉ đọc</strong>: source hash/rate/count, offset, tempo map, bar start/end, note start/end, word target/link, score duration; lưu JSON theo session ID/revision trong <code>docs/plan/architect/evidence/</code>. Trích 30–50 mốc do người nghe gắn nhãn từ hai session: mở đầu, gap, bar boundary, legato, hai từ/một attack, cuối bài. Ghi timestamp với độ không chắc chắn, không gọi Whisper/MIDI là ground truth tự động.</td>
+<td>Nếu DB và <code>project.json</code> lệch revision hoặc audio hash đổi, dừng phép đo và nêu nguồn đang dùng. Baseline gồm cả trường hợp <code>nguôi đi</code>, <code>Tim em</code>/hai từ gần nhau và các gap dài đã thấy.</td>
+</tr>
+<tr>
+<td>SYNC-02B — BE/Data: một phép đổi thời gian</td>
+<td><code>score_timeline.py</code> sở hữu <code>audio_sample ↔ score_sample ↔ bar/beat</code> với offset tường minh và tempo map từng đoạn; <code>refined_output.py</code> xuất projection versioned cho bar, note fragment, word target và chord. FE <code>index.html</code> chỉ dùng projection/API; bỏ phép tính bar/sample trùng hoặc fallback <code>120 BPM</code> âm thầm khi nguồn thiếu. Note/word lưu sample tuyệt đối của audio, BPM chỉ thay lưới bar; thay BPM không dịch note/word.</td>
+<td>Unit/property test: đầu/cuối bar, tempo đổi giữa bar, partial bar, offset, silence, 44,1/48 kHz, EOF; round-trip sai ≤1 sample do làm tròn. Sau re-open, cùng revision cho cùng projection. Không sinh note ngoài audio.</td>
+</tr>
+<tr>
+<td>SYNC-02C — QC/Data: đo lệch acoustic</td>
+<td>Đọc vocal stem theo cửa sổ 10–20 ms; tính RMS/voice activity, spectral onset và F0 có confidence. Với mỗi attack MIDI, so onset lân cận và F0; với mỗi word, so target Whisper, thứ tự lyrics và attack liên kết. Xuất <code>timingEvidence</code> gồm <code>audioOnsetSample</code>, <code>midiStartSample</code>, <code>wordTargetSample</code>, <code>deltaMs</code>, <code>pitchDeltaCents</code>, confidence và provenance; hiển thị các mốc lên cùng trục X để người nghe đối chiếu. Silence/hiss chỉ là bằng chứng loại trừ, không tự khẳng định có/không có lời.</td>
+<td>Một nốt ở vùng im lặng hoặc word trôi sang câu khác phải thành review flag. Không tự kéo toàn chuỗi dựa vào một onset mơ hồ; không sửa cao độ MIDI chỉ vì F0 yếu hoặc luyến. Ngưỡng 2 s hiện tại chỉ giữ như tín hiệu lỗi thô, không dùng để tuyên bố đồng bộ.</td>
+</tr>
+<tr>
+<td>SYNC-02D — BE: sửa có kiểm soát</td>
+<td><code>session_store.py</code> nhận typed command <code>move_note_time</code>, <code>resize_note_time</code>, <code>split_note_with_word</code>, <code>relink_word</code>, <code>set_score_audio_offset</code>; payload có expected revision, note/word IDs, sample mới, evidence ID. Một transaction cập nhật flow và <code>refinedOutput</code>, trả revision mới. Gắn provenance <code>USER_EDIT</code>/<code>AUDIO_REVIEW</code>; giữ source hash và lyrics wording trừ khi người dùng chủ động sửa text.</td>
+<td>409 không ghi; retry command ID không nhân đôi; 422 cho sample ngoài audio, mất ID, đảo thứ tự word, link đứt. Undo/redo, reload và hai tab cùng revision không mất note/word. Trên session thật chỉ áp dụng sau khi report chỉ rõ từng event cần sửa.</td>
+</tr>
+<tr>
+<td>SYNC-02E — FE: hiển thị cùng trục</td>
+<td><code>index.html</code>: Transcription, piano roll, ruler và waveform lấy cùng projection sample; diagnostic overlay có audio cursor, MIDI attack, word target và onset candidate, có thể tắt. Khi seek/drag, UI preview tạm; sau ACK render từ revision BE. Follow score qua rest/seek/speed 0,5×–1,5×, không giữ vị trí nốt cũ; reflow SVG không thay timestamp.</td>
+<td>Browser Denoise <code>/score-engine/</code> và ScoreLocal trực tiếp: seek từng mốc thì notehead/playhead trùng ≤1 px sau render; khi playback, sai khác con trỏ–audio tối đa 2 animation frames, không tích lũy drift sau 5 phút. Cả hai tab, zoom/Fit, page turn, gap và đầu/cuối audio phải cho cùng bar/time.</td>
+</tr>
+<tr>
+<td>SYNC-02F — QC: gold set và kết luận</td>
+<td>So từng attack/word rõ onset với nhãn nghe độc lập; bảng trước/sau có số đúng, sai, không xác định và ví dụ. Đối với onset rõ, mục tiêu median lệch ≤80 ms, p95 ≤180 ms; trường hợp legato/melisma và hơi thở ghi riêng, không ép vào ngưỡng. Rà trực tiếp audio bằng nghe + waveform/spectral, render PDF để kiểm vị trí bar/note/lyric sau sửa.</td>
+<td>Không đánh dấu bản ký âm 1:1 nếu còn note ở vùng im lặng, word mất, hai word trên một attack chưa quyết định Split/Link, hoặc audio/PDF không cùng revision. Lint/tests/browser/PDF đều cần evidence của commit cuối; session gốc không bị test ghi đè.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Thứ tự triển khai:</strong> A → B → C → D → E → F. Có thể làm overlay read-only của E sau B để xem evidence của C; mọi gesture ghi dữ liệu phải chờ D. Cờ <code>sync.timingEvidenceV1=false</code> và <code>sync.timeCommandsV1=false</code> mặc định; bật lần lượt trên temporary session sau khi test BE, rồi mới trên hai session thật. Khi flag tắt, giữ playback và projection hiện có; không tự migrate note time. Mỗi bước cập nhật đúng hàng trên thành ☑ Done chỉ khi có artifact và bằng chứng của revision hiện hành.</p>
 <h2>Lệnh chạy đã xác nhận</h2>
 <h3>Checkpoint 28-11-2026 — Notation / Transcription</h3>
 <p>Nguồn chỉ dẫn: <code>E:/Work Hold/.instruction/instructions-main/instructions-main/framework/CHU-TRINH-XAY-DUNG.md</code>, phiên bản trên đĩa đã đọc trong đợt triển khai này. Entry point sửa: <code>index.html</code> (ScoreLocal nhúng trong Denoise), <code>session_store.py</code> (first save), <code>tools/test_project_commands.py</code> (regression).</p>
