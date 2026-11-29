@@ -1,6 +1,6 @@
 # Plan auto-save phiên bản Piano Roll, recovery và nhập MIDI
 
-Ngày: 28-11-2026. Trạng thái: **kế hoạch, chưa triển khai**. Yêu cầu bổ sung trực tiếp của người dùng: có auto-save version thì có auto recovery hoặc import .mid. Đi cùng `2026-11-28-piano-roll-timing-and-editor-fixes.md`; không thay thế sáu yêu cầu trước.
+Ngày lập: 28-11-2026. Cập nhật 29-11: **đã triển khai nháp IndexedDB trước mạng và recovery cơ bản của REC-01**; có checksum, phân biệt tab, ACK không xóa nháp mới hơn, chặn áp dụng nháp lệch revision. Đã có snapshot bất biến khi chủ động Lưu bản cuối. **Chưa hoàn tất** lịch sử tất cả autosave/retention/restore, diff conflict, UI draft Inspector và MIDI staging. Nội dung dưới mô tả mục tiêu đầy đủ, không phải tất cả đã nghiệm thu. Yêu cầu bổ sung trực tiếp của người dùng: có auto-save version thì có auto recovery hoặc import .mid. Đi cùng `2026-11-28-piano-roll-timing-and-editor-fixes.md`; không thay thế sáu yêu cầu trước.
 
 ## 1. Hiện trạng đã đọc
 

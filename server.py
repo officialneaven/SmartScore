@@ -177,9 +177,10 @@ def separator_cmd() -> list[str] | None:
     # chain to /usr/bin/python3, so the resolved parent is /usr/bin (no
     # audio-separator there). Check the unresolved parent first.
     for d in (Path(sys.executable).parent, Path(sys.executable).resolve().parent):
-        venv_exe = d / 'audio-separator'
-        if venv_exe.is_file():
-            return [str(venv_exe)]
+        for name in ('audio-separator.exe', 'audio-separator') if os.name == 'nt' else ('audio-separator',):
+            venv_exe = d / name
+            if venv_exe.is_file():
+                return [str(venv_exe)]
     return None
 
 

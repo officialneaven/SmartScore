@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "lint": "eslint --max-warnings=0 index.html \"assets/**/*.js\" \"frontend/src/**/*.{js,jsx,ts,tsx}\"",
+    "lint": "eslint --max-warnings=0 index.html \"assets/**/*.js\" \"frontend/src/**/*.{js,jsx,ts,tsx}\" \"desktop/src/**/*.{js,jsx,ts,tsx}\"",
     "test:lint": "node --test tools/lint/*.test.mjs"
   },
   "engines": {

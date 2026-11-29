@@ -1,0 +1,63 @@
+{
+  "viewports": [
+    {
+      "ratio": "16-9",
+      "overflow": false,
+      "cutButtons": [],
+      "gutter": 86,
+      "chordRows": [
+        "8px"
+      ],
+      "small": [],
+      "waveBottom": 944.203125,
+      "height": 975
+    },
+    {
+      "ratio": "16-10",
+      "overflow": false,
+      "cutButtons": [],
+      "gutter": 86,
+      "chordRows": [
+        "8px"
+      ],
+      "small": [],
+      "waveBottom": 1064.203125,
+      "height": 1095
+    },
+    {
+      "ratio": "16-11",
+      "overflow": false,
+      "cutButtons": [],
+      "gutter": 86,
+      "chordRows": [
+        "8px"
+      ],
+      "small": [],
+      "waveBottom": 964.203125,
+      "height": 995
+    },
+    {
+      "ratio": "11-10",
+      "overflow": false,
+      "cutButtons": [],
+      "gutter": 86,
+      "chordRows": [
+        "8px"
+      ],
+      "small": [],
+      "waveBottom": 864.203125,
+      "height": 895
+    }
+  ],
+  "observed": {
+    "revision": 297,
+    "selected": "2594bd8b-2ebe-4c83-885b-1d01a0463241",
+    "fix": {
+      "sessionId": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+      "time": 39.895
+    },
+    "overlapPairs": 58
+  },
+  "pageErrors": [],
+  "blockedRealWrites": []
+}

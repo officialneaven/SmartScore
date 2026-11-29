@@ -1,0 +1,11 @@
+{
+  "checks": [
+    "B3 current key highlighted; candidate B-flat3 and outside clicks keep panel open",
+    "422 preserves candidate; successful ACK persists pitch then closes",
+    "C4 preview across octave changes; discard restores current pitch",
+    "loop toggles; delete/undo/split keep Inspector open; layout control moved out",
+    "four PC viewport bounds; Close and Escape explicitly dismiss"
+  ],
+  "pageErrors": [],
+  "realSessionWrites": 0
+}

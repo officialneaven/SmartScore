@@ -8,6 +8,31 @@ from score_timeline import SampleTempoTimeline
 COMMANDS = {'fill_chord_pattern', 'insert_chord_slot', 'update_chord_slot', 'delete_chord_slot'}
 
 
+def repair_legacy_blank_states(project, persisted=None):
+    """Repair only missing/null flags backed by a saved, named chord.
+
+    Never coerce strings/numbers or guess whether an unnamed chord is blank.
+    For editor snapshots, a new malformed chord is not a legacy migration.
+    """
+    saved = {c.get('id'): c for c in ((persisted or {}).get('project') or {}).get('chords', [])
+             if isinstance(c, dict)} if persisted is not None else None
+    repaired = []
+    for chord in (project.get('project') or {}).get('chords') or []:
+        if not isinstance(chord, dict) or chord.get('isBlank') is not None:
+            continue
+        old = saved.get(chord.get('id')) if saved is not None else chord
+        if old is None or old.get('isBlank') is not None:
+            continue
+        try:
+            _symbol(old.get('symbol'))
+            _symbol(chord.get('symbol'))
+        except ValueError:
+            continue
+        chord['isBlank'] = False
+        repaired.append(chord.get('id'))
+    return repaired
+
+
 def validate_chord_slots(project):
     chords = (project.get('project') or {}).get('chords') or []
     if not isinstance(chords, list) or len(chords) > 4096:
@@ -28,8 +53,18 @@ def validate_chord_slots(project):
         if _number(chord.get('durationBeats'), 'durationBeats') <= 0:
             raise ValueError('Chord duration must be positive')
         if type(chord.get('isBlank')) is not bool:
-            raise ValueError('Chord blank state must be boolean')
-        _symbol(chord.get('symbol'), chord['isBlank'])
+            raise ValueError(f'Chord {cid}: isBlank must be true or false')
+        try:
+            _symbol(chord.get('symbol'), chord['isBlank'])
+        except ValueError as error:
+            raise ValueError(f'Chord {cid}: symbol — {error}') from error
+        if chord['isBlank'] and chord.get('symbol') not in ('', None):
+            raise ValueError(f'Chord {cid}: a blank slot cannot also contain a symbol')
+    slots = sorted((c for c in chords if c.get('arrangementVersion') == 1),
+                   key=lambda c: c['startSample'])
+    for previous, current in zip(slots, slots[1:]):
+        if previous['endSample'] > current['startSample']:
+            raise ValueError(f"Chord {current['id']}: position overlaps chord {previous['id']}")
 
 
 def _symbol(value, blank=False):
@@ -51,6 +86,7 @@ def apply_chord_command(project, command):
     payload = command.get('payload')
     if not isinstance(payload, dict):
         raise ValueError('Chord payload must be an object')
+    repair_legacy_blank_states(project)
     metadata = project.setdefault('project', {})
     analysis = project.get('analysis') or {}
     source = project.get('source') or {}
@@ -112,7 +148,12 @@ def apply_chord_command(project, command):
             raise ValueError('Chord no longer exists; reload the session')
         # Legacy chords are promoted explicitly by a user chord command only.
         for i, chord in enumerate(chords):
-            chord['startBeat'] = timeline.sample_to_beats(chord.get('startSample',0))
+            # Keep the exact beat phase: sample->beat->sample rounding otherwise
+            # makes contiguous slots overlap by a sample after inserting a blank.
+            beat = chord.get('startBeat')
+            if not isinstance(beat, (int, float)) or abs(timeline.beats_to_sample(beat)-chord.get('startSample',0)) > 1:
+                beat = timeline.sample_to_beats(chord.get('startSample',0))
+            chord['startBeat'] = beat
             next_beat = timeline.sample_to_beats(chords[i+1].get('startSample',0)) if i+1<len(chords) else end_beat
             chord['durationBeats'] = (float(chord['durationBeats']) if chord.get('arrangementVersion') == 1
                                       else max(.25,min(bar_beats,next_beat-chord['startBeat'])))
@@ -136,11 +177,14 @@ def apply_chord_command(project, command):
                 selected['symbol'] = _symbol(payload['symbol'])
                 selected['isBlank'] = False
             if 'requestedSample' in payload:
-                target = round(locate(payload['requestedSample'])*4)/4
+                target = selected['startBeat']+round((locate(payload['requestedSample'])-selected['startBeat'])*4)/4
                 if index and target < chords[index-1]['startBeat']+chords[index-1]['durationBeats']-1e-8:
                     raise ValueError('Chord would overlap the previous slot')
                 delta = target-selected['startBeat']
-                for chord in chords[index:]:
+                flowing = payload.get('flowing', True)
+                if type(flowing) is not bool:
+                    raise ValueError('Flowing must be true or false')
+                for chord in (chords[index:] if flowing else [selected]):
                     chord['startBeat'] += delta
             if not any(key in payload for key in ('symbol','requestedSample')):
                 raise ValueError('Provide a chord symbol or position')
@@ -155,3 +199,4 @@ def apply_chord_command(project, command):
         chord['endSample'] = timeline.beats_to_sample(chord['startBeat']+chord['durationBeats'])
         chord['flowOrder'] = i
     metadata['chords'] = chords
+    validate_chord_slots(project)

@@ -1,6 +1,6 @@
 # Plan sửa timing, Chords và Note Inspector
 
-Ngày: 28-11-2026. Trạng thái: **đã khảo sát và lập kế hoạch; chưa sửa mã ứng dụng**.
+Ngày lập: 28-11-2026. Cập nhật 29-11: **đã triển khai FIX-02**, có regression legacy chord → insert → save, backup migration và lỗi giữ draft. Các FIX còn lại bên dưới vẫn là kế hoạch; chặn note overlap khi lưu bản cuối chưa thay thế kiểm soát toàn bộ edit paths. Xem checkpoint trong continuation và `2026-11-29-standalone-kiam.md`.
 Đầu vào: ScoreLocal commit `0054972c`, branch `Kilo`; sáu yêu cầu và ba screenshot người dùng gửi. Yêu cầu trực tiếp của người dùng ưu tiên hơn nội dung tài liệu Nemotron. Kế thừa layout PC từ `1788423497053-score-local-ui-ref-and-chords.md`.
 
 ## 1. Phạm vi và thứ tự

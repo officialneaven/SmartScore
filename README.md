@@ -1,3 +1,12 @@
+# Kí Âm PC độc lập
+
+Chạy `quickstart.bat`: giao diện **http://localhost:5174**, backend **127.0.0.1:8769**.
+Launcher chỉ chạy mã trong thư mục Kí Âm, không khởi chạy Denoise. Giao diện mới ở [desktop](desktop/README.md), dùng session/audio/backend hiện có của ScoreLocal.
+
+Lần đầu cài giao diện: `cd desktop`, `npm ci`. Dữ liệu phiên giữ trong `sessions/`; các bản nháp chưa đồng bộ nằm trong trình duyệt tại đúng origin đang dùng. Không đổi localhost sang 127.0.0.1 nếu cần lấy bản nháp ở origin cũ.
+
+---
+
 # ScoreLocal V5.4 — local score editor
 
 > The `ScoreLocal_V5_2_macOS` folder name is historical; the active server/schema is V5.4.0. This is an early local demo, not a professionally validated transcription system.

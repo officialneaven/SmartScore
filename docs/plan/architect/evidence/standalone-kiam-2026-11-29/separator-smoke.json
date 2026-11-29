@@ -1,0 +1,11 @@
+{
+  "status": "pass",
+  "seconds": 41.45,
+  "vocal": "local_data\\qa\\recovery-2026-11-29\\separator-smoke\\stems\\mix_(Vocals)_model_bs_roformer_ep_317_sdr_12.wav",
+  "bytes": 705678,
+  "metadata": {
+    "separator": "BS-RoFormer",
+    "separatorModel": "model_bs_roformer_ep_317_sdr_12.9755.ckpt"
+  },
+  "scope": "4-second synthetic mix; runtime only, not musical quality"
+}

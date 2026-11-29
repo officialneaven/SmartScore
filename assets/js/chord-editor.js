@@ -1,7 +1,7 @@
 /* Chord UI: musical placement and persistence are supplied by the backend. */
 window.ScoreChordEditor = class {
-  constructor({project, cursor, submit, edit, toast}) {
-    Object.assign(this,{project,cursor,submit,edit,toast});
+  constructor({project, cursor, submit, error, edit, toast}) {
+    Object.assign(this,{project,cursor,submit,error,edit,toast});
   }
   fill() {
     const project=this.project();if(!project)return;
@@ -23,7 +23,7 @@ window.ScoreChordEditor = class {
       const requestedSample=Math.max(0,Math.round(Number(form.elements.start.value)*(project.source.sampleRate||44100))-(project.scoreAudioOffsetSamples||0));
       const button=form.querySelector('[type="submit"]');button.disabled=true;
       const result=await this.submit('fill_chord_pattern',{symbols,requestedSample,replaceExisting:form.elements.replace.checked});
-      button.disabled=false;if(result)dialog.close();else dialog.querySelector('[role="alert"]').textContent='Chưa lưu được. Kiểm tra vị trí, ký hiệu hợp âm và thông báo lỗi.';
+      button.disabled=false;if(result)dialog.close();else dialog.querySelector('[role="alert"]').textContent=this.error?.()||'Chưa lưu được. Bản nhập vẫn được giữ; hãy thử lại.';
     };
     document.body.append(dialog);dialog.showModal();count.focus();
   }
@@ -31,8 +31,10 @@ window.ScoreChordEditor = class {
     this.edit(x,y,{title:side?`Thêm hợp âm bên ${side==='left'?'trái':'phải'}`:'Sửa hợp âm',
       fields:[{label:'Ký hiệu hợp âm',key:'symbol',value:side?'':chord.symbol||''}],
       hint:'Ví dụ C, Am7, Fmaj7, G/B. Mỗi ô mới dài một bar.',
-      onApply:values=>void this.submit(side?'insert_chord_slot':'update_chord_slot',
-        {chordId:chord.id,symbol:values.symbol,...(side?{side,isBlank:false}:{})})});
+      waitForSave:true,
+      onApply:async values=>{const result=await this.submit(side?'insert_chord_slot':'update_chord_slot',
+        {chordId:chord.id,symbol:values.symbol,...(side?{side,isBlank:false}:{})});
+        if(!result)throw new Error(this.error?.()||'Chưa lưu được hợp âm. Bản nhập vẫn được giữ.');}});
   }
   menu(event,chord) {
     event.preventDefault();event.stopPropagation();this.closeMenu?.();const trigger=event.currentTarget;

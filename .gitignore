@@ -74,5 +74,7 @@ sessions/
 tmp/
 
 /node_modules/
+/desktop/node_modules/
+/desktop/dist/
 *.sqlite3-shm
 *.sqlite3-wal

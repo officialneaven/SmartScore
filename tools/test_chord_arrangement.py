@@ -83,4 +83,49 @@ class ChordArrangementTest(unittest.TestCase):
         bad=copy.deepcopy(project);bad['project']['chords'][1]['id']=bad['project']['chords'][0]['id']
         with self.assertRaises(SessionStoreError):self.command('replace_project',bad)
 
+    def test_legacy_promotion_can_save_again_and_keeps_migration_backup(self):
+        self.initial['project']['chords']=[{'id':'legacy','symbol':'C','startSample':48000}]
+        self.store.save_project(self.sid,self.initial)
+        result=self.command('insert_chord_slot',{'chordId':'legacy','side':'right','symbol':'G'})
+        self.assertTrue(all(type(c['isBlank']) is bool for c in result['project']['chords']))
+        result=self.command('replace_project',result)
+        self.assertEqual(result['project']['chords'][0]['id'],'legacy')
+        import sqlite3,json
+        from contextlib import closing
+        db,_=self.store._find(self.sid)
+        with closing(sqlite3.connect(db)) as conn:
+            rows=conn.execute('SELECT before_json FROM project_migrations').fetchall()
+        self.assertEqual(len(rows),1)
+        self.assertNotIn('isBlank',json.loads(rows[0][0])['project']['chords'][0])
+
+    def test_previously_saved_broken_slot_recovers_on_next_save(self):
+        self.initial['project']['chords']=[{'id':'broken','symbol':'Am7','startSample':48000,
+            'endSample':144000,'durationBeats':4,'arrangementVersion':1,'isBlank':None}]
+        self.store.save_project(self.sid,self.initial)
+        saved=self.command('replace_project',self.store.get(self.sid)['project'])
+        self.assertIs(saved['project']['chords'][0]['isBlank'],False)
+        self.assertEqual(saved['project']['chords'][0]['symbol'],'Am7')
+
+    def test_new_invalid_flags_are_not_coerced_and_transaction_rolls_back(self):
+        project=self.fill()
+        for value in (None,'false',0):
+            bad=copy.deepcopy(project);bad['project']['chords'][0]['isBlank']=value
+            with self.assertRaisesRegex(SessionStoreError,'isBlank'):
+                self.command('replace_project',bad)
+        self.assertEqual(self.store.get(self.sid)['project']['revision'],self.revision)
+
+    def test_overlap_and_blank_with_symbol_are_rejected(self):
+        project=self.fill()
+        bad=copy.deepcopy(project);bad['project']['chords'][1]['startSample']-=1
+        with self.assertRaisesRegex(SessionStoreError,'overlaps'):self.command('replace_project',bad)
+        bad=copy.deepcopy(project);bad['project']['chords'][0]['isBlank']=True
+        with self.assertRaisesRegex(SessionStoreError,'blank slot'):self.command('replace_project',bad)
+
+    def test_ambiguous_legacy_chord_not_silently_erased(self):
+        self.initial['project']['chords']=[{'id':'unknown','symbol':'','startSample':48000}]
+        self.store.save_project(self.sid,self.initial)
+        with self.assertRaises(SessionStoreError):
+            self.command('insert_chord_slot',{'chordId':'unknown','side':'right','symbol':'G'})
+        self.assertEqual(self.store.get(self.sid)['project']['revision'],1)
+
 if __name__=='__main__':unittest.main()

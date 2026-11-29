@@ -1,0 +1,16 @@
+{
+  "sourceRevision": 297,
+  "originalChordStartSeconds": 14.286780045351474,
+  "blankShiftedChordSeconds": 17.07748299319728,
+  "draggedChordSeconds": 18.821655328798187,
+  "checks": [
+    "real snapshot copied into isolated server",
+    "blank shifts C#m7 and following loop",
+    "undo restores previous positions",
+    "drag shifts C#m7 and later chords",
+    "first four chords unchanged",
+    "notes words audio unchanged",
+    "reload retains accepted arrangement"
+  ],
+  "realSessionWrites": 0
+}

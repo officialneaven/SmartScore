@@ -1,0 +1,42 @@
+[
+  {
+    "word": "Em",
+    "id": "ae181a7d-317d-4a20-84a4-b6b61d338445",
+    "candidate": 1.33
+  },
+  {
+    "word": "sẽ",
+    "id": "4fc8419f-73db-4413-9e0a-a3f2690b87a0",
+    "candidate": 1.6
+  },
+  {
+    "word": "thôi",
+    "id": "34e4296b-5b93-485e-8689-c5d9ccbf796b",
+    "candidate": 2.075
+  },
+  {
+    "word": "hát",
+    "id": "374492a4-3ede-4c26-9a95-91f42bdb8317",
+    "candidate": null
+  },
+  {
+    "word": "tình",
+    "id": "0ae6513c-e584-45f7-88d8-f126392cfe83",
+    "candidate": 2.665
+  },
+  {
+    "word": "ca",
+    "id": "d0171ed8-34a8-4d2a-b401-3149df7e6431",
+    "candidate": 3.12
+  },
+  {
+    "word": "Để",
+    "id": "01eb9626-5b59-4c96-9562-a5e6170f1234",
+    "candidate": 4.36
+  },
+  {
+    "word": "nỗi",
+    "id": "405d1e67-0b47-4c5e-a88b-cb32a1f36d80",
+    "candidate": 4.535
+  }
+]

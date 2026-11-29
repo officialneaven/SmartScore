@@ -1,0 +1,43 @@
+{
+  "viewports": [
+    {
+      "ratio": "16-9",
+      "overflow": false,
+      "sidebar": 256,
+      "small": []
+    },
+    {
+      "ratio": "16-10",
+      "overflow": false,
+      "sidebar": 256,
+      "small": []
+    },
+    {
+      "ratio": "16-11",
+      "overflow": false,
+      "sidebar": 256,
+      "small": []
+    },
+    {
+      "ratio": "11-10",
+      "overflow": false,
+      "sidebar": 64,
+      "small": []
+    }
+  ],
+  "errors": [],
+  "blockedRealWrites": [],
+  "realStemAnalysis": {
+    "notes": 1,
+    "duration": 4
+  },
+  "workflow": [
+    "create",
+    "upload",
+    "STEM bypasses separator",
+    "actual RMVPE analysis",
+    "editor",
+    "reviewed final version",
+    "catalog final status"
+  ]
+}

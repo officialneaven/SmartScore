@@ -1,0 +1,15 @@
+{
+  "checks": [
+    "Bar 2 / Intro share one centered line without clipped tag",
+    "note Flowing on/off: live preview, persisted follower movement",
+    "resize preview and persisted end both snap to 1/16",
+    "insert blank pushes tail one bar; all chords visible on one row",
+    "chord Flowing on previews and moves all followers; off moves only selected",
+    "waveform gutter86 and pulse at1.15s remain aligned after chord tail",
+    "energy onset suggestion is previewed then explicitly applied",
+    "overlapping legacy notes highlight both active intervals",
+    "final failure persists with explanation; explicit trim then final succeeds"
+  ],
+  "pageErrors": [],
+  "realSessionWrites": 0
+}

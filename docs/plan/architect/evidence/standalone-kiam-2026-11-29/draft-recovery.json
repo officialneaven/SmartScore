@@ -1,0 +1,17 @@
+{
+  "storage": [
+    "newer edit survives ACK",
+    "base revision advances",
+    "other tab isolated",
+    "stale discard safe"
+  ],
+  "editor": [
+    "legacy chord insert then save",
+    "422 retains draft",
+    "reload recovers B3",
+    "save clears acknowledged draft",
+    "stale recovery blocked"
+  ],
+  "pageErrors": [],
+  "realSessionWrites": 0
+}

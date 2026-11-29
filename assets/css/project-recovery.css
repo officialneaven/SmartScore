@@ -1,0 +1,16 @@
+.draft-recovery{margin:0 12px 8px;padding:10px 12px;border:1px solid #8a6b34;border-radius:8px;background:#282315;color:#ffe6b5;font-size:12px;flex:none}
+.draft-recovery[hidden]{display:none!important}
+#finalSaveIssue{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#finalSaveIssue>span{flex:1 1 280px}
+#finalSaveIssue button{font:inherit;padding:6px 10px;border-radius:5px;border:1px solid #826b44;background:#172435;color:#ffe6b5;cursor:pointer}
+#finalSaveIssue button:hover{border-color:#facc15;background:#263549}
+.draft-recovery p{margin:0 0 8px;line-height:1.5}
+.draft-recovery-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.draft-recovery select{max-width:100%;min-width:0;font:inherit;background:#111b2a;color:#e9f2ff;border:1px solid #536478;border-radius:5px;padding:6px}
+.draft-recovery .btn{font-size:12px;min-height:30px;background:#172435;color:#e7f1fc;border:1px solid #52667d}
+.draft-recovery .btn:hover{background:#234057;border-color:#22d3ee}
+.draft-recovery .btn:disabled{background:#202a35;color:#98a7b8;opacity:.65}
+body[data-session-screen="detail"] .audio-flow-title #saveStatus{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;color:#8eabbc;font-size:12px;line-height:1.35}
+body[data-session-screen="detail"] .audio-flow-title #saveStatus[data-state="error"]{color:#fca5a5}
+body[data-session-screen="detail"] .audio-flow-title #saveStatus[data-state="saved"]{color:#6ee7b7}
+@media print{.draft-recovery{display:none!important}}

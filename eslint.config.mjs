@@ -18,7 +18,7 @@ export default [
     rules: browserRules,
   },
   {
-    files: ['frontend/src/**/*.{js,jsx,ts,tsx}'],
+    files: ['frontend/src/**/*.{js,jsx,ts,tsx}', 'desktop/src/**/*.{js,jsx,ts,tsx}'],
     languageOptions: { parser: tsParser, globals: globals.browser, parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: { 'react-hooks': reactHooks },
     rules: {

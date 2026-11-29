@@ -120,6 +120,19 @@ class LocalSessionStore:
     def _now() -> str:
         return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
+    @staticmethod
+    def _score_content_hash(project: dict[str, Any]) -> str:
+        """Ignore rendering caches/revisions; any score or source edit invalidates final."""
+        def clean(value):
+            if isinstance(value, dict):
+                return {k:clean(v) for k,v in value.items() if not k.startswith('_')}
+            if isinstance(value, list):
+                return [clean(item) for item in value]
+            return value
+        content = {key:project.get(key) for key in ('source','scoreAudioOffsetSamples','project',
+                   'analysis','notes','lyricsText','lyricsDraft','lyricsDocument')}
+        return hashlib.sha256(json.dumps(clean(content), sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()
+
     @classmethod
     def validate_session_id(cls, session_id: str) -> str:
         value = str(session_id or "").strip()
@@ -163,6 +176,18 @@ class LocalSessionStore:
                 request_digest TEXT NOT NULL,
                 revision INTEGER NOT NULL,
                 result_json TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS project_migrations (
+                command_id TEXT PRIMARY KEY,
+                migration TEXT NOT NULL,
+                base_revision INTEGER NOT NULL,
+                created_at TEXT NOT NULL,
+                before_json TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS project_final_versions (
+                revision INTEGER PRIMARY KEY,
+                created_at TEXT NOT NULL,
+                project_json TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS session_inputs (
                 kind TEXT PRIMARY KEY CHECK(kind IN ('audio', 'midi', 'lyrics', 'source_audio', 'accompaniment', 'harmonic_instruments', 'chord_candidate')),
@@ -637,6 +662,7 @@ class LocalSessionStore:
                         "updatedAt": row["updated_at"],
                         "projectTitle": row["project_title"],
                         "noteCount": len((project or {}).get("notes") or []),
+                        "finalized": bool(project and (project.get("finalization") or {}).get("contentHash") == self._score_content_hash(project)),
                         "validationStatus": validation.get("status") or "UNKNOWN",
                         "timingMismatchCount": validation.get("timingMismatchCount") or 0,
                         "sharedNoteWordCount": validation.get("sharedNoteWordCount") or 0,
@@ -833,8 +859,32 @@ class LocalSessionStore:
                     revision = int(project.get("revision") or 0)
                     if revision != expected_revision:
                         raise SessionStoreError("Project revision changed; reload before editing", 409)
+                    from chord_arrangement import repair_legacy_blank_states
+                    original = json.loads(json.dumps(project))
+                    repaired = repair_legacy_blank_states(project)
                     if command.get("type") == "replace_project":
-                        project = self._validate_editor_snapshot(project, command.get("payload"))
+                        candidate = json.loads(json.dumps(command.get("payload")))
+                        if isinstance(candidate, dict):
+                            repaired += repair_legacy_blank_states(candidate, persisted=original)
+                        project = self._validate_editor_snapshot(project, candidate)
+                    elif command.get("type") in {"move_note_flow", "trim_note_overlaps"}:
+                        from melody_commands import apply_melody_command
+                        try:
+                            apply_melody_command(project, command)
+                            project = self._validate_editor_snapshot(project, project)
+                        except (ValueError, TypeError, KeyError) as error:
+                            raise SessionStoreError(str(error), 422) from error
+                    elif command.get("type") == "finalize_project":
+                        if not isinstance(command.get('payload'), dict) or command['payload'].get('reviewed') is not True:
+                            raise SessionStoreError('Confirm that you have reviewed the score before saving the final version', 422)
+                        project = self._validate_editor_snapshot(project, project)
+                        notes = sorted(project['notes'], key=lambda note: note['startSample'])
+                        if not notes:
+                            raise SessionStoreError('Add notes before saving a final version', 422)
+                        for first, second in zip(notes, notes[1:]):
+                            if first['endSample'] > second['startSample']:
+                                raise SessionStoreError(f"Notes {first['id']} and {second['id']} overlap; fix their timing before saving final", 422)
+                        project['finalization'] = {'revision':revision+1, 'reviewedAt':self._now()}
                     elif command.get("type") in {"set_bar_tag", "delete_bar_tag"}:
                         self._apply_bar_tag(project, command)
                     elif command.get("type") in {"fill_chord_pattern", "insert_chord_slot", "update_chord_slot", "delete_chord_slot"}:
@@ -845,9 +895,17 @@ class LocalSessionStore:
                             raise SessionStoreError(str(error), 422) from error
                     else:
                         self._apply_note_update(project, command)
+                    if repaired:
+                        conn.execute("INSERT INTO project_migrations VALUES (?,?,?,?,?)",
+                                     (command_id, 'chord-is-blank-v1', revision, self._now(),
+                                      json.dumps(original, ensure_ascii=False)))
                     project["revision"] = revision + 1
                     project["updatedAt"] = self._now()
                     project = prepare_project_for_storage(project, session_id)
+                    if command.get('type') == 'finalize_project':
+                        project['finalization']['contentHash'] = self._score_content_hash(project)
+                        conn.execute('INSERT INTO project_final_versions VALUES (?,?,?)',
+                                     (project['revision'], project['updatedAt'], json.dumps(project, ensure_ascii=False)))
                     result = {"id": session_id, "commandId": command_id,
                               "revision": project["revision"], "project": project, "saved": True}
                     conn.execute("UPDATE session_info SET project_json = ?, project_title = ?, updated_at = ? WHERE session_id = ?",
@@ -917,7 +975,12 @@ class LocalSessionStore:
             validate_chord_slots(candidate)
         except (ValueError, TypeError) as error:
             raise SessionStoreError(str(error), 422) from error
-        return json.loads(json.dumps(candidate))
+        result = json.loads(json.dumps(candidate))
+        # Final status may only be granted by the reviewed finalize command.
+        result.pop('finalization', None)
+        if current.get('finalization'):
+            result['finalization'] = json.loads(json.dumps(current['finalization']))
+        return result
 
     @staticmethod
     def _validate_bar_tags(project: dict[str, Any]) -> None:
