@@ -1110,7 +1110,7 @@ body[data-session-screen="detail"] #projectPanelLyrics .lyrics-nav{max-height:no
   </div>
 </dialog>
 <div class="toast" id="toast"></div><audio id="audio" preload="metadata"></audio>
-<script src="static/assets/js/midi-monitor.js"></script><script src="static/assets/js/editor-context-menu.js"></script><script src="static/assets/js/reonset-panel.js"></script><script src="static/assets/js/audio-timing-ui.js"></script><script src="static/assets/js/project-drafts.js"></script><script src="static/assets/js/project-commands.js"></script><script src="static/assets/js/score-layout-engine.js?v=20261116-layout-anchor"></script><script>
+<script src="static/assets/js/note-lyrics.js"></script><script src="static/assets/js/midi-monitor.js"></script><script src="static/assets/js/editor-context-menu.js"></script><script src="static/assets/js/reonset-panel.js"></script><script src="static/assets/js/audio-timing-ui.js"></script><script src="static/assets/js/project-drafts.js"></script><script src="static/assets/js/project-commands.js"></script><script src="static/assets/js/score-layout-engine.js?v=20261116-layout-anchor"></script><script>
 (() => {
 'use strict';
 const apiPrefix=new URLSearchParams(location.search).get('api_prefix')||'';
@@ -2442,17 +2442,78 @@ function updateAudioWordInspector(){
  const picker=$('#audioSelectedWord'),edit=$('#audioEditWord'),hint=$('#audioSelectionHint');
  if(!picker||!edit)return;
  const inspectorOpen=$('#noteContext').style.display==='block',wordNoteId=inspectorOpen?state.inspectorNoteId:state.selectedId;
- const linked=state._audioFlowWordsByNote?.get(wordNoteId)||[],standalone=state.selectedLyricId?getSyllable(state.selectedLyricId):null,words=linked.length?linked:standalone?[standalone]:[];
+ const linked=state._audioFlowWordsByNote?.get(wordNoteId)||[],standalone=state.selectedLyricId?getSyllable(state.selectedLyricId):null,words=wordNoteId?linked:standalone?[standalone]:[];
  picker.replaceChildren();
  for(const word of words){const option=document.createElement('option');option.value=word.id;option.textContent=word.text||'…';picker.appendChild(option)}
  if(words.some(word=>word.id===state.selectedLyricId))picker.value=state.selectedLyricId;
- picker.hidden=!words.length;edit.disabled=!words.length;
+ picker.hidden=!words.length;edit.disabled=!wordNoteId&&!words.length;edit.textContent=wordNoteId&&!words.length?'Gắn lời…':'Sửa / gắn lời…';
  hint.textContent=words.length>1?`${words.length} words share this note · choose a word`:words.length?'Drag note to move · double-click for pitch':state.selectedId?'No word linked to this note':'Select a note to see its words';
 }
 function editSelectedAudioWord(){
+ const noteId=$('#noteContext').style.display==='block'?state.inspectorNoteId:state.selectedId;
+ if(noteId)return openNoteLyricsEditor(noteId);
  const word=getSyllable($('#audioSelectedWord')?.value);if(!word)return;
- state.selectedLyricId=word.id;updateAudioFlowSelection();
  const box=$('#audioEditWord').getBoundingClientRect();openLyricWordPopup(word,box.left,box.bottom);
+}
+function openNoteLyricsEditor(noteId){
+ ensureLyricsDocument();if(!state.project||state._finalizing)return;
+ $('#noteLyricsDialog')?.remove();const returnFocus=document.activeElement;
+ const sessionId=state.activeSession?.id,projectId=state.project.id,view=window.ScoreNoteLyrics.options(state.project,noteId);
+ const dialog=document.createElement('dialog');dialog.id='noteLyricsDialog';dialog.className='note-lyrics-dialog';dialog.setAttribute('aria-labelledby','noteLyricsTitle');
+ dialog.innerHTML='<header><div><h3 id="noteLyricsTitle"></h3><p class="note-lyrics-context"></p></div><button type="button" data-close aria-label="Đóng sửa lời">×</button></header><form><label>Thao tác<select name="action"></select></label><label data-word>Từ trong lời bài hát<select name="word"></select></label><label data-text>Một từ / âm tiết<input name="text" autocomplete="off"></label><p class="note-lyrics-help"></p><p class="note-lyrics-error" role="status" aria-live="polite"></p><footer><button type="button" data-cancel>Hủy</button><button type="submit" class="primary">Áp dụng</button></footer></form>';
+ const form=dialog.querySelector('form'),mode=form.elements.action,wordPicker=form.elements.word,text=form.elements.text,help=dialog.querySelector('.note-lyrics-help'),status=dialog.querySelector('[role=status]'),apply=dialog.querySelector('[type=submit]');
+ dialog.querySelector('h3').textContent=`Lời cho nốt ${noteName(view.note.midi)}`;
+ dialog.querySelector('.note-lyrics-context').textContent=`${audioTimeAtScoreSample(view.note.startSample).toFixed(3)} s · ${view.linked.length?view.linked.map(w=>w.text).join(' · '):'Chưa gắn lời'} · ${view.pending.length} từ đang chờ`;
+ const choices=[['edit','Sửa từ đang gắn',view.linked.length],['attach','Gắn từ đang chờ',view.pending.length&&view.linked.length<2],['extend','Nối cùng từ của nốt liền kề',view.continuation.length&&view.linked.length<2],['create','Thêm một từ mới',view.linked.length<2],['detach','Gỡ liên kết khỏi nốt này',view.linked.length]];
+ for(const [value,label,enabled] of choices){const option=new Option(label,value);option.disabled=!enabled;mode.add(option)}
+ mode.value=choices.find(c=>c[2])?.[0]||'create';
+ const refresh=()=>{
+   const action=mode.value,words=action==='attach'?view.pending:action==='extend'?view.continuation:view.linked;
+   wordPicker.replaceChildren();
+   if(action==='attach'||action==='extend')wordPicker.add(new Option('— Chọn từ bạn đã nghe —',''));
+   for(const word of words){const phrase=state.project.lyricsDocument.phrases.find(p=>p.id===word.phraseId),at=view.at(word),time=at==null?'chưa có mốc':`${audioTimeAtScoreSample(at).toFixed(2)} s`;wordPicker.add(new Option(`${word.text} · ${time} · ${phrase?.raw||''}`,word.id))}
+   dialog.querySelector('[data-word]').hidden=action==='create';dialog.querySelector('[data-text]').hidden=!['edit','create'].includes(action);
+   text.value=action==='edit'?words[0]?.rawText||words[0]?.text||'':'';
+   help.textContent=action==='attach'?'Danh sách xếp theo mốc gần nốt đang chọn. Chọn từ đúng sau khi nghe; giữ nguyên thứ tự lời gốc.':action==='extend'?'Dùng khi một từ được hát luyến qua hai nốt liền kề. Giữ liên kết ở nốt trước; không thêm từ trùng.':action==='create'?'Chỉ thêm khi lời gốc thiếu từ. Nếu từ đã có trong danh sách chờ, hãy gắn từ đó để tránh trùng lời.':action==='detach'?'Chỉ gỡ khỏi nốt này. Từ vẫn giữ trong bài và trở lại danh sách chờ nếu không còn nốt.':'Sửa chữ của từ; các nốt cùng hát từ này sẽ dùng chữ mới.';
+   status.textContent='';
+ };
+ mode.onchange=refresh;text.oninput=()=>{status.textContent=''};wordPicker.onchange=()=>{status.textContent='';if(mode.value==='edit'){const word=view.linked.find(w=>w.id===wordPicker.value);text.value=word?.rawText||word?.text||''}};refresh();if(mode.value==='edit'&&view.linked.some(w=>w.id===state.selectedLyricId)){wordPicker.value=state.selectedLyricId;wordPicker.onchange()}
+ let saving=false,applied=false;
+ const close=()=>{if(!saving){dialog.close();dialog.remove();if(returnFocus?.isConnected)returnFocus.focus();else state._audioFlowNoteChips?.get(noteId)?.focus({preventScroll:true})}};
+ dialog.querySelector('[data-close]').onclick=close;dialog.querySelector('[data-cancel]').onclick=close;
+ dialog.addEventListener('cancel',event=>{event.preventDefault();close()});dialog.addEventListener('keydown',event=>event.stopPropagation());
+ form.onsubmit=async event=>{
+   event.preventDefault();if(saving)return;
+   if(state.activeSession?.id!==sessionId||state.project?.id!==projectId){status.textContent='Phiên đang mở đã thay đổi. Đóng cửa sổ và chọn lại nốt.';return}
+   try{
+     if(!applied){
+       const change={action:mode.value,noteId,wordId:wordPicker.value};
+       if(change.action!=='create'&&!change.wordId)throw new Error('Chọn một từ trong danh sách trước khi áp dụng.');
+       if(['create','edit'].includes(change.action)){
+         const parsed=parseLyricLine(text.value.trim(),'manual',0),tokens=parsed.syllables.filter(w=>w.kind!=='PLACEHOLDER');
+         if(tokens.length!==1||parsed.phrase.chordMarkers?.length)throw new Error('Nhập đúng một từ/âm tiết; không nhập cả câu hoặc hợp âm.');
+         change.token=tokens[0];
+       }
+       const result=window.ScoreNoteLyrics.edit(state.project,change);
+       pushCommand('Sửa liên kết lời',()=>{
+         state.project.lyricsDocument=result.doc;
+         const phrase=result.doc.phrases.find(p=>p.id===result.phraseId);
+         if(phrase){phrase.raw=phraseRawFromSegments(phrase,result.doc);if(result.addedPhrase){result.doc.rawSource=[result.doc.rawSource,phrase.raw].filter(Boolean).join('\n');state.project.lyricsText=result.doc.rawSource;delete state.project.lyricsDraft;}else updateLyricsSourcePhrase(result.doc,phrase)}
+         syncCanonicalLyricsFromDoc(state.project,{normalizeDurations:false});
+         state.project.unassignedSyllables=lyricFlowWords().filter(w=>!w.attachedNoteIds?.length).map(w=>w.text);
+         state.selectedLyricId=change.action==='detach'?null:result.wordId;
+       });
+       applied=true;mode.disabled=true;wordPicker.disabled=true;text.disabled=true;
+     }
+     saving=true;apply.disabled=true;status.textContent='Đang lưu…';clearTimeout(markDirty.t);
+     while(state._autoSaveRunning)await new Promise(resolve=>setTimeout(resolve,30));
+     state._autoSaveQueued=false;
+     if(!await saveProject())throw new Error(state._lastSaveError?.message||'Chưa đồng bộ được. Bản sửa vẫn giữ trong nháp; thử lưu lại.');
+     saving=false;renderAll();close();
+   }catch(error){status.textContent=error.message;apply.textContent=applied?'Lưu lại':'Áp dụng'}
+   finally{saving=false;apply.disabled=false}
+ };
+ document.body.append(dialog);dialog.showModal();mode.focus();
 }
 function focusAudioRollNote(noteId){
  const chip=state._audioFlowNoteChips?.get(noteId),scroll=$('#audioRollScroll');if(!chip||!scroll)return;
@@ -2519,7 +2580,9 @@ function renderAudioFlow(){
  }
  state._audioFlowWordsByNote=wordsByNote;
  const unlinkedHost=$('#audioUnlinkedWordList');unlinkedHost.replaceChildren();
- $('#audioUnlinkedWords').hidden=!unlinked.length;$('#audioUnlinkedSummary').textContent=`${unlinked.length} words awaiting a note`;
+ const missingWords=notes.filter(note=>!wordsByNote.get(note.id)?.length);
+ $('#audioUnlinkedWords').hidden=!unlinked.length&&!missingWords.length;$('#audioUnlinkedSummary').textContent=`${unlinked.length} từ chờ · ${missingWords.length} nốt chưa gắn lời · chọn nốt → F2 để sửa`;
+ if(missingWords.length){const next=document.createElement('button');next.type='button';next.textContent='Tới nốt chưa gắn lời';next.onclick=()=>{const current=getNote(state.selectedId),target=missingWords.find(n=>n.startSample>(current?.startSample??-1))||missingWords[0];state.selectedId=target.id;state.selectedLyricId=null;updateAudioFlowSelection();focusAudioRollNote(target.id)};unlinkedHost.appendChild(next)}
  for(const word of unlinked){
    const button=document.createElement('button');button.type='button';button.dataset.flowWordId=word.id;button.textContent=word.text||'…';
    button.addEventListener('click',event=>{state.selectedLyricId=word.id;state.selectedId=null;updateAudioFlowSelection();openLyricWordPopup(word,event.clientX,event.clientY)});unlinkedHost.appendChild(button);
@@ -2536,12 +2599,12 @@ function renderAudioFlow(){
    rect.type='button';rect.className='audio-roll-note'+(note.needs_review||linked.some(word=>timingReviewIds.has(word.id))?' timing-review':'')+(linked.length>1?' shared-words':'');
    rect.dataset.flowNoteId=note.id;rect.dataset.wordIds=JSON.stringify(linked.map(word=>word.id));rect.dataset.compact=String(noteWidth<48);
    rect.style.left=`${audioFlowXForSample(note.startSample,p)}px`;rect.style.top=`${(maxMidi-note.midi)*rowHeight+4}px`;rect.style.width=`${Math.max(1,noteWidth)}px`;
-   const wordText=linked.map(word=>word.text||'…').join(' · '),label=document.createElement('span');label.className='audio-note-lyric';label.textContent=wordText?`${continuation?'↳ ':''}${wordText}`:noteName(note.midi);rect.appendChild(label);
-   rect.title=`${wordText||'No linked word'} · ${noteName(note.midi)} · ${audioTimeAtScoreSample(note.startSample,p).toFixed(3)}s${linked.length>1?' · Multiple words share this attack':''}${continuation?' · Continued syllable':''}${note.reviewReasons?.length?' · Review: '+note.reviewReasons.join(', '):''}`;
+   const wordText=linked.map(word=>word.text||'…').join(' · '),label=document.createElement('span');label.className='audio-note-lyric';label.textContent=wordText?`${continuation?'↳ ':''}${wordText}`:`${noteName(note.midi)} · chưa gắn lời`;rect.appendChild(label);
+   rect.title=`${wordText||'Chưa gắn lời · F2 để gắn từ'} · ${noteName(note.midi)} · ${audioTimeAtScoreSample(note.startSample,p).toFixed(3)}s${linked.length>1?' · Multiple words share this attack':''}${continuation?' · Continued syllable':''}${note.reviewReasons?.length?' · Review: '+note.reviewReasons.join(', '):''}`;
    rect.setAttribute('aria-label',rect.title);rect.setAttribute('aria-pressed','false');
    rect.addEventListener('click',()=>{if(state._audioFlowIgnoreClick)return;state.selectedId=note.id;state.selectedLyricId=linked[0]?.id||null;updateAudioFlowSelection();updatePianoKeyboard()});
    rect.addEventListener('dblclick',event=>{state.selectedId=note.id;openPiano(event.clientX,event.clientY,note)});
-   rect.addEventListener('keydown',event=>{if(event.key==='F2'&&linked.length){event.preventDefault();state.selectedId=note.id;state.selectedLyricId=linked[0].id;updateAudioFlowSelection();editSelectedAudioWord()}});
+   rect.addEventListener('keydown',event=>{if(event.key==='F2'){event.preventDefault();event.stopPropagation();state.selectedId=note.id;state.selectedLyricId=linked[0]?.id||null;updateAudioFlowSelection();openNoteLyricsEditor(note.id)}});
    rect.addEventListener('pointerdown',event=>startAudioFlowDrag(event,note,'roll'));
    const handle=document.createElement('span');handle.className='audio-roll-resize';handle.title='Resize duration';handle.addEventListener('pointerdown',event=>{event.stopPropagation();startAudioFlowDrag(event,note,'resize')});rect.appendChild(handle);rollHost.appendChild(rect);
  });
@@ -2750,7 +2813,7 @@ function bindEditorContextMenus(){
   const notes=selectedContextNotes(),single=notes.length===1,note=notes.find(n=>n.id===id),rect=chip.getBoundingClientRect(),x=event.clientX||rect.right,y=event.clientY||rect.bottom;
   const items=[];
   if(single)items.push({label:'Note Inspector · cao độ và lời',run:()=>openPiano(x,y,note)},
-   {label:'Sửa lời…',disabled:!(state._audioFlowWordsByNote?.get(id)||[]).length,run:()=>{openPiano(x,y,note);editSelectedAudioWord()}},
+   {label:'Sửa / gắn lời…',run:()=>openNoteLyricsEditor(id)},
    {label:'Tách nốt / tách từ',run:splitNote});
   items.push({label:single?'Nhân bản nốt':'Nhân bản nhóm nốt',run:()=>group('duplicate')},{label:single?'Xóa nốt':'Xóa nhóm nốt',run:()=>group('delete')},
    {heading:'Cách hiển thị trên bản phổ (không đổi audio)'});

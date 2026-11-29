@@ -665,3 +665,16 @@ Input ea111e68+worktree, ownerCodex tựkiểm. [Plan và resume](../../../CodeG
 MIX20–100% từnglớp,lưu/reload/portable giữsettings/finalhash; gainrampkhôngreattack và revisionACKkhôngrestartvoices. HEADmetadata mộtline,5PCratios/laptopđãchụp. Mứcnghe khôngtựacceptnhápphụchồi. JS21+lint/Python58pass; browserQArestore và3realread-onlyreload0errors. Đãxemảnh. Entryfiles midi-monitor/index/reference-layout, pitch_segmentation/review/schema/server/session_store, sheetsage2_adapter/chord_candidates/chord_arrangement; tests/evidence/plan cùngworktree. Runtime8769đãrestart.
 
 **NEXT:** AL-02nghe/goldonset/pitch/offset vàlờichưa gắn; P5pianoSoundFont (dependency4.4.11pin,bankuserlocalchưaload), P3mapping→P4negativeanchor→P7STREAM. Chưaclaimchínhxácâmnhạc/G2/G3/toànplanDone. Chordinputchưatáchguitar/piano/synthriêng. Oldchunkoverlapparameter chưa cóstitchingđầyđủ; batchmới dùngworkercontext/core riêng tronglocal_data. Source/model/session/audio khôngđưa vàoGit.
+
+#### Sửa lời trên nốt trống — 29-11-2026
+
+Input 9e24116c. [Plan](../../../CodeGPT_plan/2026-11-29-note-lyrics-repair.md),
+[evidence](evidence/note-lyrics-2026-11-29/report.json). GET Tiến Lên Nào
+revision3 có282 nốt chưa liên kết,37 từ chờ,0 khung luyến. Lỗi UI khóa
+Sửa lời khi nốt trống đã sửa ở Inspector/F2/context menu. Dialog giữ noteId,
+cho gắn từ chờ, nối từ của nốt liền kề (tối đa2), thêm/sửa từ và gỡ liên kết.
+Giữ ID/thứ tự nguồn, đồng bộ singingParts và các view, không sửa timing/pitch.
+Lưu snapshot theo revision queue; lỗi503 giữ nháp và retry; Undo/reload pass.
+26 JS tests + lint, browser13 nhóm/5 kích thước PC; source/MIDI bất biến;
+phiên thật GET-only0write, đã xem ảnh. Codex tự kiểm, không independentQA.
+Không tự điền lời vào282nốt; acoustic alignment/gold listening vẫn AL-02.

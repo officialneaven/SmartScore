@@ -1,0 +1,19 @@
+{
+  "sessionId": "3ae38b70-84a3-473f-8265-6a70323a2bd7",
+  "pageErrors": [],
+  "checks": [
+    "empty inspector",
+    "stale selection",
+    "F2 target",
+    "pending attachment",
+    "two-note continuation",
+    "single-word validation",
+    "create in lyric order",
+    "503 retry without duplicate",
+    "edit singing text",
+    "detach and undo",
+    "reload",
+    "context menu",
+    "MIDI/source unchanged"
+  ]
+}
