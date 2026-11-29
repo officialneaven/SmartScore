@@ -879,6 +879,13 @@ class LocalSessionStore:
                             project = self._validate_editor_snapshot(project, project)
                         except (ValueError, TypeError, KeyError) as error:
                             raise SessionStoreError(str(error), 422) from error
+                    elif command.get('type') == 'review_pitch_events':
+                        from pitch_review import review_pitch_events
+                        try:
+                            review_pitch_events(project, command.get('payload'))
+                            project = self._validate_editor_snapshot(project, project)
+                        except (ValueError, TypeError, KeyError) as error:
+                            raise SessionStoreError(str(error), 422) from error
                     elif command.get('type') == 'apply_reonset':
                         from reonset import apply_proposal
                         apply_proposal(project, command.get('payload'), db_path.parent, conn)

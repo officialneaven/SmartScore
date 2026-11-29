@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from pitch_segmentation import segment_notes
+from pitch_segmentation import segment_notes, partition_pitch_evidence
 
 
 class PitchSegmentationTest(unittest.TestCase):
@@ -53,6 +53,18 @@ class PitchSegmentationTest(unittest.TestCase):
         notes = self.track([60, 60, 60, 60], confidence=[0, 1, 0, 1])
         self.assertEqual(len(notes), 2)
         self.assertTrue(all(note.needs_review for note in notes))
+        active, evidence = partition_pitch_evidence(notes, 44100)
+        self.assertEqual(active, [])
+        self.assertEqual([n.id for n in evidence], [n.id for n in notes])
+        self.assertTrue(all('INSUFFICIENT_PITCH_SUPPORT' in n.reviewReasons for n in evidence))
+
+    def test_support_gate_keeps_fast_notes_and_never_edits_user_notes(self):
+        notes = self.track(np.repeat([60, 62, 64], 6))
+        active, evidence = partition_pitch_evidence(notes,44100)
+        self.assertEqual(len(active),3)
+        self.assertEqual(evidence,[])
+        short = notes[0].model_copy(update={'endSample':notes[0].startSample+441,'source':'USER_EDIT'})
+        self.assertEqual(partition_pitch_evidence([short],44100),([short],[]))
 
     def test_silence_cannot_supply_a_global_median_at_note_edges(self):
         notes = self.track([60]*10+[90]*3+[67]*10, confidence=[1]*10+[0]*3+[1]*10)

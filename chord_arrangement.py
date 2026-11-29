@@ -157,7 +157,9 @@ def apply_chord_command(project, command):
             next_beat = timeline.sample_to_beats(chords[i+1].get('startSample',0)) if i+1<len(chords) else end_beat
             chord['durationBeats'] = (float(chord['durationBeats']) if chord.get('arrangementVersion') == 1
                                       else max(.25,min(bar_beats,next_beat-chord['startBeat'])))
-            chord.update(arrangementVersion=1, source='USER_EDIT', authoritative=True)
+            chord['arrangementVersion'] = 1
+            if chord.get('source') != 'AUTO_CANDIDATE':
+                chord.update(source='USER_EDIT', authoritative=True)
             chord.pop('anchorNoteId', None)
         selected = chords[index]
         if kind == 'delete_chord_slot':
@@ -176,6 +178,7 @@ def apply_chord_command(project, command):
             if 'symbol' in payload:
                 selected['symbol'] = _symbol(payload['symbol'])
                 selected['isBlank'] = False
+                selected.update(source='USER_EDIT', authoritative=True, needs_review=False)
             if 'requestedSample' in payload:
                 target = selected['startBeat']+round((locate(payload['requestedSample'])-selected['startBeat'])*4)/4
                 if index and target < chords[index-1]['startBeat']+chords[index-1]['durationBeats']-1e-8:

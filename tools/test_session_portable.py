@@ -53,6 +53,23 @@ class PortableTest(unittest.TestCase):
             self.assertEqual(conn.execute('SELECT COUNT(*) FROM project_versions').fetchone()[0],2)
         self.assertEqual(self.store.get(self.sid)['project'],before['project'])
 
+    def test_monitor_settings_roundtrip_preserves_final_music_hash(self):
+        before = self.store.get(self.sid)['project']
+        digest = self.store._score_content_hash(before)
+        settings = {'version':1, 'layers':{'source':True,'notes':True,'chords':False},
+                    'levels':{'source':80,'notes':40,'chords':20},'speed':.75}
+        before['auditionSettings'] = settings
+        result = self.store.apply_command(self.sid, before['revision'], 'monitor-settings',
+                                         {'type':'replace_project','payload':before})
+        self.assertEqual(self.store._score_content_hash(result['project']), digest)
+        self.assertEqual(result['project']['finalization']['contentHash'], digest)
+        copied = import_session(self.store, export_session(self.store,self.sid))
+        reopened = LocalSessionStore(self.store.root).get(copied['id'])['project']
+        self.assertEqual(reopened['auditionSettings'], settings)
+        self.assertEqual(reopened['notes'], before['notes'])
+        self.assertEqual(reopened['source'], before['source'])
+        self.assertEqual(self.store._score_content_hash(reopened), digest)
+
     def mutate_reject(self,mutate):
         path=export_session(self.store,self.sid)
         value=json.loads(path.read_text(encoding='utf-8'));mutate(value)

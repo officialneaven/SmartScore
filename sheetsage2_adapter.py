@@ -70,69 +70,22 @@ class SheetSage2Engine:
             raise RuntimeError(self._error)
         try:
             import torch
-            import json
-            from safetensors.torch import load_file
-            # Import SheetSage2 model as a package to resolve relative imports
+            # The snapshot contains a decoder and LoRA adapters, not MERT weights.
+            # The model's loader validates the pinned parent and merges in FP32.
+            # Never bypass missing keys or mark a randomly initialized encoder merged.
             sys.path.insert(0, str(self.model_dir.parent))
-            import SheetSage2.configuration_mert2 as cfg_mod
             import SheetSage2.modeling_sheetsage2 as ss2_mod
-            MERT2Config = cfg_mod.MERT2Config
-            SheetSage2Model = ss2_mod.SheetSage2Model
             device = "cuda" if torch.cuda.is_available() else "cpu"
             self._device = device
-            # Build config manually from local JSON
-            config = MERT2Config()
-            config_json_path = self.model_dir / "config.json"
-            if config_json_path.exists():
-                config_data = json.loads(config_json_path.read_text(encoding="utf-8"))
-                for k, v in config_data.items():
-                    if k in ("_name_or_path", "base_model_name_or_path"):
-                        continue
-                    try:
-                        setattr(config, k, v)
-                    except AttributeError:
-                        pass  # skip attributes the config class rejects
-            # Add attributes expected by newer transformers versions
-            extra_attrs = {
-                "encoder_attn_implementation": "sdpa",
-                "attn_implementation": "sdpa",
-                "input_audio_length": None,
-                "output_attentions": False,
-                "output_hidden_states": False,
-                "return_dict": True,
-                "torchscript": False,
-                "use_bfloat16": False,
-                "use_cache": True,
-                "add_cross_attention": False,
-                "tie_word_embeddings": True,
-                "pruned_heads": {},
-                "tie_encoder_decoder": False,
-                "decoder_start_token_id": None,
-                "eos_token_id": None,
-                "bos_token_id": None,
-                "pad_token_id": None,
-                "sep_token_id": None,
-                "cls_token_id": None,
-                "mask_token_id": None,
-                "additional_special_tokens": [],
-                "num_labels": 2,
-                "problem_type": None,
-                "classifier_dropout": None,
-                "max_length": 2048,
-                "gradient_checkpointing": False,
-                "use_return_dict": True,
-            }
-            for attr, default_val in extra_attrs.items():
-                if not hasattr(config, attr):
-                    setattr(config, attr, default_val)
-            # Instantiate model and load state dict directly (bypasses from_pretrained issues)
-            # Note: weights_format="adapter" sets self.encoder=None; we override to "full"
-            # so the encoder is created from backbone_config, then mark LoRA as merged.
-            config.weights_format = "full"
-            model = SheetSage2Model(config)
-            state_dict = load_file(str(self.model_dir / "model.safetensors"))
-            model.load_state_dict(state_dict, strict=False)
-            model.lora_merged = True
+            parent = Path(os.environ.get("SHEETSAGE2_BASE_MODEL_DIR",
+                          str(Path(__file__).parent / "local_data" / "models" / "mert-v2-fullsong")))
+            options = {"local_files_only": True, "attn_implementation": "sdpa",
+                       "torch_dtype": torch.float32}
+            if parent.is_dir():
+                options["base_model_path"] = str(parent)
+            model = ss2_mod.SheetSage2Model.from_pretrained(str(self.model_dir), **options)
+            if model.encoder is None or not model.lora_merged:
+                raise RuntimeError("SheetSage2 parent/adapters were not fully loaded and merged.")
             model.eval().to(device)
             if self.dtype == "bf16" and device == "cuda":
                 model = model.to(dtype=torch.bfloat16)
@@ -358,6 +311,7 @@ def _merge_melody_notes(
             if (
                 abs(int(note.get("startSample", 0)) - int(last.get("startSample", 0))) <= tol_samples
                 and int(note.get("midi", 0)) == int(last.get("midi", 0))
+                and int(note.get("track", 0)) == int(last.get("track", 0))
             ):
                 if float(note.get("confidence", 0.0)) > float(last.get("confidence", 0.0)):
                     merged[-1] = note
@@ -365,6 +319,27 @@ def _merge_melody_notes(
                 continue
         merged.append(dict(note))
     return merged
+
+
+def offset_chunk_response(response: SheetSage2Response, start_frame: int,
+                          sample_rate: int) -> SheetSage2Response:
+    """Project model samples onto the original file; never mutate cached chunks."""
+    if sample_rate <= 0 or response.sample_rate <= 0 or start_frame < 0:
+        raise ValueError('Invalid chunk sample mapping')
+    result = response.model_copy(deep=True)
+    ratio = sample_rate / response.sample_rate
+    for field in ('melody_notes', 'chord_changes', 'key_changes', 'structure_sections'):
+        for event in getattr(result, field):
+            event.startSample = start_frame + round(event.startSample * ratio)
+            if hasattr(event, 'endSample'):
+                event.endSample = start_frame + round(event.endSample * ratio)
+    for beat in result.beats:
+        beat.time += start_frame / sample_rate
+    for event in result.events:
+        if isinstance(event.get('time'), (int, float)):
+            event['time'] += start_frame / sample_rate
+    result.sample_rate = sample_rate
+    return result
 
 
 def transcribe_with_chunking(
@@ -381,6 +356,9 @@ def transcribe_with_chunking(
     audio_path = Path(audio_path)
     import soundfile as sf
 
+    if not (chunk_seconds > 0 and retry_seconds > 0 and 0 <= overlap_seconds < chunk_seconds):
+        raise ValueError('Invalid chunk/retry/overlap duration')
+
     info = sf.info(str(audio_path))
     sample_rate = int(info.samplerate)
     total_frames = int(info.frames)
@@ -394,6 +372,7 @@ def transcribe_with_chunking(
     all_chords: list[dict] = []
     all_keys: list[dict] = []
     all_beats: list[dict] = []
+    all_sections: list[dict] = []
     warnings: list[str] = []
     elapsed_total = 0.0
     start_frame = 0
@@ -428,11 +407,13 @@ def transcribe_with_chunking(
                         sf.write(str(sub_path), sdata, sample_rate)
                         t0 = _time.time()
                         sub_resp = get_engine().transcribe(sub_path, max_seconds=None, preset=preset, melody_only=melody_only)
+                        sub_resp = offset_chunk_response(sub_resp, sub_frame, sample_rate)
                         elapsed_total += _time.time() - t0
                         all_notes.extend([n.model_dump() for n in sub_resp.melody_notes])
                         all_chords.extend([c.model_dump() for c in sub_resp.chord_changes])
                         all_keys.extend([k.model_dump() for k in sub_resp.key_changes])
                         all_beats.extend([b.model_dump() for b in sub_resp.beats])
+                        all_sections.extend([s.model_dump() for s in sub_resp.structure_sections])
                         warnings.extend(sub_resp.warnings)
                     except Exception as sub_exc:
                         warnings.append(f"Sub-chunk {sub_frame}-{sub_end} thất bại: {sub_exc}")
@@ -445,10 +426,12 @@ def transcribe_with_chunking(
             else:
                 warnings.append(f"Chunk {start_frame}-{end_frame} thất bại: {msg}")
         else:
+            response = offset_chunk_response(response, start_frame, sample_rate)
             all_notes.extend([n.model_dump() for n in response.melody_notes])
             all_chords.extend([c.model_dump() for c in response.chord_changes])
             all_keys.extend([k.model_dump() for k in response.key_changes])
             all_beats.extend([b.model_dump() for b in response.beats])
+            all_sections.extend([s.model_dump() for s in response.structure_sections])
             warnings.extend(response.warnings)
         finally:
             try:
@@ -529,8 +512,8 @@ def transcribe_with_chunking(
         melody_notes=_rebuild_notes(merged_notes),
         chord_changes=_rebuild_chords(all_chords),
         key_changes=_rebuild_keys(all_keys),
-        structure_sections=[],
-        beats=[],
+        structure_sections=[SheetSage2Structure(**s) for s in all_sections],
+        beats=[SheetSage2Beat(**b) for b in all_beats],
         abc="",
         midi=b"",
         playback={},

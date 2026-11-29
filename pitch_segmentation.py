@@ -10,6 +10,30 @@ import numpy as np
 from schemas import NoteEvent
 
 
+def partition_pitch_evidence(notes: list[NoteEvent], sample_rate: int):
+    """An isolated 1–3 frame F0 estimate is evidence, not a playable vocal note.
+
+    Preserve every rejected event, including ID/pitch/source time. This is a
+    conservative support gate, not a claim that short musical ornaments cannot
+    exist. Four or more 10ms frames can remain short notes for listening review.
+    User/MIDI notes are never subject to this automatic-analysis gate.
+    """
+    if sample_rate <= 0:
+        raise ValueError('Invalid sample rate')
+    active, evidence = [], []
+    for note in notes:
+        if (note.source in {'AI_DRAFT', 'STEM_ANALYSIS'}
+                and note.endSample-note.startSample < round(.04*sample_rate)-1):
+            candidate = note.model_copy(deep=True)
+            candidate.needs_review = True
+            candidate.reviewReasons = list(dict.fromkeys([
+                *candidate.reviewReasons, 'INSUFFICIENT_PITCH_SUPPORT']))
+            evidence.append(candidate)
+        else:
+            active.append(note)
+    return active, evidence
+
+
 def segment_notes(times, freq, conf, duration, sr_out) -> list[NoteEvent]:
     times, freq, conf = (np.asarray(value, dtype=float) for value in (times, freq, conf))
     if any(value.ndim != 1 for value in (times, freq, conf)) or not (len(times) == len(freq) == len(conf)):

@@ -1298,7 +1298,7 @@ async function promoteRefinedCandidate(candidate,{label,baseRevision,baseLyrics,
   if(previous){state.history.push(deepCopy(previous));if(state.history.length>100)state.history.shift()}
   return{ok:true,validation};
 }
-function markDirty(){if(!state.project||state.sessionLoading)return;state.project.updatedAt=new Date().toISOString();const edited=state.project;void saveLocalDraft().catch(error=>{if(state.project===edited)toast(`Không lưu được bản nháp trên máy: ${error.message}`)});$('#saveStatus').dataset.state='saving';$('#saveStatus').textContent='Saving…';clearTimeout(markDirty.t);markDirty.t=setTimeout(()=>{state._autoSaveQueued=true;void flushProjectAutosave()},500)}
+function markDirty(){if(!state.project||state.sessionLoading)return;state._editGeneration=(state._editGeneration||0)+1;state.project.updatedAt=new Date().toISOString();const edited=state.project;void saveLocalDraft().catch(error=>{if(state.project===edited)toast(`Không lưu được bản nháp trên máy: ${error.message}`)});$('#saveStatus').dataset.state='saving';$('#saveStatus').textContent='Saving…';clearTimeout(markDirty.t);markDirty.t=setTimeout(()=>{state._autoSaveQueued=true;void flushProjectAutosave()},500)}
 async function flushProjectAutosave(){
   if(state._autoSaveRunning)return;state._autoSaveRunning=true;
   try{while(state._autoSaveQueued){state._autoSaveQueued=false;const project=state.project;if(!project)continue;const sessionId=state.activeSession?.id||null,revision=project.revision||0,saved=await saveProject(project,sessionId);if(!saved)break;if(state.project===project&&(state.activeSession?.id||null)===sessionId&&(state.project.revision||0)===revision&&!state._autoSaveQueued){$('#saveStatus').dataset.state='saved';$('#saveStatus').textContent='Saved ✓'}}}
@@ -1341,7 +1341,7 @@ async function saveProject(project=state.project,sessionId=state.activeSession?.
  if(!project)return false;
  if(project.status==='INPUT_READY'&&!project.notes?.length)return true; // Inputs are durable; no score exists yet.
  if(sessionId){
-  const localRevision=Number(project.revision)||0,snapshot=deepCopy(project);let draft=null;
+  const localRevision=Number(project.revision)||0,editGeneration=state._editGeneration||0,snapshot=deepCopy(project);let draft=null;
   const current=()=>state.project===project&&state.activeSession?.id===sessionId;
   state._lastSaveError=null;
   try{draft=await saveLocalDraft(snapshot,sessionId)}catch(error){if(current())toast(`Không lưu được bản nháp trên máy: ${error.message}`)}
@@ -1349,7 +1349,7 @@ async function saveProject(project=state.project,sessionId=state.activeSession?.
    if(!projectCommands.sessions.has(sessionId)){const detail=await sessionRequest(`/api/sessions/${encodeURIComponent(sessionId)}`);projectCommands.open(sessionId,Number(detail.project?.revision)||0)}
    const saved=await projectCommands.save(sessionId,snapshot);
    try{await projectDrafts.acknowledge(draft,saved.revision);if(current()&&state._recoveredDraft){await projectDrafts.discard(state._recoveredDraft);state._recoveredDraft=null;$('#draftRecovery').hidden=true}}catch(error){console.warn('Recovery cleanup failed',error)}
-   if(current()&&(Number(project.revision)||0)===localRevision){Object.assign(project,saved.project);bindRefinedOutputFlows(project);renderAll();$('#saveStatus').dataset.state='saved';$('#saveStatus').textContent='Đã lưu ✓'}
+   if(current()&&(Number(project.revision)||0)===localRevision&&(state._editGeneration||0)===editGeneration){Object.assign(project,saved.project);bindRefinedOutputFlows(project);renderAll();$('#saveStatus').dataset.state='saved';$('#saveStatus').textContent='Đã lưu ✓'}
    return true;
   }catch(error){console.error(error);if(current()){state._lastSaveError=error;$('#saveStatus').dataset.state='error';$('#saveStatus').textContent=`${draft?'Đã giữ nháp trên máy · ':''}Chưa đồng bộ: ${error.message}`;}return false}
  }
@@ -1689,6 +1689,7 @@ function applyAnalysisResult(result, isMidi, mode){
     source: n.source || (isMidi ? 'MIDI_IMPORT' : (mode==='STEM' ? 'STEM_ANALYSIS' : 'AI_DRAFT')),
     lyricSyllableId: null
   }));
+  state.project.pitchEvidence = (result.pitch_evidence || []).map(n=>({...n,evidenceOnly:true}));
   state.project.syllables = (result.syllables || []).map(s => ({...s, id: s.id || uuid()}));
   state.project.lyricWarnings = result.lyric_warnings || [];
   state.project.unassignedSyllables = result.unassigned_syllables || [];
@@ -2104,11 +2105,12 @@ function syncInlineLyricChords(project,doc=project?.lyricsDocument){
       next.push({...existing,id:existing?.id||uuid(),source:'LYRICS_INLINE',authority:existing?.authority||'USER_REFERENCE',confidence:1,authoritative:true,sourceRefKey:refKey,flowOrder:existing?.flowOrder??flowOrder,lyricPhraseId:phrase.id,lyricPhraseOrder:phrase.order,lyricSectionId:phrase.sectionId,lyricMarkerIndex:markerIndex,lyricSyllableId:wordId,anchorNoteId:anchoredNote?.id||(existing?.manualPosition?null:note?.id)||null,startSample:Math.max(0,Math.round(sample)),symbol:String(marker.symbol||'').trim()});flowOrder++;
     });
   }
-  const retained=chords.filter(chord=>chord.source!=='LYRICS_INLINE'&&isUserChordEvent(chord));
+  const retained=chords.filter(chord=>chord.source!=='LYRICS_INLINE'&&isStoredChordEvent(chord));
   project.project.chords=normalizeChordFlow([...retained,...next]);
 }
 function isUserChordEvent(chord){return !!chord&&(chord.source==='LYRICS_INLINE'||chord.source==='USER_REFERENCE'||chord.source==='USER_EDIT'||chord.source==='USER'||chord.authoritative===true||!chord.source)}
-function normalizeChordFlow(chords){return [...(chords||[])].filter(isUserChordEvent).sort((a,b)=>(Number(a.startSample)||0)-(Number(b.startSample)||0)||(Number(a.flowOrder)||0)-(Number(b.flowOrder)||0)).map((chord,index)=>({...chord,flowOrder:index}))}
+function isStoredChordEvent(chord){return isUserChordEvent(chord)||chord?.source==='AUTO_CANDIDATE'}
+function normalizeChordFlow(chords){return [...(chords||[])].filter(isStoredChordEvent).sort((a,b)=>(Number(a.startSample)||0)-(Number(b.startSample)||0)||(Number(a.flowOrder)||0)-(Number(b.flowOrder)||0)).map((chord,index)=>({...chord,flowOrder:index}))}
 function inlineChordIntervals(project,doc=project?.lyricsDocument){
   if(!project||!doc)return[];const noteById=new Map((project.notes||[]).map(note=>[note.id,note])),bySection=new Map();
   for(const phrase of doc.phrases||[])for(const marker of phrase.chordMarkers||[]){
@@ -2374,7 +2376,7 @@ function hasBpmInput(p=state.project){return !!p&&(Number(p.analysis?.manualBpm)
 function bpmDisplay(p=state.project){return hasBpmInput(p)?`${bpm().toFixed(1)} BPM`:'BPM not entered'}
 function renderTempoMap(){const p=state.project;if(!p)return;const list=$('#tempoMapList');const tm=p.project?.tempoMap||[];list.innerHTML='';if(!tm.length){list.innerHTML=`<div class="small">${hasBpmInput(p)?'No tempo changes. Using the entered BPM.':'No tempo changes. Enter BPM to set the score grid.'}</div>`;return}for(const [i,t] of tm.entries()){const row=document.createElement('div');row.style.display='flex';row.style.gap='6px';row.style.alignItems='center';row.style.padding='4px 8px';row.style.border='1px solid var(--line)';row.style.borderRadius='6px';row.style.marginBottom='4px';row.style.background='var(--panel)';const sIn=document.createElement('input');sIn.type='number';sIn.value=t.startSample;sIn.style.width='70px';sIn.style.fontSize='10px';const bIn=document.createElement('input');bIn.type='number';bIn.value=t.bpm;bIn.step='.1';bIn.style.width='60px';bIn.style.fontSize='10px';const del=document.createElement('button');del.textContent='✕';del.style.fontSize='10px';del.style.padding='1px 6px';del.onclick=()=>pushCommand('Delete tempo change',()=>{state.project.project.tempoMap.splice(i,1);renderTempoMap();renderScore()});sIn.onchange=()=>pushCommand('Edit tempo start',()=>{t.startSample=Math.max(0,+sIn.value||0);state.project.project.tempoMap.sort((a,b)=>a.startSample-b.startSample);renderTempoMap();renderScore()});bIn.onchange=()=>pushCommand('Edit tempo BPM',()=>{t.bpm=Math.max(20,Math.min(400,+bIn.value||120));renderTempoMap();renderScore()});row.append(sIn,bIn,del);list.appendChild(row)}}
 
-function chordFlow(project=state.project){return[...scoreChords(project)].filter(isUserChordEvent).sort((a,b)=>(Number(a.startSample)||0)-(Number(b.startSample)||0)||(Number(a.flowOrder)||0)-(Number(b.flowOrder)||0))}
+function chordFlow(project=state.project){return[...scoreChords(project)].filter(isStoredChordEvent).sort((a,b)=>(Number(a.startSample)||0)-(Number(b.startSample)||0)||(Number(a.flowOrder)||0)-(Number(b.flowOrder)||0))}
 function chordEventEndSample(chord,project=state.project){const flow=chordFlow(project),index=flow.findIndex(item=>item.id===chord?.id),next=index>=0?flow[index+1]:null,audioEnd=Math.round((project?.source?.duration||0)*(project?.source?.sampleRate||44100));return Math.max(Number(chord?.startSample)||0,Math.min(audioEnd||Number.MAX_SAFE_INTEGER,next?.startSample??audioEnd))}
 function orderedScoreNotes(project=state.project){return[...(project?.notes||[])].sort((a,b)=>(Number(a.startSample)||0)-(Number(b.startSample)||0)||(Number(a.order)||0)-(Number(b.order)||0))}
 function nearestScoreNoteIndex(notes,sample){if(!notes.length)return-1;let bestIndex=0,bestDistance=Infinity;for(let index=0;index<notes.length;index++){const distance=Math.abs((Number(notes[index].startSample)||0)-(Number(sample)||0));if(distance<bestDistance){bestDistance=distance;bestIndex=index}}return bestIndex}
@@ -2498,7 +2500,7 @@ function renderAudioFlow(){
    const chip=document.createElement('button'),slot=chord.arrangementVersion===1,bar=measures.find(item=>item.startSample<=chord.startSample&&item.endSample>chord.startSample),displayEnd=slot?chord.endSample:chord.startSample+(bar?bar.endSample-bar.startSample:0);chip.type='button';chip.className='audio-flow-chip chord-chip bar-slot'+(chord.isBlank?' blank-slot':'');chip.dataset.flowChordId=chord.id;
    chip.style.left=`${audioFlowXForSample(chord.startSample,p)}px`;
    chip.style.width=`${displayEnd>chord.startSample?Math.max(1,(displayEnd-chord.startSample)/(p.source.sampleRate||44100)*zoom-2):54}px`;
-   chip.textContent=chord.isBlank?'—':chord.symbol||'Chord';chip.title=`${chord.isBlank?'Blank':chord.symbol} · drag to move this and following chords · right-click for actions`;chip.setAttribute('aria-haspopup','menu');
+   chip.classList.toggle('needs-review',!!chord.needs_review);chip.textContent=chord.isBlank?'—':chord.symbol||'Chord';chip.title=`${chord.isBlank?'Blank':chord.symbol} · drag to move this and following chords · right-click for actions`;if(chord.needs_review)chip.title='Hợp âm nhận dạng · cần nghe kiểm tra · '+chip.title;chip.setAttribute('aria-haspopup','menu');
    chip.addEventListener('click',()=>{if(state._audioFlowIgnoreClick)return;state.selectedChordId=chord.id;updateAudioFlowSelection();if(!chord.isBlank)auditionChord(chord)});
    chip.addEventListener('dblclick',event=>{event.stopPropagation();chordEditor.symbol(chord,event.clientX,event.clientY)});
    chip.addEventListener('contextmenu',event=>chordEditor.menu(event,chord));
@@ -2721,8 +2723,16 @@ function bindEditorContextMenus(){
  const words=document.createElement('div');words.className='inspector-word-controls';words.append($('#audioSelectedWord'),$('#audioEditWord'));$('#noteContext').append(words);$('#audioEditWord').textContent='Sửa lời';
  $('#audioFlowReviewJump').textContent='Cần rà soát';
  const projectButton=document.createElement('button');projectButton.id='audioSessionMenu';projectButton.type='button';projectButton.textContent='Bản nhạc ⋯';projectButton.setAttribute('aria-haspopup','menu');tools.append(projectButton);
- window.ScoreMidiMonitor.mount(playbackMonitor,tools,{onSpeed:value=>{$('#speedSelect').value=value}});
- const selected=document.createElement('span');selected.className='editor-selection-summary';selected.id='editorSelectionSummary';selected.textContent='Chuột phải nốt / waveform để chỉnh';$('.audio-flow-title').append(selected);
+ window.ScoreMidiMonitor.mount(playbackMonitor,tools,{onSpeed:value=>{$('#speedSelect').value=value},onChange:settings=>{
+  if(!state.project)return;
+  state.project.auditionSettings=settings;playbackMonitor.settingsKey=JSON.stringify([state.project.id,settings]);
+  // Listening preferences must not implicitly accept a recovered musical draft.
+  if(state._recoveredDraft){
+   const project=state.project;void saveLocalDraft().catch(error=>{if(state.project===project)toast(`Không lưu được mức nghe trong nháp: ${error.message}`)});
+   $('#saveStatus').dataset.state='draft';$('#saveStatus').textContent='Bản nháp đã phục hồi · chưa đồng bộ';
+  }else markDirty();
+ }});
+ const selected=document.createElement('span');selected.className='editor-selection-summary';selected.id='editorSelectionSummary';selected.textContent='Chuột phải nốt / waveform để chỉnh';selected.title=selected.textContent;selected.tabIndex=0;$('.editor-meta-line').append(selected);
  const group=async(action,extra={})=>{const ids=selectedContextNotes().map(n=>n.id);if(await submitArrangementCommand('edit_note_group',{action,noteIds:ids,...extra})){state._selectedNoteIds=new Set(action==='delete'?[]:ids);if(action==='delete')state.selectedId=null;updateAudioFlowSelection()}};
  const setSelection=(id,event={})=>{
   const notes=[...(state.project?.notes||[])].sort((a,b)=>a.startSample-b.startSample),ids=state._selectedNoteIds||new Set(state.selectedId?[state.selectedId]:[]);
@@ -2794,13 +2804,32 @@ function bindEditorContextMenus(){
  projectButton.onclick=()=>{const box=projectButton.getBoundingClientRect();menu.open(box.left,box.bottom+5,'Bản nhạc · toàn phiên',[
   {label:'ReScript · cập nhật bản phổ',run:()=>$('#audioRetranscript').click()},
   {label:'Xuất toàn bộ session JSON',run:async()=>{if(!await saveProject())return;try{const result=await sessionRequest(`/api/sessions/${state.activeSession.id}/export`,{method:'POST'});const link=document.createElement('a');link.href=`${apiPrefix}${result.downloadUrl}`;link.download='';link.click()}catch(error){toast(error.message)}}},
-  {label:'ReOnset toàn bài · xem đề xuất',run:()=>reonset.open({scope:'all'})}
+  {label:'ReOnset toàn bài · xem đề xuất',run:()=>reonset.open({scope:'all'})},
+  {label:`Mảnh cao độ cần rà · ${state.project?.pitchEvidence?.length||0}`,run:openPitchEvidence},
+  {label:'Rà nốt tự động dưới 40 ms',run:async()=>{if(await submitArrangementCommand('review_pitch_events',{action:'quarantine'}))openPitchEvidence()}}
  ],projectButton)};
+}
+
+function openPitchEvidence(){
+ let panel=$('#pitchEvidencePanel');if(panel)panel.remove();
+ panel=document.createElement('section');panel.id='pitchEvidencePanel';panel.className='reonset-panel';panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Mảnh cao độ cần rà');
+ const header=document.createElement('header'),title=document.createElement('strong'),close=document.createElement('button');title.textContent='Mảnh cao độ cần rà';close.textContent='Đóng';close.onclick=()=>{audio.pause();state._previewStopAt=null;panel.remove()};header.append(title,close);panel.append(header);
+ const help=document.createElement('p');help.textContent='Các mảnh F0 quá ngắn chưa được coi là nốt hát. Nghe đoạn xung quanh để kiểm tra; khôi phục nếu xác nhận đó là nốt thật. Lời hát vẫn được giữ để gắn lại.';panel.append(help);
+ const list=document.createElement('div');list.className='reonset-list';panel.append(list);
+ const project=state.project,rate=project?.source?.sampleRate||44100,events=project?.pitchEvidence||[];
+ if(!events.length){const empty=document.createElement('p');empty.textContent='Không có mảnh cao độ đang chờ rà.';list.append(empty)}
+ for(const event of events){
+  const row=document.createElement('div');row.className='reonset-row';const label=document.createElement('strong');label.textContent=`${noteName(event.midi)} · ${audioTimeAtScoreSample(event.startSample,project).toFixed(3)} s · ${((event.endSample-event.startSample)/rate*1000).toFixed(0)} ms`;
+  const play=document.createElement('button');play.textContent='Nghe đoạn này';play.onclick=()=>{if(state.project!==project){panel.remove();return}audio.pause();const time=audioTimeAtScoreSample(event.startSample,project);audio.currentTime=Math.max(0,time-.4);state._previewStopAt=audioTimeAtScoreSample(event.endSample,project)+.4;state._timingFix={sessionId:state.activeSession?.id,time};renderTimingGuide();void audio.play().catch(error=>toast(error.message))};
+  const restore=document.createElement('button');restore.textContent='Giữ làm nốt';restore.onclick=async()=>{if(state.project!==project)return;if(await submitArrangementCommand('review_pitch_events',{action:'restore',noteId:event.id}))openPitchEvidence()};
+  row.append(label,document.createElement('br'),play,restore);list.append(row);
+ }
+ document.body.append(panel);close.focus();
 }
 
 function bindAudioFlowUI(){if(state._audioFlowBound)return;state._audioFlowBound=true;bindTimingTools();
  const toolbar=$('.workspace-view-tabs'),title=$('.audio-flow-title'),inspector=$('.audio-roll-inspector'),tools=$('.audio-flow-tools');
- title.querySelector('strong').textContent='Bản kí âm';title.append($('#saveStatus'));toolbar.append(title,tools);inspector.hidden=true;document.body.append(inspector);bindEditorContextMenus();
+ title.querySelector('strong').textContent='Bản kí âm';const metaLine=document.createElement('div');metaLine.className='editor-meta-line';metaLine.append($('#audioFlowMeta'),$('#saveStatus'));title.append(metaLine);toolbar.append(title,tools);inspector.hidden=true;document.body.append(inspector);bindEditorContextMenus();
  $('#mainTabNotation').textContent='✎';$('#mainTabNotation').setAttribute('aria-label','Piano roll');$('#mainTabNotation').title='Piano roll';
  $('#mainTabTranscription').textContent='♫';$('#mainTabTranscription').setAttribute('aria-label','Transcription');$('#mainTabTranscription').title='Transcription';
  $('#audioZoomFit').textContent='Fit';$('#audioRetranscript').textContent='ReScript';
@@ -2819,7 +2848,7 @@ async function finalizeScore(){
 async function retranscriptScore(){const button=$('#audioRetranscript');if(!state.project||button.disabled)return;button.disabled=true;button.textContent='Building score…';clearTimeout(markDirty.t);try{if(state._autoSaveRunning){state._autoSaveQueued=true;while(state._autoSaveRunning)await new Promise(resolve=>setTimeout(resolve,50))}else if(!await saveProject()){toast('Could not save the final notation');return}if(state.project?.refinedOutput?.validation?.status==='INVALID'){toast('The current note and word links need repair before engraving');return}setWorkspaceView('transcription');toast('Final score updated from the current notes, words and chords')}finally{button.disabled=false;button.textContent='ReScript'}}
 function applyAudioNoteKind(kind){const note=getNote();if(!note)return toast('Select a MIDI note first');if(kind==='tie'){const notes=[...(state.project.notes||[])].sort((a,b)=>a.startSample-b.startSample),index=notes.findIndex(item=>item.id===note.id),next=notes[index+1],sr=state.project.source.sampleRate||44100;if(!next||next.midi!==note.midi||next.startSample-note.endSample>sr*.08||next.startSample<note.endSample-sr*.08)return toast('Tie requires the next note to have the same pitch and an attack gap under 80 ms.');pushCommand('Set explicit note tie',()=>{const overrides=state.project.project.notationOverrides||(state.project.project.notationOverrides={}),pairs=overrides.tiePairs||(overrides.tiePairs=[]),at=pairs.findIndex(pair=>pair.fromNoteId===note.id);if(at>=0)pairs.splice(at,1);else pairs.push({fromNoteId:note.id,toNoteId:next.id})});return}pushCommand('Set notation note duration',()=>{const overrides=state.project.project.notationOverrides||(state.project.project.notationOverrides={}),styles=overrides.durationByNoteId||(overrides.durationByNoteId={});if(kind==='auto')delete styles[note.id];else styles[note.id]=kind})}
 bindAudioFlowUI();
-function renderAll(){renderMeta();syncInputFields();syncChordAnchorSamples();renderTempoMap();renderChords();renderStructure();renderLyricsNav();renderSectionBarControls();renderV54Meta();updatePianoKeyboard();renderCrossModalButtonState();if(state.mainView==='transcription'){renderScore();renderPageFoot()}else renderAudioFlow();renderWorkspaceReviewState();$('#undoBtn').disabled=!state.history.length;$('#redoBtn').disabled=!state.future.length;refreshInspector();playbackMonitor.restart()}
+function renderAll(){renderMeta();syncInputFields();syncChordAnchorSamples();renderTempoMap();renderChords();renderStructure();renderLyricsNav();renderSectionBarControls();renderV54Meta();updatePianoKeyboard();renderCrossModalButtonState();if(state.mainView==='transcription'){renderScore();renderPageFoot()}else renderAudioFlow();renderWorkspaceReviewState();$('#undoBtn').disabled=!state.history.length;$('#redoBtn').disabled=!state.future.length;refreshInspector();playbackMonitor.syncProject()}
 function renderMeta(){const p=state.project;if(!p)return;const s=p.source,proj=p.project||{};$('#songTitle').textContent=p.lyricsDocument?.title||proj.title||s.name.replace(/\.[^.]+$/,'');$('#scoreMeta').textContent='';$('#bpmConfidence').textContent=p.analysis.pitchEngine==='MIDI-direct'?'from MIDI':`${Math.round((p.analysis.bpmConfidence||0)*100)}% confidence`;$('#bpmInput').value=(p.analysis.manualBpm||p.analysis.detectedBpm||120).toFixed(1);$('#meterInput').value=p.analysis.meter||'4/4';$('#keyInput').value=proj.key||p.analysis.key||'';$('#expectedBarCountInput').value=Number.isInteger(Number(proj.expectedBarCount))?String(proj.expectedBarCount):'';if(!p.lyricsDocument&&p.lyricsText)p.lyricsDocument=parseLyrics(p.lyricsText);$('#lyricsInput').value=state.rawLyricsDraft??p.lyricsDocument?.rawSource??p.lyricsText??$('#lyricsInput').value;$('#empty').style.display='none';$('#scoreSvg').style.display='block';$('#seek').max=s.duration||1;
  const displayTitle=p.lyricsDocument?.title||proj.title||s.name.replace(/\.[^.]+$/,'');
  const pt=$('#playerTrackName'),pm=$('#playerTrackMeta'),dt=$('#durationText');

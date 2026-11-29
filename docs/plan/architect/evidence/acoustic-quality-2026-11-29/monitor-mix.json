@@ -1,0 +1,21 @@
+{
+  "checks": [
+    "three independent layers in one accessible panel; fits four PC ratios",
+    "three volume controls persist without reattacking the sustained voices on autosave ACK",
+    "Space plays original audio plus melody and four chord tones at half speed; shifted bar2 maps to source seconds",
+    "live layer toggles and seek replace old voices; blank chord and melody gap stay silent",
+    "existing note loop returns all MIDI voices to the same source audio position",
+    "live canonical edit refreshes synth; Space stops all voices without stuck notes",
+    "source end clears all voices",
+    "Web Audio renders nonzero melody/chord PCM and exact silent tail after note-off",
+    "session reload restores all three gain levels",
+    "audition settings save without altering score/source/lyrics; protected real session unchanged"
+  ],
+  "pageErrors": [],
+  "sessionId": "c7a867b3-7e6d-406b-8df1-90cbd83dd8e8",
+  "signal": {
+    "rms": 0.04611065603276397,
+    "tail": 0
+  },
+  "realSessionWrites": 0
+}

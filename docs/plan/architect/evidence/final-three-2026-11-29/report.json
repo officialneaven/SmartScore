@@ -1,0 +1,62 @@
+[
+  {
+    "notes": 530,
+    "words": 270,
+    "whisperMatches": 236,
+    "parts": 11,
+    "revision": 1,
+    "sessionId": "9c328c96-75bd-4fb7-b6a5-be51392887c9",
+    "title": "Chiều Buông FINAL",
+    "pageErrors": [],
+    "sourceSha256": "f26e9743e2da5ca4f7c1e2469c8709124b91ba6598a7ae276334a1768361be82",
+    "finalized": false,
+    "inputKinds": [
+      "accompaniment",
+      "audio",
+      "lyrics",
+      "source_audio"
+    ],
+    "overlapCount": 0,
+    "pdfPresent": true
+  },
+  {
+    "notes": 607,
+    "words": 535,
+    "whisperMatches": 534,
+    "parts": 0,
+    "revision": 1,
+    "sessionId": "c9b2cb49-2ed4-459c-a6a1-2a58cb68ed90",
+    "title": "Mùa Muốn Yêu FINAL",
+    "pageErrors": [],
+    "sourceSha256": "39a8ec0b89efc11242c2b5a36c61b107e0f67dd6aebb834cf8dd3ecae709ab72",
+    "finalized": false,
+    "inputKinds": [
+      "accompaniment",
+      "audio",
+      "lyrics",
+      "source_audio"
+    ],
+    "overlapCount": 0,
+    "pdfPresent": false
+  },
+  {
+    "notes": 723,
+    "words": 451,
+    "whisperMatches": 320,
+    "parts": 8,
+    "revision": 1,
+    "sessionId": "d310d2fe-6497-440e-a0fb-978172f09187",
+    "title": "Tiến Lên Nào, Việt Nam FINAL",
+    "pageErrors": [],
+    "sourceSha256": "2e40ae7cf36e507e34f4fc6ef42972a9935290ebceb6edb0bb16976a4eb7684d",
+    "finalized": false,
+    "inputKinds": [
+      "accompaniment",
+      "audio",
+      "lyrics",
+      "source_audio"
+    ],
+    "overlapCount": 0,
+    "pdfPresent": true
+  }
+]

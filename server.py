@@ -63,7 +63,7 @@ from sheetsage2_adapter import transcribe_audio as ss2_transcribe, transcribe_wi
 from whisper_adapter import transcribe_audio as whisper_transcribe, WhisperLyricsEngine
 from midi_parser import parse_midi
 from lyric_align import align_lyrics
-from pitch_segmentation import segment_notes
+from pitch_segmentation import segment_notes, partition_pitch_evidence
 from export_musicxml import build_musicxml
 from export_midi import build_midi
 from session_store import session_store, SessionStoreError
@@ -574,7 +574,7 @@ def audio_pipeline(inp: Path, job: Path, skip_separation: bool = False,
     y16, sr16, t, f, c = rmvpe_track(vocal)
     if not duration:
         duration = float(len(y16) / sr16)
-    notes = segment_notes(t, f, c, duration, sr_out)
+    notes, pitch_evidence = partition_pitch_evidence(segment_notes(t, f, c, duration, sr_out), sr_out)
 
     # --- V5.4 lyrics (R2/R3): normalise + time-align onto the notes ---
     syllables_out: list[LyricSyllable] = []
@@ -645,7 +645,7 @@ def audio_pipeline(inp: Path, job: Path, skip_separation: bool = False,
         tempoMap=[TempoChange(startSample=0, bpm=bpm)],
     )
     return AnalysisResponse(
-        source=source, project=project, pipeline=pipeline, notes=notes,
+        source=source, project=project, pipeline=pipeline, notes=notes, pitch_evidence=pitch_evidence,
         quality=quality, syllables=syllables_out,
         lyric_warnings=lyric_warnings,
         unassigned_syllables=unassigned_texts,

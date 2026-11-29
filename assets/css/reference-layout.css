@@ -1,6 +1,7 @@
 /* AudioLytic reference: one editor toolbar, one tall roll, one waveform. */
 #audioFlowWave{position:absolute;left:86px;top:0}
 #audioChordFlow .audio-flow-chip{min-width:1px;top:8px}
+#audioChordFlow .audio-flow-chip.needs-review{border-style:dashed}
 .timeline-bar-guide{position:absolute;top:0;bottom:0;width:1px;background:#36536b55;pointer-events:none;z-index:1}
 .timing-fix-line,.timing-word-line{position:absolute;top:0;bottom:0;width:2px;background:#facc15;pointer-events:none;z-index:6}
 .timing-word-line{width:1px;background:#c084fc}
@@ -67,6 +68,16 @@ body[data-embed="true"][data-session-screen="detail"] .workspace-view-tabs{paddi
 }
 
 /* Scoped actions live beside notes/waveform; the header contains workspace actions. */
+.editor-meta-line{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap;font-size:12px}
+.editor-meta-line #audioFlowMeta{flex:none}
+body[data-session-screen="detail"] .editor-meta-line #saveStatus{display:block;flex:none;max-width:none;overflow:visible;font-size:12px;white-space:nowrap}
+.editor-meta-line #editorSelectionSummary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap!important;min-width:0}
+.editor-meta-line #editorSelectionSummary:focus-visible{outline:2px solid #22d3ee;outline-offset:2px}
+.editor-meta-line #editorSelectionSummary:focus-visible::after{content:attr(title);position:absolute;left:0;top:100%;z-index:180;padding:8px;background:#101b2b;border:1px solid #334155;border-radius:6px;color:#e2e8f0;font-size:12px}
+.editor-meta-line>:not(:first-child)::before{content:'·';margin-right:8px;color:#64748b}
+.midi-monitor-layer>span{flex:1;min-width:0}
+.midi-monitor-layer select{font:inherit;background:#15263a;color:#e2e8f0;border:1px solid #475569;border-radius:6px;min-height:32px;padding:3px}
+.editor-meta-line #saveStatus[data-state="error"]{color:#fca5a5}
 :root{--monitor-width:320px;--monitor-padding:14px;--monitor-gap:12px}
 .midi-monitor-panel{position:fixed;z-index:170;width:var(--monitor-width);max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;box-sizing:border-box;padding:var(--monitor-padding);border:1px solid #334155;border-radius:10px;background:#101b2b;color:#e2e8f0;box-shadow:0 12px 36px #0008;font:12px/1.5 "Be Vietnam Pro",sans-serif}
 .midi-monitor-panel[hidden]{display:none}.midi-monitor-panel header{display:flex;align-items:center;justify-content:space-between;gap:var(--monitor-gap)}.midi-monitor-panel header button{border:0;background:transparent;color:#cbd5e1;font:inherit;min-width:32px;min-height:32px;cursor:pointer}.midi-monitor-panel p,.midi-monitor-panel small{font-size:12px;color:#94a3b8}.midi-monitor-layer{display:flex;align-items:center;gap:var(--monitor-gap);padding:10px 0;border-top:1px solid #26374c;cursor:pointer}.midi-monitor-layer input{width:16px;height:16px;accent-color:#22d3ee}.midi-monitor-layer b,.midi-monitor-layer small{display:block}.midi-monitor-layer b{color:#e2e8f0;font-weight:600}.midi-monitor-speed{display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid #26374c}.midi-monitor-speed select{min-height:32px;padding:3px 8px;background:#15263a;border:1px solid #475569;border-radius:6px;color:#e2e8f0;font:inherit}.midi-monitor-panel .midi-monitor-status{color:#facc15}.midi-monitor-panel :focus-visible{outline:2px solid #22d3ee;outline-offset:2px}#midiMonitorButton.monitor-enabled{border-color:#22d3ee;color:#67e8f9;background:#073344}
@@ -81,7 +92,8 @@ body[data-embed="true"][data-session-screen="detail"] .workspace-view-tabs{paddi
 .editor-context-menu[hidden]{display:none}.editor-context-menu strong{display:block;padding:7px 9px;color:#67e8f9;font-size:12px}.editor-context-menu button{display:block;width:100%;min-height:var(--editor-control-height);padding:6px 9px;border:0;border-radius:5px;background:transparent;color:#d6e2ef;text-align:left;font:inherit;cursor:pointer}.editor-context-menu button:hover,.editor-context-menu button:focus-visible{background:#173247;color:#a5f3fc;outline:none}.editor-context-menu button:disabled{color:#64748b;cursor:not-allowed;background:transparent}.editor-menu-heading{display:block;padding:9px 9px 4px;margin-top:4px;border-top:1px solid #26374c;color:#94a3b8;font-size:12px}.inspector-word-controls{display:flex;gap:6px;margin-top:10px}.inspector-word-controls select{min-width:80px;flex:1}.inspector-word-controls button,.inspector-word-controls select{height:32px;font-size:12px;background:#111e30;color:#e2e8f0;border:1px solid #334155;border-radius:6px}
 body[data-session-screen="detail"] .workspace-view-tabs{gap:var(--editor-control-gap);min-height:76px;padding:10px 0;align-items:center}
 body[data-embed="true"][data-session-screen="detail"] .workspace-view-tabs{padding-left:0}
-body[data-session-screen="detail"] .audio-flow-title{flex:1 1 180px;min-width:160px;padding:0 10px;max-width:none}
+body[data-session-screen="detail"] .audio-flow-title{flex:1 1 600px;min-width:0;padding:0 10px;max-width:none;container-type:inline-size}
+@container(max-width:600px){.editor-meta-line #editorSelectionSummary{flex:none;width:20px;font-size:0!important}.editor-meta-line #editorSelectionSummary::before{content:'ⓘ';font-size:14px;margin:0}}
 body[data-session-screen="detail"] .audio-flow-title .editor-selection-summary{font-size:12px;color:#71869f;white-space:normal}
 body[data-session-screen="detail"] .audio-flow-tools{flex:0 1 auto;gap:var(--editor-control-gap);justify-content:flex-end;order:0}
 body[data-session-screen="detail"] .audio-flow-tools button{min-height:var(--editor-control-height);padding:0 9px}

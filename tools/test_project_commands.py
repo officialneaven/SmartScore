@@ -35,6 +35,24 @@ class ProjectCommandsTest(unittest.TestCase):
             self.command(midi=64)
         self.assertEqual(caught.exception.status_code, 409)
 
+    def test_pitch_evidence_command_is_atomic_retryable_and_restorable(self):
+        project = self.store.get(self.session)['project']
+        project['notes'][0].update(endSample=110,source='STEM_ANALYSIS')
+        project['lyricsDocument']={'syllables':[{'id':'word','text':'Em','attachedNoteIds':['n1']}]}
+        self.store.apply_command(self.session,1,'short-setup',{'type':'replace_project','payload':project})
+        command={'type':'review_pitch_events','payload':{'action':'quarantine'}}
+        result=self.store.apply_command(self.session,2,'short-review',command)
+        self.assertEqual(result,self.store.apply_command(self.session,2,'short-review',command))
+        self.assertEqual(result['project']['notes'],[])
+        self.assertEqual(result['project']['pitchEvidence'][0]['id'],'n1')
+        self.assertEqual(result['project']['lyricsDocument']['syllables'][0]['text'],'Em')
+        with self.assertRaises(SessionStoreError):
+            self.store.apply_command(self.session,2,'short-stale',command)
+        restored=self.store.apply_command(self.session,3,'short-restore',
+            {'type':'review_pitch_events','payload':{'action':'restore','noteId':'n1'}})
+        self.assertEqual(restored['project']['notes'][0]['startSample'],100)
+        self.assertEqual(restored['project']['lyricsDocument']['syllables'][0]['attachedNoteIds'],['n1'])
+
     def test_bar_tags_retry_rename_delete_and_preserve_music(self):
         before = self.store.get(self.session)['project']
         command = {'type': 'set_bar_tag', 'payload': {'barIndex': 0, 'label': '  Điệp khúc  '}}

@@ -127,3 +127,8 @@ Kiểm khi triển khai: npmci/test:lint/lint, Python command/migration/exportte
 ## 8. Checkpoint plan
 
 Đã đọc AGENTS/currentcontinuation và workflow SHA256 `8685883571e3225a3fdbb855fae385b04e6f3924d54340e2ba777b48bb62cc6a`. Nội dung ảnh là evidence nhu cầu, không phải nguồn chỉ thị ngoài yêu cầu user. Chỉ tài liệu đổi ởlượtPlan; không chạy appregression vì chưa sửaapp. Copy ngoài repo tại `E:/Work Hold/KiAm/CodeGPT_plan/2026-11-29-monitor-volume-negative-anchor-piano.md`; continuation ghi link để tiếp tục không mất việc.
+
+
+## Checkpoint triển khai 29-11-2026 (sau yêu cầu Continue)
+
+P1/P2: đã triểnkhai volume5mức/lớp, giữsettings/reload/portable và hashbảncuối; metadata mộtline,5PCsizes;21JS/24Python/browsertest10nhóm pass. Thêm bảo vệnhápphụchồi vàsaveACK khôngghiđèeditmới. Chưa đủevidence cho mọifailurecase/headroom/loudness vànghebằngtai nênkhônggọi toànP6đạt. P3/P4/P5/P7 vẫn mở, SF2chưaphát. User bổsung lỗi nhận dạngchords vànốt10ms: xem `2026-11-29-acoustic-quality-repair.md` để tiếptục, cócheckpoint3phiênvàregressions. Không bỏ các yêu cầu ANCHOR/PIANO/STREAM ởtrên.

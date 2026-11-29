@@ -203,6 +203,8 @@ class AnalysisResponse(BaseModel):
     project: Optional[ProjectMeta] = None
     pipeline: PipelineInfo
     notes: list[NoteEvent]
+    pitch_evidence: list[NoteEvent] = Field(default_factory=list,
+        description="Unresolved pitch fragments; retained for review, excluded from playable notes")
     quality: QualityMetrics
     syllables: list[LyricSyllable] = Field(default_factory=list, description="V5.4: aligned syllables (SSOT, same data as NoteEvent.lyric)")
     lyric_warnings: list[str] = Field(default_factory=list, description="V5.4: normalise/align warnings (dropped chars, repeats, melisma tail)")

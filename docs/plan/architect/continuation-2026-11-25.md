@@ -651,3 +651,17 @@ Plan/contract/failure/evidence: [nghe đối chiếu](../../../CodeGPT_plan/2026
 #### Plan volume / header / negative anchor / piano — 29-11-2026
 
 User yêu cầu Plan, chưa triển khai: [plan bốn mục](../../../CodeGPT_plan/2026-11-29-monitor-volume-negative-anchor-piano.md). Mỗi lớp đối chiếu có20/40/60/80/100%; metadata một hàng; mốc vàng trongsource neo bar2, đầuclip có thể trước0; SoundFontSF2 được đề xuất trướcVSThost. Placementv1 chặn âm ởBE/FE; cầnv2projection/migration/transport/export, không chỉ xóa clamp. P1volume→P2header→P3mapping→P4anchor→P5piano→P6QA, tất cả chưa làm. Source chính thức engine/VST và testacceptance trongplan. Chỉ sửa tài liệu, không sessionwrites/cài engine; batch5FINAL và goldReOnset vẫn mở.
+
+
+#### Ba phiên FINAL đã tạo — 29-11-2026
+
+[Checkpoint và IDs](../../../CodeGPT_plan/2026-11-29-final-three-sessions.md): Chiều Buông530nốt/270từ, MùaMuốnYêu607nốt/535từ, TiếnLênNàoViệtNam723nốt/451từ. BS-RoFormer/RMVPE/WhisperGPU chạy xong, save/reloadpass, zerooverlap/pageerrors; 11/8parttags làứngviên. MùaMuốnYêu chưaPDF nênlờiWhisper cầnrà. Chords/pickup/downbeat vàgoldqualitychưaxácminh. BôngHoaMới khôngghi, không tạoCứMãiThếThôi tronglượtnày. Plan4mụcmonitor/anchor/piano vẫn mở.
+
+
+#### Checkpoint MIX/HEAD và sửa loader hợp âm / mảnh F0 — 29-11-2026
+
+Input ea111e68+worktree, ownerCodex tựkiểm. [Plan và resume](../../../CodeGPT_plan/2026-11-29-acoustic-quality-repair.md), [báo cáo](evidence/acoustic-quality-2026-11-29/quality-browser-report.json). LoaderadapterSheetSage2 cũ bỏparentweights, đã thayfrom_pretrained strict/pinnedparentmergeFP32; đoạnthửN→Dm7/Gm7/C. Batch3instrumental core24s+context3s, savedraw/resumable; projected24k→sourceclock cóoffset. Publish140/151/104candidatechords, nhãndashedreview, chưaauthoritative,0unknownsymbol. Revision3:500/587/681notes,30/20/42pitchEvidence giữID/sample/lời; táchfragment<40ms khỏiMIDI, menu rà/nghe/restore, không xóatừ/khôngchạmUSER_EDIT. Sourcehash/textnguyênvẹn. Lời chưa gắn12/23/37 cầnreview. ProtectedBôngHoaMới0writes.
+
+MIX20–100% từnglớp,lưu/reload/portable giữsettings/finalhash; gainrampkhôngreattack và revisionACKkhôngrestartvoices. HEADmetadata mộtline,5PCratios/laptopđãchụp. Mứcnghe khôngtựacceptnhápphụchồi. JS21+lint/Python58pass; browserQArestore và3realread-onlyreload0errors. Đãxemảnh. Entryfiles midi-monitor/index/reference-layout, pitch_segmentation/review/schema/server/session_store, sheetsage2_adapter/chord_candidates/chord_arrangement; tests/evidence/plan cùngworktree. Runtime8769đãrestart.
+
+**NEXT:** AL-02nghe/goldonset/pitch/offset vàlờichưa gắn; P5pianoSoundFont (dependency4.4.11pin,bankuserlocalchưaload), P3mapping→P4negativeanchor→P7STREAM. Chưaclaimchínhxácâmnhạc/G2/G3/toànplanDone. Chordinputchưatáchguitar/piano/synthriêng. Oldchunkoverlapparameter chưa cóstitchingđầyđủ; batchmới dùngworkercontext/core riêng tronglocal_data. Source/model/session/audio khôngđưa vàoGit.

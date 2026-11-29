@@ -16,5 +16,8 @@
     "eslint-plugin-react-hooks": "5.2.0",
     "globals": "17.14.0",
     "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "spessasynth_lib": "4.4.11"
   }
 }
