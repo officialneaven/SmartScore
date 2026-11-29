@@ -1,0 +1,21 @@
+{
+  "date": "2026-11-29",
+  "pythonTests": 68,
+  "lintProbes": 14,
+  "eslint": "pass",
+  "desktopBuild": "pass",
+  "browserPortableChecks": 7,
+  "browserReOnsetChecks": 4,
+  "browserPlacementChecks": 5,
+  "protectedSessionWrites": 0,
+  "protectedProjectHashUnchanged": true,
+  "realCatalogSessions": [
+    "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3"
+  ],
+  "live": "http://localhost:5174",
+  "limitations": [
+    "ReOnset gold accuracy not verified; first eight real-copy notes unresolved",
+    "Placement currently requires constant BPM",
+    "Five FINAL songs not transcribed yet"
+  ]
+}

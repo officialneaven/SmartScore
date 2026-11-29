@@ -9,6 +9,11 @@ test('waveform uses seconds per pixel even with a chord tail and wide viewport',
   for(const width of [800,1600,48000])assert.equal(timing.waveSample(100,width,width,100,8000),8000);
   assert.equal(timing.waveSample(200,1000,2000,100,8000),8000);
 });
+test('whole-song placement maps waveform pixels back to unchanged audio samples',()=>{
+  assert.equal(timing.waveSample(300,1000,1000,100,8000,2),8000);
+  assert.equal(timing.waveSample(100,1000,1000,100,8000,2),-8000);
+  assert.equal(timing.waveSample(600,1000,2000,100,8000,2),8000);
+});
 test('onset evidence detects an attack and leaves silence unresolved',()=>{
   const data=new Float32Array(16000);
   const buffer={sampleRate:8000,length:data.length,numberOfChannels:1,getChannelData:()=>data};

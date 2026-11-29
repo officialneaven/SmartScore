@@ -71,6 +71,8 @@ test_*.json
 output/
 screenshot/
 sessions/
+sessions-portable/
+sessions-trash/
 tmp/
 
 /node_modules/

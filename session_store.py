@@ -129,7 +129,7 @@ class LocalSessionStore:
             if isinstance(value, list):
                 return [clean(item) for item in value]
             return value
-        content = {key:project.get(key) for key in ('source','scoreAudioOffsetSamples','project',
+        content = {key:project.get(key) for key in ('source','scoreAudioOffsetSamples','timelineShiftSamples','project',
                    'analysis','notes','lyricsText','lyricsDraft','lyricsDocument')}
         return hashlib.sha256(json.dumps(clean(content), sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()
 
@@ -185,6 +185,11 @@ class LocalSessionStore:
                 before_json TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS project_final_versions (
+                revision INTEGER PRIMARY KEY,
+                created_at TEXT NOT NULL,
+                project_json TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS project_versions (
                 revision INTEGER PRIMARY KEY,
                 created_at TEXT NOT NULL,
                 project_json TEXT NOT NULL
@@ -867,6 +872,24 @@ class LocalSessionStore:
                         if isinstance(candidate, dict):
                             repaired += repair_legacy_blank_states(candidate, persisted=original)
                         project = self._validate_editor_snapshot(project, candidate)
+                    elif command.get('type') == 'place_audio_timeline':
+                        from timeline_placement import apply_placement
+                        try:
+                            apply_placement(project, command.get('payload'))
+                            project = self._validate_editor_snapshot(project, project)
+                        except (ValueError, TypeError, KeyError) as error:
+                            raise SessionStoreError(str(error), 422) from error
+                    elif command.get('type') == 'apply_reonset':
+                        from reonset import apply_proposal
+                        apply_proposal(project, command.get('payload'), db_path.parent, conn)
+                        project = self._validate_editor_snapshot(project, project)
+                    elif command.get('type') == 'edit_note_group':
+                        from note_group_commands import apply_note_group
+                        try:
+                            apply_note_group(project, command.get('payload'))
+                            project = self._validate_editor_snapshot(project, project)
+                        except (ValueError, TypeError, KeyError) as error:
+                            raise SessionStoreError(str(error), 422) from error
                     elif command.get("type") in {"move_note_flow", "trim_note_overlaps"}:
                         from melody_commands import apply_melody_command
                         try:
@@ -908,6 +931,10 @@ class LocalSessionStore:
                                      (project['revision'], project['updatedAt'], json.dumps(project, ensure_ascii=False)))
                     result = {"id": session_id, "commandId": command_id,
                               "revision": project["revision"], "project": project, "saved": True}
+                    conn.execute('INSERT OR IGNORE INTO project_versions VALUES (?,?,?)',
+                                 (revision, self._now(), json.dumps(original, ensure_ascii=False)))
+                    conn.execute('INSERT OR REPLACE INTO project_versions VALUES (?,?,?)',
+                                 (project['revision'], project['updatedAt'], json.dumps(project, ensure_ascii=False)))
                     conn.execute("UPDATE session_info SET project_json = ?, project_title = ?, updated_at = ? WHERE session_id = ?",
                                  (json.dumps(project, ensure_ascii=False), (project.get("project") or {}).get("title", ""), project["updatedAt"], session_id))
                     conn.execute("INSERT INTO project_commands VALUES (?,?,?,?)",
@@ -951,6 +978,9 @@ class LocalSessionStore:
         rate, duration = source.get("sampleRate", 0), source.get("duration", 0)
         if not all(type(v) in (int, float) and math.isfinite(v) and v > 0 for v in (rate, duration)):
             raise SessionStoreError("Project requires valid source audio timing", 422)
+        shift = candidate.get('timelineShiftSamples', 0)
+        if type(shift) is not int or not 0 <= shift <= rate*3600:
+            raise SessionStoreError('Timeline placement must be an integer within 60 minutes', 422)
         ids = set()
         for note in candidate["notes"]:
             if not isinstance(note, dict) or not isinstance(note.get("id"), str) or not note["id"] or note["id"] in ids:
@@ -958,7 +988,7 @@ class LocalSessionStore:
             ids.add(note["id"])
             if any(type(note.get(k)) is not int for k in ("midi", "startSample", "endSample")):
                 raise SessionStoreError("Note values must be integers", 422)
-            if not 0 <= note["midi"] <= 127 or not 0 <= note["startSample"] < note["endSample"] <= round(rate * duration):
+            if not 0 <= note["midi"] <= 127 or not 0 <= note["startSample"] < note["endSample"] <= round(rate * duration) + shift:
                 raise SessionStoreError("Note must fit within source audio and MIDI range", 422)
         words = (candidate.get("lyricsDocument") or {}).get("syllables", [])
         word_ids = set()
@@ -1001,6 +1031,8 @@ class LocalSessionStore:
                 raise SessionStoreError("Each bar can have one tag with a nonnegative bar index", 422)
             if not isinstance(label, str) or not 1 <= len(label.strip()) <= 80 or any(ord(c) < 32 for c in label):
                 raise SessionStoreError("Bar tag name must be 1–80 characters without control characters", 422)
+            if 'startSample' in tag and (type(tag['startSample']) is not int or tag['startSample'] < 0):
+                raise SessionStoreError('Bar tag position must be a nonnegative sample', 422)
             ids.add(tag_id)
             indices.add(index)
 
@@ -1029,7 +1061,8 @@ class LocalSessionStore:
         if not isinstance(label, str) or not 1 <= len(label.strip()) <= 80 or any(ord(c) < 32 for c in label):
             raise SessionStoreError("Bar tag name must be 1–80 characters without control characters", 422)
         tag = {"id": previous["id"] if previous else str(uuid.uuid4()),
-               "barIndex": index, "label": label.strip()}
+               "barIndex": index, "label": label.strip(),
+               "startSample": previous.get('startSample', bars[index]['startSample']) if previous else bars[index]['startSample']}
         metadata["barTags"] = sorted([item for item in tags if item["barIndex"] != index] + [tag],
                                       key=lambda item: item["barIndex"])
 
@@ -1056,7 +1089,7 @@ class LocalSessionStore:
             raise SessionStoreError("Project requires valid audio sample rate and duration", 422)
         if not 0 <= candidate.get("midi", -1) <= 127:
             raise SessionStoreError("MIDI pitch must be between 0 and 127", 422)
-        if not 0 <= candidate.get("startSample", -1) < candidate.get("endSample", -1) <= round(rate * duration):
+        if not 0 <= candidate.get("startSample", -1) < candidate.get("endSample", -1) <= round(rate * duration) + int(project.get('timelineShiftSamples') or 0):
             raise SessionStoreError("Note must fit within source audio", 422)
         note.update(changes)
         note["source"] = "USER_EDIT"
@@ -1094,6 +1127,8 @@ class LocalSessionStore:
                 "UPDATE session_info SET project_json = ?, project_title = ?, updated_at = ? WHERE session_id = ?",
                 (encoded, title, now, session_id),
             )
+            conn.execute('INSERT OR REPLACE INTO project_versions VALUES (?,?,?)',
+                         (int(project_copy.get('revision') or 0), now, encoded))
             conn.commit()
         self._write_project_snapshot(session_id)
         if lyrics_changed and isinstance(lyrics, str):

@@ -1,0 +1,14 @@
+{
+  "checks": [
+    "rename via catalog",
+    "pending browser draft blocks incomplete server export",
+    "JSON download/import with audio and note identity preserved",
+    "delete + restore via trash",
+    "single/multi note context scope + persisted notation command",
+    "waveform menu creates fixed timing guide",
+    "4 PC ratios: visible controls within header; font >=12"
+  ],
+  "pageErrors": [],
+  "sessionId": "ad62c058-1a6a-4ded-9e9b-aaeccd620d68",
+  "realSessionWrites": 0
+}

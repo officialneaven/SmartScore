@@ -20,7 +20,7 @@ window.ScoreChordEditor = class {
     form.onsubmit=async event=>{event.preventDefault();if(!form.reportValidity())return;
       const symbols=[...fields.querySelectorAll('input')].map(input=>input.value.trim());
       if((project.project?.chords||[]).length&&!form.elements.replace.checked){dialog.querySelector('[role="alert"]').textContent='Chọn thay thế để ghi vòng hợp âm mới.';return}
-      const requestedSample=Math.max(0,Math.round(Number(form.elements.start.value)*(project.source.sampleRate||44100))-(project.scoreAudioOffsetSamples||0));
+      const requestedSample=Math.max(0,Math.round(Number(form.elements.start.value)*(project.source.sampleRate||44100))-(project.scoreAudioOffsetSamples||0)+(project.timelineShiftSamples||0));
       const button=form.querySelector('[type="submit"]');button.disabled=true;
       const result=await this.submit('fill_chord_pattern',{symbols,requestedSample,replaceExisting:form.elements.replace.checked});
       button.disabled=false;if(result)dialog.close();else dialog.querySelector('[role="alert"]').textContent=this.error?.()||'Chưa lưu được. Bản nhập vẫn được giữ; hãy thử lại.';

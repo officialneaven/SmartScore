@@ -286,6 +286,7 @@ def _musical_source(project: dict[str, Any]) -> dict[str, Any]:
             "untrimmedScoreDurationSeconds",
         )},
         "scoreAudioOffsetSamples": project.get("scoreAudioOffsetSamples", 0),
+        "timelineShiftSamples": project.get("timelineShiftSamples", 0),
         "analysis": {key: (project.get("analysis") or {}).get(key)
                      for key in ("manualBpm", "detectedBpm", "meter", "key")},
         "meter": metadata.get("meter"),
@@ -303,13 +304,14 @@ def _digest(value: Any) -> str:
 
 
 def build_refined_output(project: dict[str, Any], previous: dict[str, Any] | None = None) -> dict[str, Any]:
+    from timeline_placement import placement_grid_info
     source = project.get("source") or {}
     sample_rate = max(1, _integer(source.get("sampleRate"), 44100))
     duration = _number(
         source.get("untrimmedScoreDurationSeconds"),
         _number(source.get("scoreDurationSeconds"), _number(source.get("duration"))),
     )
-    duration_samples = max(0, int(round(duration * sample_rate)))
+    duration_samples = max(0, int(round(duration * sample_rate))) + max(0, _integer(project.get("timelineShiftSamples")))
     metadata = project.get("project") or {}
     analysis = project.get("analysis") or {}
     duration_samples = max(duration_samples, max((_integer(chord.get('endSample'))
@@ -322,7 +324,7 @@ def build_refined_output(project: dict[str, Any], previous: dict[str, Any] | Non
         "durationSamples": duration_samples,
         "meter": str(meter),
         "tempoPoints": points,
-        "scoreAudioOffsetSamples": max(0, _integer(project.get("scoreAudioOffsetSamples"))),
+        "scoreAudioOffsetSamples": _integer(project.get("scoreAudioOffsetSamples")) - _integer(project.get("timelineShiftSamples")),
     }
     grid_id = f"{project.get('id') or project.get('sessionId') or 'score'}:grid:{_digest(grid_inputs)[:12]}"
     bars = _bar_grid(duration_samples, sample_rate, meter, points, grid_id)
@@ -543,6 +545,7 @@ def build_refined_output(project: dict[str, Any], previous: dict[str, Any] | Non
         "inputDigest": input_digest,
         "flows": _event_flows(project),
         "timeline": {
+            "placementGrid": placement_grid_info(project),
             "sampleRate": sample_rate,
             "durationSamples": duration_samples,
             "durationSeconds": duration_samples / sample_rate,
@@ -564,7 +567,7 @@ def build_refined_output(project: dict[str, Any], previous: dict[str, Any] | Non
                     ) if _integer(value) > 0
                 ), None),
                 "scoreDurationSeconds": duration_samples / sample_rate,
-                "audioOffsetSamples": max(0, _integer(project.get("scoreAudioOffsetSamples"))),
+                "audioOffsetSamples": _integer(project.get("scoreAudioOffsetSamples")) - _integer(project.get("timelineShiftSamples")),
                 "bars": bars,
             },
         },
@@ -600,7 +603,7 @@ def build_refined_output(project: dict[str, Any], previous: dict[str, Any] | Non
             "pitch": "project MIDI/note events",
             "wording": "supplied lyrics document",
             "barGrid": "project tempo map, meter, and last linked event bar",
-            "audioOffsetSamples": max(0, _integer(project.get("scoreAudioOffsetSamples"))),
+            "audioOffsetSamples": _integer(project.get("scoreAudioOffsetSamples")) - _integer(project.get("timelineShiftSamples")),
         },
     }
 

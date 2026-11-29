@@ -1,7 +1,7 @@
 /* Read-only waveform evidence and visual geometry; edits go through commands. */
 window.ScoreTimingUI = {
-  waveSample(pixel, cssWidth, pixelWidth, zoom, sampleRate) {
-    return Math.floor(pixel * cssWidth / pixelWidth / zoom * sampleRate);
+  waveSample(pixel, cssWidth, pixelWidth, zoom, sampleRate, shiftSeconds=0) {
+    return Math.floor((pixel * cssWidth / pixelWidth / zoom - shiftSeconds) * sampleRate);
   },
   onset(buffer, seconds, range={}) {
     if (!buffer) return null;

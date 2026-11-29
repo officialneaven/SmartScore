@@ -37,7 +37,7 @@ def apply_melody_command(project, command):
     if type(flowing) is not bool:
         raise ValueError('Flowing must be true or false')
     rate = project['source']['sampleRate']
-    limit = round(project['source']['duration']*rate)-int(project.get('scoreAudioOffsetSamples') or 0)
+    limit = round(project['source']['duration']*rate)-int(project.get('scoreAudioOffsetSamples') or 0)+int(project.get('timelineShiftSamples') or 0)
     start, end = selected['startSample'], selected['endSample']
     resize = 'requestedEndSample' in payload
     value = payload.get('requestedEndSample' if resize else 'requestedSample')

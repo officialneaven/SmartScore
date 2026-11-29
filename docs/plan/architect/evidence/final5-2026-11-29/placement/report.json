@@ -1,0 +1,12 @@
+{
+  "checks": [
+    "pointer drag shifts waveform/notes/chords/parts together; bar grid and audio seek unchanged",
+    "audio-time yellow marker remains aligned after placement; screenshots 4 PC ratios",
+    "Escape cancels linked drag without saving",
+    "explicit start bar input commits bar 3",
+    "reload/reset/Undo preserve placement and canonical note identity"
+  ],
+  "pageErrors": [],
+  "sessionId": "f6bcfb93-4ae0-471a-918e-38744a7c2939",
+  "realSessionWrites": 0
+}

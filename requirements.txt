@@ -21,3 +21,4 @@ huggingface-hub>=0.36.0
 safetensors>=0.5.0
 mir_eval>=0.8.0
 pretty_midi>=0.2.10
+ijson>=3.3,<4

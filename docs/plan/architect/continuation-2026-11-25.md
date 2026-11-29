@@ -605,6 +605,16 @@ Evidence: `evidence/timing-flow-2026-11-29/` gồm timing-flow.json, timing-pc.j
 
 ## Lệnh chạy đã xác nhận
 
+#### Checkpoint portable/context/ReOnset/linked placement — 29-11-2026
+
+Input `ce20b1a3` + worktree Kilo. Owner Codex thực thi/tự kiểm, không có independent QA/G2/G3. Framework workflow và BE/Data/FE contracts đã đọc; hashes trong [plan FINAL/ReOnset](../../../CodeGPT_plan/2026-11-29-final-batch-reonset-session-plan.md). User tiếp tục và bổ sung kéo waveform kéo theo notes/words/chords/parts trên lướiBPM cố định: [plan placement](../../../CodeGPT_plan/2026-11-29-linked-waveform-placement.md).
+
+- Portable JSON có binarychunks/hash, history gzipJSONL, import staging/newID, duplicate/trash/restore/history UI; pending localdraft chặn export. Roundtrip bản sao553notes/326commands190.6MB pass, không sửa phiên nguồn. Menu một/nhiều nốt/waveform, toolbar gọn, selectionCtrl/Shift, atomicgroupcommands và Inspectorwords.
+- ReOnset proposal backend/previewpanel/atomicapply; nguồnVOCAL_STEM+hash, RMS5ms/flux/periodicity và rawWhisper đối chiếu; thiếu/conflict/overlap unresolved. Không tự sửa pitch/end, không Flowing, không tự final. Fixturebrowserapply/Undo/range pass. Bản sao8nốt đầu BôngHoaMới chỉ cócandidate cầnnghe, không tự áp. Goldaccuracy chưa nghiệm thu.
+- Placement toàn bài: `timelineShiftSamples`, sourceaudio bất biến, canonicalscoreevents cùngdelta; fixedBars, source↔scoreoffset tập trung, snapbar/beat, đặtbarcụthể, context/drag/Esccancel/Undo. Sections/dynamics/tags/chords/wordanchors cũng dịch. Backend cung cấp placementGrid; frontend chỉ preview và gọi command. VaryingBPM báo lỗi rõ. Browserfixture parts đã pass, runtime chính đã restart và frontend5174 trả200.
+- Kiểm chứng cuối:68 Python regression pass, gồm MIDIexport leadingbar; root npmci,14lintprobes+ESLint pass; desktoptypecheck/Vitebuildpass. Browser portable7checks, ReOnset4checks, placement5checks (gồm fixtureparts);0pageerrors/0write protected. Evidence trong `evidence/final5-2026-11-29/`; source/model/audio/DB/QA data không commit. Không restore tracked session137… đã xóa theo yêu cầuuser.
+- GPU: dualstems8s/10s, RMVPE CUDAprovider, WhisperGPU8s/1.72s smoke pass với cu128target riêng.5FINAL mới **chưa tạo/transcribe**,4PDF đãinventory, thiếuMùaMuốnYêuPDF lúcquét. Không có long batchjob chạy ngầm. Tiếp theo hoàn tất placementruntime/evidence rồi P3worker resumable→P4PDF/Whisper/harmoniccandidates→P6batch5.
+
 ### Checkpoint 28-11-2026 — Notation / Transcription
 
 Nguồn chỉ dẫn: `E:/Work Hold/.instruction/instructions-main/instructions-main/framework/CHU-TRINH-XAY-DUNG.md`, phiên bản trên đĩa đã đọc trong đợt triển khai này. Entry point sửa: `index.html` (ScoreLocal nhúng trong Denoise), `session_store.py` (first save), `tools/test_project_commands.py` (regression).
@@ -629,3 +639,15 @@ npm run lint
 Lệnh typecheck dùng trong audit là node node_modules/typescript/bin/tsc -p frontend/tsconfig.json --incremental false. Lần đầu thất bại vì dependency frontend thiếu. Cần build với dependency sạch và cập nhật bằng chứng. Chưa có xác nhận deploy hay green_bug_free trong checkpoint này.
 
 
+
+
+#### Checkpoint nghe đồng thời audio / MIDI notes / MIDI chords — 29-11-2026
+
+Input ce20b1a3 + worktree hiện hành. User cần nghe MIDI notes và chords song song lời hát để rà lệch. Entry `Nghe đối chiếu` trong toolbar → ba lớp và tốc độ0.5–1.5×. `assets/js/midi-monitor.js` dùng nguồn audio làm đồng hồ, chuyển sample bằng effective placement offset; lookahead120ms/tick25ms, seek giữa nốt phát remainder, hủy voices khi pause/seeking/wait/end/sourcechange, refresh khi revision/tempo nghe đổi. Blank không phát, parser hỗ trợ hợp âm thông dụng/slash/extensions và báo ký hiệu không hỗ trợ. Không mutate project/autosave trong khi nghe. Melody triangle, chords sine, fixed gain; không thêm volume/player.
+
+Plan/contract/failure/evidence: [nghe đối chiếu](../../../CodeGPT_plan/2026-11-29-parallel-midi-monitor.md). Kiểm hiện hành npmci,19tests+lint pass; browser8nhóm/4tỷ lệPC,0pageerrors/0writesprotected; PCM synth RMS0.0461/tail0; runtime5174HTTP200, module khớp disk. [Báo cáo](evidence/final5-2026-11-29/midi-monitor/report.json). Không tái chạy68Python vì thay đổi chỉ FE, không nhận pass cũ làm test mới; chưa đánh giá bằng nghe loa/tai nghe, không khẳng định notes thật đúng. Codex tự kiểm, không independentQA/G2/G3. P3/P4/P6batch5FINAL, goldReOnset và portablepolish vẫn theo plan trước.
+
+
+#### Plan volume / header / negative anchor / piano — 29-11-2026
+
+User yêu cầu Plan, chưa triển khai: [plan bốn mục](../../../CodeGPT_plan/2026-11-29-monitor-volume-negative-anchor-piano.md). Mỗi lớp đối chiếu có20/40/60/80/100%; metadata một hàng; mốc vàng trongsource neo bar2, đầuclip có thể trước0; SoundFontSF2 được đề xuất trướcVSThost. Placementv1 chặn âm ởBE/FE; cầnv2projection/migration/transport/export, không chỉ xóa clamp. P1volume→P2header→P3mapping→P4anchor→P5piano→P6QA, tất cả chưa làm. Source chính thức engine/VST và testacceptance trongplan. Chỉ sửa tài liệu, không sessionwrites/cài engine; batch5FINAL và goldReOnset vẫn mở.

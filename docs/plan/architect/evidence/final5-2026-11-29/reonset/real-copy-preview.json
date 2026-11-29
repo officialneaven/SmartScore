@@ -1,0 +1,140 @@
+{
+  "seconds": 0.56,
+  "scope": "isolated copy, first eight notes",
+  "protectedSessionWrites": 0,
+  "applied": false,
+  "warnings": [
+    "Bản nhạc còn nốt chồng thời gian. Sửa overlap trước khi áp dụng; các mốc hiện chỉ để đối chiếu."
+  ],
+  "items": [
+    {
+      "noteId": "ae181a7d-317d-4a20-84a4-b6b61d338445",
+      "oldStartSample": 63493,
+      "endSample": 71767,
+      "midi": 59,
+      "status": "unresolved",
+      "proposedStartSample": null,
+      "evidence": {
+        "time": 1.33,
+        "periodicity": 0.547,
+        "spectralFlux": 0.548,
+        "riseRatio": 2.26,
+        "whisperTime": 0.0
+      },
+      "candidateSample": 58653,
+      "reason": "Waveform và Whisper lệch trên 120 ms; cần kiểm tra."
+    },
+    {
+      "noteId": "4fc8419f-73db-4413-9e0a-a3f2690b87a0",
+      "oldStartSample": 72342,
+      "endSample": 91297,
+      "midi": 59,
+      "status": "unresolved",
+      "proposedStartSample": null,
+      "evidence": {
+        "time": 1.6,
+        "periodicity": 0.26,
+        "spectralFlux": 0.492,
+        "riseRatio": 2.2,
+        "whisperTime": 1.54
+      },
+      "candidateSample": 70560,
+      "reason": "Mốc đè lên đuôi nốt trước; cần sửa độ dài trước khi áp dụng."
+    },
+    {
+      "noteId": "34e4296b-5b93-485e-8689-c5d9ccbf796b",
+      "oldStartSample": 92205,
+      "endSample": 101782,
+      "midi": 58,
+      "status": "unresolved",
+      "proposedStartSample": null,
+      "evidence": {
+        "time": 2.075,
+        "periodicity": 0.196,
+        "spectralFlux": 0.81,
+        "riseRatio": 5.02,
+        "whisperTime": 1.9
+      },
+      "candidateSample": 91508,
+      "reason": "Attack thiếu bằng chứng âm hữu thanh / thay đổi phổ."
+    },
+    {
+      "noteId": "374492a4-3ede-4c26-9a95-91f42bdb8317",
+      "oldStartSample": 102584,
+      "endSample": 118399,
+      "midi": 59,
+      "status": "unresolved",
+      "proposedStartSample": null,
+      "evidence": {},
+      "reason": "Không có valley → attack rõ trong vùng hợp lệ."
+    },
+    {
+      "noteId": "0ae6513c-e584-45f7-88d8-f126392cfe83",
+      "oldStartSample": 117930,
+      "endSample": 136350,
+      "midi": 71,
+      "status": "unresolved",
+      "proposedStartSample": null,
+      "evidence": {
+        "time": 2.665,
+        "periodicity": 0.34,
+        "spectralFlux": 0.781,
+        "riseRatio": 3.59,
+        "whisperTime": 2.52
+      },
+      "candidateSample": 117526,
+      "reason": "Mốc đè lên đuôi nốt trước; cần sửa độ dài trước khi áp dụng."
+    },
+    {
+      "noteId": "d0171ed8-34a8-4d2a-b401-3149df7e6431",
+      "oldStartSample": 137881,
+      "endSample": 169381,
+      "midi": 71,
+      "status": "unresolved",
+      "proposedStartSample": null,
+      "evidence": {
+        "time": 3.12,
+        "periodicity": 0.452,
+        "spectralFlux": 0.855,
+        "riseRatio": 6.29,
+        "whisperTime": 2.88
+      },
+      "candidateSample": 137592,
+      "reason": "Waveform và Whisper lệch trên 120 ms; cần kiểm tra."
+    },
+    {
+      "noteId": "01eb9626-5b59-4c96-9562-a5e6170f1234",
+      "oldStartSample": 190771,
+      "endSample": 206587,
+      "midi": 64,
+      "status": "unresolved",
+      "proposedStartSample": null,
+      "evidence": {
+        "time": 4.36,
+        "periodicity": 0.278,
+        "spectralFlux": 0.844,
+        "riseRatio": 5.23,
+        "whisperTime": 3.4
+      },
+      "candidateSample": 192276,
+      "reason": "Attack thiếu bằng chứng âm hữu thanh / thay đổi phổ."
+    },
+    {
+      "noteId": "405d1e67-0b47-4c5e-a88b-cb32a1f36d80",
+      "oldStartSample": 206587,
+      "endSample": 216540,
+      "midi": 63,
+      "status": "unresolved",
+      "proposedStartSample": null,
+      "evidence": {
+        "time": 4.535,
+        "periodicity": 0.428,
+        "spectralFlux": 0.554,
+        "riseRatio": 1.81,
+        "whisperTime": 4.5
+      },
+      "candidateSample": 199994,
+      "reason": "Mốc đè lên đuôi nốt trước; cần sửa độ dài trước khi áp dụng."
+    }
+  ]
+}

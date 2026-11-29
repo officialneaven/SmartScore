@@ -93,7 +93,7 @@ def apply_chord_command(project, command):
     rate = int(source.get('sampleRate') or 44100)
     duration = float(source.get('duration') or 0)
     offset = int(project.get('scoreAudioOffsetSamples') or 0)
-    audio_end = max(0, round(duration*rate)-offset)
+    audio_end = max(0, round(duration*rate)-offset+int(project.get('timelineShiftSamples') or 0))
     tempo = list(metadata.get('tempoMap') or [])
     bpm = analysis.get('manualBpm') or analysis.get('detectedBpm')
     if not tempo and not bpm:

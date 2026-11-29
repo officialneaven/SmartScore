@@ -44,6 +44,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.concurrency import run_in_threadpool
+from starlette.background import BackgroundTask
 
 from schemas import (
     NoteEvent, AudioMeta, PipelineInfo, QualityMetrics,
@@ -1439,6 +1440,84 @@ def list_local_sessions():
     return {"sessions": session_store.list()}
 
 
+@app.get('/api/sessions/trash')
+def session_trash():
+    from session_portable import list_trash
+    return {'sessions': _session_api(lambda: list_trash(session_store))}
+
+
+@app.post('/api/sessions/trash/{trash_id}/restore')
+def restore_session_trash(trash_id: str):
+    from session_portable import restore_session
+    return _session_api(lambda: restore_session(session_store, trash_id))
+
+
+@app.post('/api/sessions/import')
+async def import_portable_session(file: UploadFile = File(...)):
+    from session_portable import import_session, work_root, MAX_BYTES, MAX_METADATA
+    path = work_root(session_store) / ('upload-' + str(uuid.uuid4()) + '.json')
+    try:
+        size = 0
+        with path.open('wb') as stream:
+            while chunk := await file.read(1024 * 1024):
+                size += len(chunk)
+                if size > MAX_BYTES * 1.4 + MAX_METADATA:
+                    raise HTTPException(413, 'Session JSON exceeds the import size limit')
+                stream.write(chunk)
+        return await run_in_threadpool(lambda: _session_api(lambda: import_session(session_store, path)))
+    finally:
+        path.unlink(missing_ok=True)
+
+
+@app.get('/api/sessions/{session_id}/export')
+def export_portable_session(session_id: str):
+    from session_portable import export_session
+    path = _session_api(lambda: export_session(session_store, session_id))
+    return FileResponse(path, media_type='application/json', filename=f'kiam-{session_id}.json',
+                        background=BackgroundTask(path.unlink, missing_ok=True))
+
+
+@app.post('/api/sessions/{session_id}/export')
+def prepare_portable_download(session_id: str):
+    from session_portable import export_session
+    path = _session_api(lambda: export_session(session_store, session_id))
+    return {'downloadUrl': f'/api/session-downloads/{path.stem}', 'size': path.stat().st_size}
+
+
+@app.get('/api/session-downloads/{token}')
+def download_portable_session(token: str):
+    from session_portable import work_root
+    try:
+        if str(uuid.UUID(token)) != token:
+            raise ValueError()
+    except ValueError:
+        raise HTTPException(404, 'Download not found')
+    path = work_root(session_store) / (token + '.json')
+    if not path.is_file():
+        raise HTTPException(404, 'Download expired; export again')
+    return FileResponse(path, media_type='application/json', filename=f'kiam-session-{token}.json',
+                        background=BackgroundTask(path.unlink, missing_ok=True))
+
+
+@app.post('/api/sessions/{session_id}/duplicate')
+def duplicate_portable_session(session_id: str):
+    from session_portable import duplicate_session
+    return _session_api(lambda: duplicate_session(session_store, session_id))
+
+
+@app.get('/api/sessions/{session_id}/versions')
+def list_session_versions(session_id: str):
+    from session_portable import versions
+    return {'versions': _session_api(lambda: versions(session_store, session_id))}
+
+
+@app.post('/api/sessions/{session_id}/versions/{revision}/restore')
+def restore_session_version(session_id: str, revision: int, payload: dict = Body(...)):
+    from session_portable import restore_version
+    return _session_api(lambda: restore_version(session_store, session_id, revision,
+                                               payload.get('expectedRevision'), payload.get('commandId')))
+
+
 @app.post('/api/sessions/sync')
 def sync_local_session_folders():
     """Discover copied session-ID folders and refresh their local index."""
@@ -1465,8 +1544,8 @@ def rename_local_session(session_id: str, payload: dict = Body(...)):
 
 @app.delete('/api/sessions/{session_id}')
 def delete_local_session(session_id: str):
-    _session_api(lambda: session_store.delete(session_id))
-    return {"deleted": True, "id": session_id}
+    from session_portable import trash_session
+    return _session_api(lambda: trash_session(session_store, session_id))
 
 
 @app.put('/api/sessions/{session_id}/project')
@@ -1480,6 +1559,12 @@ def apply_session_command(session_id: str, payload: dict = Body(...)):
     return _session_api(lambda: session_store.apply_command(
         session_id, payload.get('expectedRevision'), payload.get('commandId'), payload.get('command')
     ))
+
+
+@app.post('/api/sessions/{session_id}/reonset/propose')
+def propose_reonset(session_id: str, payload: dict = Body(...)):
+    from reonset import propose
+    return _session_api(lambda: propose(session_store, session_id, payload))
 
 
 @app.post('/api/sessions/{session_id}/inputs/{kind}')
