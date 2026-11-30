@@ -1,0 +1,11 @@
+{
+  "checks": [
+    "proposal is read-only; zero selected by default; old + yellow guides visible",
+    "word-first batch persisted independent audio anchors; end/pitch/raw Whisper preserved",
+    "Undo persisted original note timing",
+    "Alt-drag range scopes proposal to one onset"
+  ],
+  "pageErrors": [],
+  "sessionId": "b130104f-3112-4a8d-950f-e2a1bbd2b272",
+  "realSessionWrites": 0
+}

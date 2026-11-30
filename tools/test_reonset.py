@@ -132,5 +132,77 @@ class ReOnsetTest(unittest.TestCase):
         self.store.save_project(self.sid,p)
         with self.assertRaises(SessionStoreError):self.preview()
 
+    def test_word_attack_is_invariant_when_old_note_moves_far_away(self):
+        baseline=propose_from_samples(self.project,self.project['notes'],self.samples,self.rate)
+        p=copy.deepcopy(self.project)
+        # Both outside the old +/-450 ms search radius. The audio word remains 1 s.
+        p['notes'][0].update(startSample=27200,endSample=31200)
+        rows=propose_from_samples(p,p['notes'],self.samples,self.rate)
+        self.assertEqual(rows[0]['candidateSample'],baseline[0]['candidateSample'])
+        self.assertEqual(rows[0]['status'],'review')
+        self.assertEqual(rows[0]['evidence']['searchWindow'],baseline[0]['evidence']['searchWindow'])
+
+    def test_early_whisper_span_finds_voice_without_searching_near_midi(self):
+        p=copy.deepcopy(self.project)
+        p['whisperTiming']['words'][0]['start']=.1
+        p['lyricTimingAnchors']['items'][0]['start']=.1
+        p['notes'][0].update(startSample=4000,endSample=24000)
+        rows=propose_from_samples(p,p['notes'],self.samples,self.rate)
+        self.assertEqual(rows[0]['status'],'review')
+        self.assertLess(abs(rows[0]['wordOnsetAudioSample']/self.rate-1),.02)
+
+    def test_zero_duration_reversed_and_missing_words_never_fall_back_to_notes(self):
+        p=copy.deepcopy(self.project)
+        p['whisperTiming']['words'][0]['end']=1
+        p['lyricTimingAnchors']['items'][0]['end']=1
+        rows=propose_from_samples(p,p['notes'],self.samples,self.rate)
+        self.assertIsNone(rows[0]['candidateSample'])
+        p=copy.deepcopy(self.project)
+        p['lyricTimingAnchors']['items'][0].update(start=2,end=2.5)
+        p['lyricTimingAnchors']['items'][1].update(start=1,end=1.5)
+        self.assertEqual(whisper_anchors(p),{})
+
+    def test_unassigned_word_keeps_its_own_evidence_and_manual_notes_are_protected(self):
+        p=copy.deepcopy(self.project)
+        p['lyricsDocument']['syllables'][0]['attachedNoteIds']=[]
+        p['notes'][1]['source']='USER_EDIT'
+        rows=propose_from_samples(p,p['notes'],self.samples,self.rate,{'scope':'all'})
+        self.assertEqual(rows[0]['wordId'],'w1')
+        self.assertIsNone(rows[0]['noteId'])
+        self.assertIsNone(rows[0]['oldStartSample'])
+        self.assertIsNotNone(rows[0]['candidateSample'])
+        self.assertEqual(rows[0]['status'],'unresolved')
+        self.assertEqual(rows[1]['status'],'unresolved')
+        self.assertIn('sửa tay',rows[1]['reason'])
+
+    def test_competing_attacks_remain_ambiguous_even_when_midi_is_near_one(self):
+        p=copy.deepcopy(self.project)
+        p['lyricTimingAnchors']['items']=p['lyricTimingAnchors']['items'][:1]
+        p['lyricTimingAnchors']['items'][0]['end']=2.5
+        p['whisperTiming']['words']=[{'start':1,'end':2.5}]
+        rows=propose_from_samples(p,p['notes'],self.samples,self.rate)
+        self.assertEqual(rows[0]['status'],'unresolved')
+        self.assertGreater(len(rows[0]['evidence']['attackCandidates']),1)
+
+    def test_confirmed_word_anchor_survives_later_midi_edit(self):
+        accepted=self.apply(self.preview())['project']
+        anchor=copy.deepcopy(accepted['lyricsDocument']['syllables'][0]['vocalTiming'])
+        self.assertEqual(anchor['sourceHash'],self.project['source']['sha256'])
+        moved=copy.deepcopy(accepted);moved['notes'][0]['startSample']+=1000
+        result=self.store.apply_command(self.sid,2,'later-midi-edit',{'type':'replace_project','payload':moved})['project']
+        self.assertEqual(result['lyricsDocument']['syllables'][0]['vocalTiming'],anchor)
+        self.assertNotEqual(result['notes'][0]['startSample'],anchor['onsetSample'])
+
+    def test_quiet_residual_is_not_promoted_by_local_window_normalization(self):
+        p=copy.deepcopy(self.project);signal=self.samples.copy()
+        p['whisperTiming']['words'][0]['start']=.1
+        p['lyricTimingAnchors']['items'][0]['start']=.1
+        length=round(.2*self.rate)
+        tail=.008*np.sin(2*np.pi*220*np.arange(length)/self.rate)
+        signal[3200:3200+length]=np.column_stack((tail,-tail))
+        rows=propose_from_samples(p,p['notes'],signal,self.rate)
+        self.assertEqual(rows[0]['status'],'review')
+        self.assertLess(abs(rows[0]['wordOnsetAudioSample']/self.rate-1),.02)
+
 
 if __name__=='__main__':unittest.main()

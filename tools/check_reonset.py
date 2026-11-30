@@ -63,7 +63,7 @@ def main():
         frame.locator('#audioSessionMenu').click()
         frame.get_by_role('menuitem',name='ReOnset toàn bài · xem đề xuất',exact=True).click()
         panel=frame.locator('.reonset-panel')
-        panel.get_by_text(re.compile('2 nốt · 2 đề xuất')).wait_for()
+        panel.get_by_text(re.compile('2 mục lời / nốt · 2 đề xuất')).wait_for()
         before=request(f'/api/sessions/{sid}')['project']
         assert before['notes']==project['notes']
         assert not panel.locator('input:checked').count()
@@ -80,7 +80,8 @@ def main():
         after=request(f'/api/sessions/{sid}')['project']
         assert all(n['startSample']<old['startSample'] and n['endSample']==old['endSample'] and n['midi']==old['midi'] for n,old in zip(after['notes'],before['notes']))
         assert after['whisperTiming']==before['whisperTiming']
-        checks.append('atomic batch applied and persisted; end/pitch/raw Whisper preserved')
+        assert all(w.get('vocalTiming',{}).get('status')=='USER_CONFIRMED' for w in after['lyricsDocument']['syllables'])
+        checks.append('word-first batch persisted independent audio anchors; end/pitch/raw Whisper preserved')
         panel.get_by_role('button',name='Đóng',exact=True).click()
         actual.evaluate('window.__qa.undo()');actual.evaluate('window.__qa.saveProject()')
         assert request(f'/api/sessions/{sid}')['project']['notes']==before['notes']
@@ -93,7 +94,7 @@ def main():
         frame.locator('#audioFlowWave').click(button='right',position={'x':500,'y':40})
         assert frame.get_by_role('menuitem',name='Nghe vùng đã chọn',exact=True).is_enabled()
         frame.get_by_role('menuitem',name='ReOnset trong vùng chọn',exact=True).click()
-        panel.get_by_text(re.compile('1 nốt · 1 đề xuất')).wait_for()
+        panel.get_by_text(re.compile('1 mục lời / nốt · 1 đề xuất')).wait_for()
         checks.append('Alt-drag range scopes proposal to one onset')
         assert not errors,errors
         browser.close()

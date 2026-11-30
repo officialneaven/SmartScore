@@ -1,0 +1,373 @@
+{
+  "revision": 62,
+  "algorithm": "words-first-vocal-onset/v2",
+  "validWordWindows": 297,
+  "items": 715,
+  "review": 7,
+  "reasons": {
+    "Mốc từ lấy từ vocal trong vùng Whisper. Nghe xác nhận để nốt theo mốc từ; giữ cao độ và đuôi nốt.": 7,
+    "Chưa thấy attack vocal đủ rõ trong khung từ; cần nghe lại.": 97,
+    "Mốc hát nằm ngoài độ dài nốt hiện tại; cần sửa khung nốt, không kéo lời về nốt.": 1,
+    "Nốt đã sửa tay hoặc nhập MIDI được giữ nguyên; mốc từ chỉ để đối chiếu.": 174,
+    "Từ chưa có mốc Whisper hợp lệ; không lấy vị trí nốt thay thế.": 154,
+    "Khung từ có nhiều attack cạnh tranh; cần xác định mốc hát, không chọn theo nốt cũ.": 18,
+    "Chưa có từ dẫn đường cho nốt; không suy mốc hát từ nốt MIDI.": 264
+  },
+  "firstWords": [
+    {
+      "wordId": "9c5c9c2b-fa79-48fb-9951-a8085ee82502",
+      "wordText": "Muôn",
+      "noteId": "db612b23-0541-4731-885e-3b8e96481a00",
+      "oldStartSample": 117526,
+      "endSample": 133403,
+      "midi": 60,
+      "status": "review",
+      "proposedStartSample": 118188,
+      "candidateSample": 118188,
+      "evidence": {
+        "whisperTime": 0.9,
+        "whisperEnd": 2.96,
+        "searchWindow": [
+          0.78,
+          2.96
+        ],
+        "attackCandidates": [
+          {
+            "time": 2.68,
+            "periodicity": 0.907,
+            "spectralFlux": 0.529,
+            "riseRatio": 3.74,
+            "wordEnergyRatio": 1.264
+          }
+        ],
+        "time": 2.68,
+        "periodicity": 0.907,
+        "spectralFlux": 0.529,
+        "riseRatio": 3.74,
+        "wordEnergyRatio": 1.264
+      },
+      "whisperStart": 0.9,
+      "wordOnsetAudioSample": 118188,
+      "deltaMs": 15.0,
+      "reason": "Mốc từ lấy từ vocal trong vùng Whisper. Nghe xác nhận để nốt theo mốc từ; giữ cao độ và đuôi nốt."
+    },
+    {
+      "wordId": "cd2279ab-efca-408f-8926-7033b48652b6",
+      "wordText": "trùng",
+      "noteId": "bd951d6b-4c24-4f1c-8692-e25145ae7caf",
+      "oldStartSample": 140018,
+      "endSample": 150602,
+      "midi": 59,
+      "status": "review",
+      "proposedStartSample": 140238,
+      "candidateSample": 140238,
+      "evidence": {
+        "whisperTime": 2.96,
+        "whisperEnd": 3.32,
+        "searchWindow": [
+          2.84,
+          3.32
+        ],
+        "attackCandidates": [
+          {
+            "time": 3.18,
+            "periodicity": 0.904,
+            "spectralFlux": 0.519,
+            "riseRatio": 2.59,
+            "wordEnergyRatio": 0.729
+          }
+        ],
+        "time": 3.18,
+        "periodicity": 0.904,
+        "spectralFlux": 0.519,
+        "riseRatio": 2.59,
+        "wordEnergyRatio": 0.729
+      },
+      "whisperStart": 2.96,
+      "wordOnsetAudioSample": 140238,
+      "deltaMs": 5.0,
+      "reason": "Mốc từ lấy từ vocal trong vùng Whisper. Nghe xác nhận để nốt theo mốc từ; giữ cao độ và đuôi nốt."
+    },
+    {
+      "wordId": "ae56d62c-960d-4c5b-889b-5057575291f1",
+      "wordText": "gian",
+      "noteId": "e9718d34-840f-43dc-b0cb-afa4e1918c7a",
+      "oldStartSample": 152366,
+      "endSample": 164272,
+      "midi": 60,
+      "status": "review",
+      "proposedStartSample": 152145,
+      "candidateSample": 152145,
+      "evidence": {
+        "whisperTime": 3.32,
+        "whisperEnd": 3.66,
+        "searchWindow": [
+          3.1999999999999997,
+          3.66
+        ],
+        "attackCandidates": [
+          {
+            "time": 3.45,
+            "periodicity": 0.755,
+            "spectralFlux": 0.429,
+            "riseRatio": 2.3,
+            "wordEnergyRatio": 0.539
+          }
+        ],
+        "time": 3.45,
+        "periodicity": 0.755,
+        "spectralFlux": 0.429,
+        "riseRatio": 2.3,
+        "wordEnergyRatio": 0.539
+      },
+      "whisperStart": 3.32,
+      "wordOnsetAudioSample": 152145,
+      "deltaMs": -5.0,
+      "reason": "Mốc từ lấy từ vocal trong vùng Whisper. Nghe xác nhận để nốt theo mốc từ; giữ cao độ và đuôi nốt."
+    },
+    {
+      "wordId": "b0052775-4895-4433-b6e3-c141a328f8bb",
+      "wordText": "khó",
+      "noteId": "f5deaa42-d41c-4c02-8257-420e2cd213a9",
+      "oldStartSample": 174856,
+      "endSample": 188087,
+      "midi": 64,
+      "status": "review",
+      "proposedStartSample": 174856,
+      "candidateSample": 174856,
+      "evidence": {
+        "whisperTime": 3.66,
+        "whisperEnd": 4.36,
+        "searchWindow": [
+          3.54,
+          4.36
+        ],
+        "attackCandidates": [
+          {
+            "time": 3.965,
+            "periodicity": 0.869,
+            "spectralFlux": 0.532,
+            "riseRatio": 2.31,
+            "wordEnergyRatio": 0.927
+          }
+        ],
+        "time": 3.965,
+        "periodicity": 0.869,
+        "spectralFlux": 0.532,
+        "riseRatio": 2.31,
+        "wordEnergyRatio": 0.927
+      },
+      "whisperStart": 3.66,
+      "wordOnsetAudioSample": 174856,
+      "deltaMs": 0.0,
+      "reason": "Mốc từ lấy từ vocal trong vùng Whisper. Nghe xác nhận để nốt theo mốc từ; giữ cao độ và đuôi nốt."
+    },
+    {
+      "wordId": "42ea09f6-71cb-43ab-a314-eef801e6b886",
+      "wordText": "Ta",
+      "noteId": "30b2bbfd-eb19-478a-b11b-7aa2d547e6b5",
+      "oldStartSample": 271876,
+      "endSample": 281578,
+      "midi": 65,
+      "status": "review",
+      "proposedStartSample": 271436,
+      "candidateSample": 271436,
+      "evidence": {
+        "whisperTime": 4.36,
+        "whisperEnd": 6.32,
+        "searchWindow": [
+          4.24,
+          6.32
+        ],
+        "attackCandidates": [
+          {
+            "time": 6.155,
+            "periodicity": 0.845,
+            "spectralFlux": 0.459,
+            "riseRatio": 2.05,
+            "wordEnergyRatio": 0.776
+          }
+        ],
+        "time": 6.155,
+        "periodicity": 0.845,
+        "spectralFlux": 0.459,
+        "riseRatio": 2.05,
+        "wordEnergyRatio": 0.776
+      },
+      "whisperStart": 4.36,
+      "wordOnsetAudioSample": 271436,
+      "deltaMs": -10.0,
+      "reason": "Mốc từ lấy từ vocal trong vùng Whisper. Nghe xác nhận để nốt theo mốc từ; giữ cao độ và đuôi nốt."
+    },
+    {
+      "wordId": "bf7ff19b-1f23-437c-8528-c66a5728e1c6",
+      "wordText": "vẫn",
+      "noteId": "bfbd5632-c4ef-4ce4-b40e-8c5962855e5f",
+      "oldStartSample": 282902,
+      "endSample": 287312,
+      "midi": 64,
+      "status": "review",
+      "proposedStartSample": 283563,
+      "candidateSample": 283563,
+      "evidence": {
+        "whisperTime": 6.32,
+        "whisperEnd": 6.58,
+        "searchWindow": [
+          6.2,
+          6.58
+        ],
+        "attackCandidates": [
+          {
+            "time": 6.43,
+            "periodicity": 0.854,
+            "spectralFlux": 0.486,
+            "riseRatio": 1.84,
+            "wordEnergyRatio": 0.7
+          }
+        ],
+        "time": 6.43,
+        "periodicity": 0.854,
+        "spectralFlux": 0.486,
+        "riseRatio": 1.84,
+        "wordEnergyRatio": 0.7
+      },
+      "whisperStart": 6.32,
+      "wordOnsetAudioSample": 283563,
+      "deltaMs": 15.0,
+      "reason": "Mốc từ lấy từ vocal trong vùng Whisper. Nghe xác nhận để nốt theo mốc từ; giữ cao độ và đuôi nốt."
+    },
+    {
+      "wordId": "2db3342b-e25c-433b-a6a0-fe870b12d996",
+      "wordText": "luôn",
+      "noteId": "0bfaa244-c74b-4419-9a7c-d7aa6bcb32b4",
+      "oldStartSample": 305392,
+      "endSample": 323474,
+      "midi": 65,
+      "status": "unresolved",
+      "proposedStartSample": null,
+      "candidateSample": null,
+      "evidence": {
+        "whisperTime": 6.58,
+        "whisperEnd": 7.16,
+        "searchWindow": [
+          6.46,
+          7.16
+        ],
+        "attackCandidates": []
+      },
+      "whisperStart": 6.58,
+      "reason": "Chưa thấy attack vocal đủ rõ trong khung từ; cần nghe lại."
+    },
+    {
+      "wordId": "ae55cdc2-2d06-460b-ac33-91280b79443d",
+      "wordText": "vững",
+      "noteId": "c43462f4-1f78-4e1a-9862-a7f79bf8fce5",
+      "oldStartSample": 327884,
+      "endSample": 337586,
+      "midi": 59,
+      "status": "review",
+      "proposedStartSample": 328324,
+      "candidateSample": 328324,
+      "evidence": {
+        "whisperTime": 7.16,
+        "whisperEnd": 7.76,
+        "searchWindow": [
+          7.04,
+          7.76
+        ],
+        "attackCandidates": [
+          {
+            "time": 7.445,
+            "periodicity": 0.853,
+            "spectralFlux": 0.581,
+            "riseRatio": 3.0,
+            "wordEnergyRatio": 0.877
+          }
+        ],
+        "time": 7.445,
+        "periodicity": 0.853,
+        "spectralFlux": 0.581,
+        "riseRatio": 3.0,
+        "wordEnergyRatio": 0.877
+      },
+      "whisperStart": 7.16,
+      "wordOnsetAudioSample": 328324,
+      "deltaMs": 10.0,
+      "reason": "Mốc từ lấy từ vocal trong vùng Whisper. Nghe xác nhận để nốt theo mốc từ; giữ cao độ và đuôi nốt."
+    },
+    {
+      "wordId": "20d9fcd5-b636-4fa9-8698-7139888cfb29",
+      "wordText": "vàng",
+      "noteId": "d7aa93cd-fa9a-4231-8b06-94a75d5c9372",
+      "oldStartSample": 349493,
+      "endSample": 358312,
+      "midi": 59,
+      "status": "unresolved",
+      "proposedStartSample": null,
+      "candidateSample": 360297,
+      "evidence": {
+        "whisperTime": 7.76,
+        "whisperEnd": 8.9,
+        "searchWindow": [
+          7.64,
+          8.9
+        ],
+        "attackCandidates": [
+          {
+            "time": 8.17,
+            "periodicity": 0.841,
+            "spectralFlux": 0.587,
+            "riseRatio": 3.02,
+            "wordEnergyRatio": 1.125
+          }
+        ],
+        "time": 8.17,
+        "periodicity": 0.841,
+        "spectralFlux": 0.587,
+        "riseRatio": 3.02,
+        "wordEnergyRatio": 1.125
+      },
+      "whisperStart": 7.76,
+      "wordOnsetAudioSample": 360297,
+      "reason": "Mốc hát nằm ngoài độ dài nốt hiện tại; cần sửa khung nốt, không kéo lời về nốt."
+    },
+    {
+      "wordId": "f16fa3a2-ff3f-4129-8689-850e803531fc",
+      "wordText": "Không",
+      "noteId": "a2e9ded2-5a34-47cf-9f3e-a7a2c219ae1a",
+      "oldStartSample": 482146,
+      "endSample": 495632,
+      "midi": 59,
+      "status": "unresolved",
+      "proposedStartSample": null,
+      "candidateSample": 485982,
+      "evidence": {
+        "whisperTime": 8.9,
+        "whisperEnd": 11.26,
+        "searchWindow": [
+          8.780000000000001,
+          11.26
+        ],
+        "attackCandidates": [
+          {
+            "time": 11.02,
+            "periodicity": 0.616,
+            "spectralFlux": 0.469,
+            "riseRatio": 2.03,
+            "wordEnergyRatio": 1.733
+          }
+        ],
+        "time": 11.02,
+        "periodicity": 0.616,
+        "spectralFlux": 0.469,
+        "riseRatio": 2.03,
+        "wordEnergyRatio": 1.733
+      },
+      "whisperStart": 8.9,
+      "wordOnsetAudioSample": 485982,
+      "reason": "Nốt đã sửa tay hoặc nhập MIDI được giữ nguyên; mốc từ chỉ để đối chiếu."
+    }
+  ],
+  "sessionWrites": 0,
+  "projectHash": "a0ffe9c62e5f74ec01932e48f279281ce834b667e88c90a1c975e2ae6610e610"
+}

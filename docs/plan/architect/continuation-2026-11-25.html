@@ -1023,4 +1023,19 @@ Giữ ID/thứ tự nguồn, đồng bộ singingParts và các view, không s�
 Lưu snapshot theo revision queue; lỗi503 giữ nháp và retry; Undo/reload pass.
 26 JS tests + lint, browser13 nhóm/5 kích thước PC; source/MIDI bất biến;
 phiên thật GET-only0write, đã xem ảnh. Codex tự kiểm, không independentQA.
-Không tự điền lời vào282nốt; acoustic alignment/gold listening vẫn AL-02.</p></body></html>
+Không tự điền lời vào282nốt; acoustic alignment/gold listening vẫn AL-02.</p>
+<h4>ReOnset lời trước, nốt theo sau — 30-11-2026</h4>
+<p>Input a886f18d. Workspace hiện tại E:/WorkHold/KiAm/ScoreLocal_V5_2_macOS.
+<a href="../../../CodeGPT_plan/2026-11-30-words-first.md">Plan</a>: ReOnsetv2 tìm attack
+trong word window được kiểm với rawWhisper, không tìm quanh nốt cũ. Năng
+lượng so cả word window; invalid/ambiguous timestamps không dùng MIDI làm
+fallback. Word vocalTiming source-samples/hash/text độc lập; apply nốt từ
+mốc từ, bảo vệ USER_EDIT/MIDI_IMPORT, overlap/stale/hash guards và Undo.
+Panel hiện mốc hát/nốt cũ/Whisper; không vạch vàng giả khi chưa có candidate.</p>
+<p>46Python+26JS+lintpass; browser4nhóm,ảnh16:9/11:10 đãxem,0errors.
+<a href="evidence/words-first-2026-11-30/real-report.json">Audit</a> revision62 chỉđọc:
+297wordwindows/7review,Muôn0.9Whisper→2.680vocalcandidate; chưa gold.
+Main5174/8769 đãmở, môi trường model trỏ đường dẫn mới. Khôngsessionwrites.
+<strong>NEXT:</strong> bước4 word-window→F0→note dựng lại batch/import, xử lý offset và
+melisma; legacy alignLyricsToNotes chưa thay toàn bộ. Chưa áp sửa lên bài
+thật hoặc claim đúng cao độ. Codex tựkiểm, không independentQA/G2/G3.</p></body></html>

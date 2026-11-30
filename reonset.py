@@ -21,7 +21,7 @@ from timeline_placement import audio_offset_samples
 from refined_output import _lyrics_in_source_order
 from session_store import SessionStoreError
 
-ALGORITHM = 'vocal-energy-whisper/v1'
+ALGORITHM = 'words-first-vocal-onset/v2'
 
 
 def fingerprint(project):
@@ -55,34 +55,52 @@ def select_notes(project, payload):
     return selected
 
 
-def whisper_anchors(project):
-    """Only accept matched anchors backed by unchanged raw Whisper timestamps."""
-    rate = project['source']['sampleRate']; offset = (audio_offset_samples(project)) / rate
+def whisper_word_frames(project):
+    """Word windows come only from matched raw ASR, never existing MIDI events."""
+    rate = project['source']['sampleRate']; offset = audio_offset_samples(project) / rate
     raw = (project.get('whisperTiming') or {}).get('words') or []
     words = [w for w in _lyrics_in_source_order(project) if w.get('kind') != 'PLACEHOLDER']
-    # Existing anchor indices refer to document flow, never phrase-local order.
-    def comparison_key(text):
+    def key(text):
         value = unicodedata.normalize('NFD', str(text or '').lower()).replace('đ', 'd')
         return re.sub('[^a-z0-9]', '', value)
-    stored_signature = (project.get('lyricTimingAnchors') or {}).get('signature')
-    if stored_signature is not None and stored_signature != '\x1f'.join(comparison_key(w.get('text')) for w in words):
+    timing = project.get('lyricTimingAnchors') or {}
+    if timing.get('signature') is not None and timing['signature'] != '\x1f'.join(key(w.get('text')) for w in words):
         return {}
-    anchors = {}
-    for anchor in (project.get('lyricTimingAnchors') or {}).get('items', []):
+    frames = {}
+    finite = lambda v: type(v) in (int, float) and math.isfinite(v)
+    for anchor in timing.get('items', []):
         index = anchor.get('lyricIndex')
-        if type(index) is not int or not 0 <= index < len(words) or anchor.get('similarity', 0) < .7:
+        if type(index) is not int or not 0 <= index < len(words) or not finite(anchor.get('similarity')) or anchor['similarity'] < .7:
             continue
-        start = anchor.get('audioStart', (anchor.get('start', 0) + offset))
-        if not isinstance(start, (int, float)) or not math.isfinite(start):
+        start = anchor.get('audioStart', anchor.get('start'))
+        end = anchor.get('audioEnd', anchor.get('end'))
+        if not finite(start) or not finite(end):
             continue
-        if not any(isinstance(w.get('start'), (int, float)) and abs(w['start'] - start) < .005 for w in raw):
+        if 'audioStart' not in anchor: start += offset
+        if 'audioEnd' not in anchor: end += offset
+        if not 0 <= start < end <= project['source'].get('duration', float('inf')) + .02:
             continue
-        linked = words[index].get('attachedNoteIds') or []
-        # A sustained word across several notes is not several word attacks.
-        if linked:
-            first = min((n for n in project['notes'] if n['id'] in linked), key=lambda n: n['startSample'], default=None)
-            if first:
-                anchors.setdefault(first['id'], []).append(float(start))
+        if not any(finite(w.get('start')) and finite(w.get('end')) and abs(w['start']-start)<.005 and abs(w['end']-end)<.005 for w in raw):
+            continue
+        frames[index] = {'start':float(start), 'end':float(end), 'wordId':words[index]['id']}
+    # Never search backwards through the song because ASR emitted reversed times.
+    invalid = set(); ordered = sorted(frames)
+    for left,right in zip(ordered,ordered[1:]):
+        if frames[right]['start'] <= frames[left]['start']:
+            invalid.update([left,right])
+    return {words[i]['id']:frame for i,frame in frames.items() if i not in invalid}
+
+
+def whisper_anchors(project):
+    """Compatibility view only; acoustic search uses whisper_word_frames directly."""
+    frames = whisper_word_frames(project); anchors = {}
+    by_id = {n['id']:n for n in project['notes']}
+    for word in _lyrics_in_source_order(project):
+        frame = frames.get(word['id'])
+        linked = [by_id[i] for i in word.get('attachedNoteIds',[]) if i in by_id]
+        if frame and linked:
+            first = min(linked,key=lambda n:n['startSample'])
+            anchors.setdefault(first['id'],[]).append(frame['start'])
     return anchors
 
 
@@ -129,47 +147,98 @@ def attack_candidate(samples, rate, center, minimum, maximum):
     return max(candidates, key=lambda c: c['score'], default=None)
 
 
-def propose_from_samples(project, selected, samples, audio_rate):
+def word_attack_candidates(samples, rate, start, end):
+    """Search the ASR word window, independent of where its MIDI note is now.
+
+    A broad ASR span may contain several attacks: retain that ambiguity instead
+    of choosing the attack closest to the old note and calling it ground truth.
+    """
+    if end-start > 6:
+        return []
+    # Local subwindows can make a tiny residual tail look like a large attack.
+    # Compare support with the whole word window, not with each quiet subwindow.
+    hop=max(1,round(rate*.005));start_index=max(0,round((start-.12)*rate))
+    region=samples[start_index:min(len(samples),round(end*rate))]
+    count=len(region)//hop
+    if not count:
+        return []
+    energy=np.sqrt(np.mean(region[:count*hop].reshape(count,hop,-1).astype(np.float64)**2,axis=(1,2)))
+    reference=float(np.quantile(energy,.95))
+    candidates = []
+    for center in np.arange(start, end + .001, .35):
+        attack = attack_candidate(samples, rate, float(center), max(0,start-.12), end)
+        if not attack or attack['periodicity'] < .35 or attack['spectralFlux'] < .08:
+            continue
+        pos=max(0,round(attack['time']*rate));following=samples[pos:min(len(samples),pos+round(.04*rate))]
+        support=float(np.sqrt(np.mean(following.astype(np.float64)**2))) if len(following) else 0
+        if support < max(.003,reference*.18):
+            continue
+        attack['wordEnergyRatio']=round(support/max(reference,1e-12),3)
+        if any(abs(a['time']-attack['time']) < .06 for a in candidates):
+            continue
+        candidates.append(attack)
+    return sorted(candidates,key=lambda a:a['time'])
+
+
+def propose_from_samples(project, selected, samples, audio_rate, scope=None):
     rate = project['source']['sampleRate']; offset = int(audio_offset_samples(project))
-    ordered = sorted(project['notes'], key=lambda n: (n['startSample'], n['id']))
-    anchors = whisper_anchors(project); by_id = {n['id']: i for i, n in enumerate(ordered)}
-    rows = []
-    for note in selected:
-        i = by_id[note['id']]; center = (note['startSample'] + offset) / rate
-        lower = (ordered[i-1]['endSample'] + offset) / rate if i else offset/rate
-        # Search by neighboring onsets, then validate against preceding duration.
-        # Otherwise a late previous tail hides useful evidence from the review.
-        search_lower = (ordered[i-1]['startSample'] + note['startSample'] + 2*offset)/(2*rate) if i else offset/rate
-        upper = (note['endSample'] + offset - 1) / rate
-        if i+1 < len(ordered):
-            upper = min(upper, (note['startSample']+ordered[i+1]['startSample']+2*offset)/(2*rate))
-        row = {'noteId': note['id'], 'oldStartSample': note['startSample'], 'endSample': note['endSample'],
-               'midi': note['midi'], 'status': 'unresolved', 'proposedStartSample': None, 'evidence': {}}
-        attack = attack_candidate(samples, audio_rate, center, search_lower, upper)
-        if not attack:
-            row['reason'] = 'Không có valley → attack rõ trong vùng hợp lệ.'
-        else:
-            sample = round(attack['time'] * rate) - offset
-            row['evidence'] = {k: v for k, v in attack.items() if k != 'score'}
-            row['candidateSample'] = sample
-            whisper = anchors.get(note['id'], [])
-            nearest = min(whisper, key=lambda t: abs(t-attack['time']), default=None)
-            row['evidence']['whisperTime'] = nearest
-            if sample < round(lower*rate)-offset or not 0 <= sample < note['endSample']:
-                row['reason'] = 'Mốc đè lên đuôi nốt trước; cần sửa độ dài trước khi áp dụng.'
-            elif attack['periodicity'] < .35 or attack['spectralFlux'] < .08:
-                row['reason'] = 'Attack thiếu bằng chứng âm hữu thanh / thay đổi phổ.'
-            elif nearest is None:
-                row['reason'] = 'Thiếu mốc Whisper độc lập cho nốt này; cần nghe và đặt mốc thủ công.'
-            elif abs(nearest-attack['time']) > .12:
-                row['reason'] = 'Waveform và Whisper lệch trên 120 ms; cần kiểm tra.'
-            elif abs(sample-note['startSample']) <= rate*.005:
-                row.update(status='unchanged', reason='Onset hiện tại đã nằm trong 5 ms của attack.')
-            else:
-                row.update(status='review', proposedStartSample=sample,
-                           deltaMs=round((sample-note['startSample'])*1000/rate, 1),
-                           reason='Energy + phổ + tính chu kỳ + Whisper đồng thuận; nghe trước khi áp dụng.')
+    ordered = sorted(project['notes'], key=lambda n:(n['startSample'],n['id']))
+    by_id = {n['id']:n for n in ordered}; selected_ids = {n['id'] for n in selected}
+    words = [w for w in _lyrics_in_source_order(project) if w.get('kind') != 'PLACEHOLDER']
+    frames = whisper_word_frames(project); owners = {}
+    for word in words:
+        for nid in word.get('attachedNoteIds',[]): owners.setdefault(nid,[]).append(word['id'])
+    rows = []; covered = set(); scope = scope or {}
+    for word in words:
+        frame = frames.get(word['id']); ids = word.get('attachedNoteIds',[])
+        if scope.get('scope') == 'range':
+            if not frame or not scope['startTime'] <= frame['start'] < scope['endTime']: continue
+        elif scope.get('scope') != 'all' and not selected_ids.intersection(ids):
+            continue
+        linked = sorted((by_id[i] for i in ids if i in by_id),key=lambda n:n['startSample'])
+        note = linked[0] if linked else None
+        covered.update(ids)
+        old_start = note['startSample'] if note else None
+        row = {'wordId':word['id'], 'wordText':word.get('text',''), 'noteId':note['id'] if note else None,
+               'oldStartSample':old_start, 'endSample':note['endSample'] if note else round(frame['end']*rate)-offset if frame else None,
+               'midi':note.get('midi') if note else None, 'status':'unresolved', 'proposedStartSample':None,
+               'candidateSample':None, 'evidence':{}, 'whisperStart':frame['start'] if frame else None}
         rows.append(row)
+        if not frame:
+            row['reason']='Từ chưa có mốc Whisper hợp lệ; không lấy vị trí nốt thay thế.';continue
+        attacks = word_attack_candidates(samples,audio_rate,frame['start'],frame['end'])
+        row['evidence']={'whisperTime':frame['start'],'whisperEnd':frame['end'],
+                         'searchWindow':[max(0,frame['start']-.12),frame['end']],
+                         'attackCandidates':[{k:v for k,v in a.items() if k!='score'} for a in attacks]}
+        if not attacks:
+            row['reason']='Chưa thấy attack vocal đủ rõ trong khung từ; cần nghe lại.';continue
+        if len(attacks)>1:
+            row['reason']='Khung từ có nhiều attack cạnh tranh; cần xác định mốc hát, không chọn theo nốt cũ.';continue
+        attack=attacks[0];sample=round(attack['time']*rate)-offset
+        row['evidence'].update({k:v for k,v in attack.items() if k!='score'})
+        row['candidateSample']=sample
+        row['wordOnsetAudioSample']=round(attack['time']*rate)
+        if not note:
+            row['reason']='Đã có ứng viên mốc từ nhưng chưa gắn nốt; cần xác định cao độ/nốt cho từ này.';continue
+        if scope.get('scope') not in ('all','range') and note['id'] not in selected_ids:
+            row['reason']='Đây là nốt luyến tiếp theo; chọn nốt đầu của từ để căn onset.';continue
+        if note.get('source') in ('USER_EDIT','MIDI_IMPORT'):
+            row['reason']='Nốt đã sửa tay hoặc nhập MIDI được giữ nguyên; mốc từ chỉ để đối chiếu.';continue
+        if len(owners.get(note['id'],[]))>1:
+            row['reason']='Nhiều từ đang chung một nốt; cần tách/ghép khung từ trước khi căn nốt.';continue
+        if not 0 <= sample < note['endSample']:
+            row['reason']='Mốc hát nằm ngoài độ dài nốt hiện tại; cần sửa khung nốt, không kéo lời về nốt.';continue
+        if any(other['id']!=note['id'] and sample<other['endSample'] and note['endSample']>other['startSample'] for other in ordered):
+            row['reason']='Nốt theo mốc từ sẽ chồng nốt khác; cần sửa độ dài/khung nốt trước.';continue
+        row.update(status='review',proposedStartSample=sample,deltaMs=round((sample-note['startSample'])*1000/rate,1),
+                   reason='Mốc từ lấy từ vocal trong vùng Whisper. Nghe xác nhận để nốt theo mốc từ; giữ cao độ và đuôi nốt.')
+    if scope.get('scope') != 'range':
+        for note in selected:
+            if note['id'] in covered: continue
+            rows.append({'wordId':None,'wordText':'Chưa gắn lời','noteId':note['id'],
+                         'oldStartSample':note['startSample'],'endSample':note['endSample'],'midi':note['midi'],
+                         'status':'unresolved','proposedStartSample':None,'candidateSample':None,'evidence':{},
+                         'reason':'Chưa có từ dẫn đường cho nốt; không suy mốc hát từ nốt MIDI.'})
     return rows
 
 
@@ -182,7 +251,7 @@ def propose(store, session_id, payload):
     if not 0 < project['source'].get('duration', 0) <= 1800:
         raise SessionStoreError('ReOnset hiện hỗ trợ audio tối đa 30 phút.', 422)
     selected = select_notes(project, payload)
-    if not selected:
+    if not selected and payload.get('scope') not in ('all','range'):
         raise SessionStoreError('Không có onset nốt trong phạm vi đã chọn.', 422)
     asset = store.get_input(session_id, 'audio'); digest = file_hash(asset['path'])
     if digest != project['source'].get('sha256'):
@@ -199,10 +268,10 @@ def propose(store, session_id, payload):
         duration = len(samples)/audio_rate
         if abs(duration-project['source']['duration']) > .1:
             raise SessionStoreError('Thời lượng audio không khớp timeline của bản nhạc.', 422)
-        rows = propose_from_samples(project, selected, samples, audio_rate)
+        rows = propose_from_samples(project, selected, samples, audio_rate, payload)
     if file_hash(asset['path']) != digest or fingerprint(store.get(session_id)['project']) != fingerprint(project):
         raise SessionStoreError('Nguồn hoặc bản nhạc thay đổi trong lúc phân tích; chạy lại ReOnset.', 409)
-    proposal = {'schema': 'kiam.reonset/v1', 'id': str(uuid.uuid4()), 'algorithm': ALGORITHM,
+    proposal = {'schema': 'kiam.reonset/v2', 'id': str(uuid.uuid4()), 'algorithm': ALGORITHM,
                 'sessionId': session_id, 'baseRevision': project['revision'], 'fingerprint': fingerprint(project),
                 'sourceHash': digest, 'sampleRate': project['source']['sampleRate'],
                 'offsetSamples': audio_offset_samples(project), 'items': rows,
@@ -222,6 +291,8 @@ def apply_proposal(project, payload, folder, conn):
         proposal = json.loads((folder / 'annotations' / 'reonset' / (proposal_id + '.json')).read_text(encoding='utf-8'))
     except (ValueError, TypeError, OSError) as error:
         raise SessionStoreError('Không tìm thấy bản đề xuất ReOnset.', 422) from error
+    if proposal.get('algorithm') != ALGORITHM:
+        raise SessionStoreError('Đề xuất dùng thuật toán cũ; chạy lại ReOnset theo mốc lời.', 409)
     if proposal['fingerprint'] != fingerprint(project):
         raise SessionStoreError('Đề xuất đã cũ; chạy ReOnset lại trên bản nhạc hiện tại.', 409)
     asset = conn.execute("SELECT relative_path, sha256 FROM session_inputs WHERE kind='audio'").fetchone()
@@ -241,11 +312,15 @@ def apply_proposal(project, payload, folder, conn):
             note.update(startSample=changes[note['id']]['proposedStartSample'], source='USER_EDIT')
     if overlaps(project['notes']):
         raise SessionStoreError('Các nốt còn chồng thời gian; xử lý overlap trước khi áp dụng ReOnset.', 422)
-    by_id = {n['id']: n for n in project['notes']}
+    changes_by_word = {r['wordId']:r for r in changes.values()}
     for word in (project.get('lyricsDocument') or {}).get('syllables', []):
-        linked = [by_id[i] for i in word.get('attachedNoteIds', []) if i in by_id]
-        first = min(linked, key=lambda n: n['startSample'], default=None)
-        if first and first['id'] in changes:
-            word['targetSample'] = first['startSample']
+        row = changes_by_word.get(word['id'])
+        if row:
+            # Independent source-audio anchor, never copied back from MIDI.
+            word['vocalTiming'] = {'onsetSample':row['wordOnsetAudioSample'],
+                'sampleRate':proposal['sampleRate'], 'sourceHash':proposal['sourceHash'],
+                'text':word['text'], 'status':'USER_CONFIRMED', 'algorithm':ALGORITHM,
+                'whisperStart':row['evidence']['whisperTime'], 'whisperEnd':row['evidence']['whisperEnd']}
+            word['targetSample'] = row['wordOnsetAudioSample']-proposal['offsetSamples']
     project['lastReOnset'] = {'proposalId': proposal_id, 'algorithm': ALGORITHM, 'noteIds': ids,
                              'sourceHash': proposal['sourceHash'], 'baseRevision': proposal['baseRevision']}
