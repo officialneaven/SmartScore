@@ -348,4 +348,4 @@ def restore_version(store, session_id, revision, expected_revision, command_id):
     if not row:
         _error('Saved version not found', 404)
     return store.apply_command(session_id, expected_revision, command_id,
-                               {'type': 'replace_project', 'payload': json.loads(row[0])})
+                               {'type': 'restore_project_version', 'payload': {'revision': revision}})

@@ -1,0 +1,29 @@
+{
+  "sessions": [
+    {
+      "sessionId": "1427f09f-c443-4e74-8d92-344ee8b7eecd",
+      "revision": 10,
+      "noteCountPreserved": 366,
+      "engravedFragments": 396,
+      "visibleBars": 80,
+      "allBars": 97,
+      "previewEqualsPrintSvg": true,
+      "pages": 3,
+      "reversibleAndReloaded": true,
+      "sessionWrites": 0
+    },
+    {
+      "sessionId": "d310d2fe-6497-440e-a0fb-978172f09187",
+      "revision": 82,
+      "noteCountPreserved": 448,
+      "engravedFragments": 549,
+      "visibleBars": 187,
+      "allBars": 187,
+      "previewEqualsPrintSvg": true,
+      "pages": 6,
+      "reversibleAndReloaded": true,
+      "sessionWrites": 0
+    }
+  ],
+  "pageErrors": []
+}

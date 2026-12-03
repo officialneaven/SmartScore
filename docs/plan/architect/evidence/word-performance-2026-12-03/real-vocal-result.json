@@ -1,0 +1,26 @@
+{
+  "session": "091ebf37-43b4-4d57-ac48-35135362ed6b",
+  "job": {
+    "id": "f512eb18-811c-46be-91d4-a04f7dedbb48",
+    "sessionId": "091ebf37-43b4-4d57-ac48-35135362ed6b",
+    "status": "completed",
+    "progress": 100,
+    "stage": "completed",
+    "message": "Bản kí âm nháp đã sẵn sàng.",
+    "mode": "STEM",
+    "expectedRevision": 0,
+    "inputHashes": {
+      "audio": "79439c4e0b1d0cf590872dc6cc38adceb7c3d405fff6b5121be99fcf57b75582",
+      "lyrics": "d1c5c8fcca44b53eb112177b924beae01855af3e65b0fef9da19a5846557fcd3"
+    },
+    "fingerprint": "8abd5105a92960f46ea691aef02db2136b29d5a1a801689f46f2f6164b430e93",
+    "revision": 1,
+    "notes": 21,
+    "words": 24,
+    "pendingWords": 3
+  },
+  "pageErrors": [],
+  "notes": 21,
+  "words": 24,
+  "realSourceSessionWrites": 0
+}

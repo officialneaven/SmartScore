@@ -2,6 +2,33 @@
 window.ScoreNoteLyrics = (() => {
   const spoken = doc => (doc?.syllables || []).filter(w => w.kind !== 'PLACEHOLDER');
   const links = word => [...new Set(word.attachedNoteIds || [])];
+  const strictReason = 'Chế độ 1 từ–1 nốt: không tách, nhân, gộp hoặc xóa nốt riêng lẻ.';
+  function validateStrict(project) {
+    if (!['strict','words_draft'].includes(project?.project?.editorMode)) return;
+    const draft=project.project.editorMode==='words_draft';
+    const doc=project.lyricsDocument||{}, notes=project.notes||[], all=doc.syllables||[];
+    const byWord=new Map(all.map(w=>[w.id,w])), byNote=new Map(notes.map(n=>[n.id,n]));
+    const seen=new Set(), words=[];
+    const add=w=>{if(w&&!seen.has(w.id)){seen.add(w.id);if(w.kind!=='PLACEHOLDER')words.push(w)}};
+    for(const section of [...(doc.sections||[])].sort((a,b)=>(a.order||0)-(b.order||0)))
+      for(const pid of section.phraseIds||[])
+        for(const id of doc.phrases?.find(p=>p.id===pid)?.syllableIds||[])add(byWord.get(id));
+    all.forEach(add);
+    if(byWord.size!==all.length||byNote.size!==notes.length||(draft?notes.length>words.length:notes.length!==words.length))
+      throw new Error(strictReason+' Số lượng hoặc ID không hợp lệ.');
+    if(all.some(w=>w.kind==='PLACEHOLDER'&&w.attachedNoteIds?.length))throw new Error(strictReason);
+    const owners=new Set();let end=-Infinity;
+    for(const word of words){
+      if(draft&&!(word.attachedNoteIds||[]).length&&word.review?.status==='pending'&&word.review.reasons?.length)continue;
+      const ids=word.attachedNoteIds,n=Array.isArray(ids)&&ids.length===1?byNote.get(ids[0]):null;
+      if(!n||owners.has(n.id)||![n.startSample,n.endSample,n.midi].every(Number.isInteger)||n.midi<0||n.midi>127||n.endSample<=n.startSample||n.startSample<end)
+        throw new Error(strictReason+' Mỗi từ phải có một nốt, đúng thứ tự và không chồng thời gian.');
+      if(n.lyricSyllableId!=null&&n.lyricSyllableId!==word.id||n.lyricSyllableIds&&JSON.stringify(n.lyricSyllableIds)!==JSON.stringify([word.id]))
+        throw new Error(strictReason+' Liên kết lời không đồng nhất.');
+      owners.add(n.id);end=n.endSample;
+    }
+    if(owners.size!==notes.length)throw new Error(strictReason+' Có nốt không thuộc từ nào.');
+  }
   function options(project, noteId) {
     const notes = [...(project.notes || [])].sort((a,b) => a.startSample-b.startSample);
     const note = notes.find(n => n.id === noteId);
@@ -20,6 +47,8 @@ window.ScoreNoteLyrics = (() => {
     const view = options({...project, lyricsDocument:doc}, change.noteId);
     let word = spoken(doc).find(w => w.id === change.wordId), phrase = null, addedPhrase = false;
     const action = change.action;
+    if (['strict','words_draft'].includes(project.project?.editorMode) && action !== 'edit')
+      throw new Error('Chế độ 1 từ–1 nốt: chỉ sửa chữ đang gắn; không thêm, gỡ hoặc nối liên kết riêng lẻ.');
     if (['attach','extend','create'].includes(action) && view.linked.length >= 2)
       throw new Error('Nốt này đã có hai từ. Gỡ một liên kết trước khi gắn thêm.');
     if (action === 'attach') {
@@ -66,5 +95,5 @@ window.ScoreNoteLyrics = (() => {
     word.source = 'USER_EDIT';word.unassigned = !word.attachedNoteIds.length;
     return {doc,wordId:word.id,phraseId:phrase?.id,addedPhrase};
   }
-  return {options,edit};
+  return {options,edit,validateStrict,strictReason};
 })();

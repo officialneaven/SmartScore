@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from reonset import propose, propose_from_samples, select_notes, whisper_anchors
+from reonset import propose, propose_from_samples, select_notes, whisper_anchors, word_windows_from_ctc, word_windows_from_whisper, cross_check_word_windows, pitch_from_windows, estimate_f0
 from session_store import LocalSessionStore, SessionStoreError
 from session_portable import restore_version
 
@@ -192,6 +192,62 @@ class ReOnsetTest(unittest.TestCase):
         result=self.store.apply_command(self.sid,2,'later-midi-edit',{'type':'replace_project','payload':moved})['project']
         self.assertEqual(result['lyricsDocument']['syllables'][0]['vocalTiming'],anchor)
         self.assertNotEqual(result['notes'][0]['startSample'],anchor['onsetSample'])
+
+    def test_whisper_fallback_uses_source_samples_and_reports_missing_evidence(self):
+        windows = word_windows_from_whisper(self.project)
+        self.assertEqual([w['wordId'] for w in windows], ['w1', 'w2'])
+        self.assertEqual(windows[0]['startSample'], round(self.project['lyricTimingAnchors']['items'][0]['start'] * self.rate))
+        self.assertEqual(windows[1]['startSample'], round(self.project['lyricTimingAnchors']['items'][1]['start'] * self.rate))
+        self.assertEqual(cross_check_word_windows(self.project, windows), [])
+
+        pending_source = copy.deepcopy(self.project)
+        pending_source['lyricTimingAnchors']['items'] = []
+        pending_source['whisperTiming']['words'] = []
+        pending_windows = word_windows_from_whisper(pending_source)
+        self.assertTrue(all(w['startSample'] is None for w in pending_windows))
+        self.assertEqual(len(cross_check_word_windows(pending_source, pending_windows)), 2)
+
+    def test_pitch_from_windows_uses_f0_and_marks_missing_evidence_unresolved(self):
+        windows = word_windows_from_whisper(self.project)
+        pitches = pitch_from_windows(self.project, windows, self.samples, self.rate)
+        self.assertEqual(len(pitches), 2)
+        self.assertEqual(pitches[0]['status'], 'review')
+        self.assertIsNotNone(pitches[0]['midi'])
+        self.assertGreater(pitches[0]['midi'], 0)
+        self.assertEqual(pitches[0]['source'], 'whisper_evidence')
+        self.assertAlmostEqual(estimate_f0(self.samples, self.rate, 16000, 24000), 220.0, delta=5.0)
+
+        pending_source = copy.deepcopy(self.project)
+        pending_source['lyricTimingAnchors']['items'] = []
+        pending_source['whisperTiming']['words'] = []
+        pending_windows = word_windows_from_whisper(pending_source)
+        pending_pitches = pitch_from_windows(pending_source, pending_windows, self.samples, self.rate)
+        self.assertTrue(all(item['status'] == 'unresolved' for item in pending_pitches))
+
+    def test_ctc_missing_never_masquerades_whisper_as_forced_alignment(self):
+        windows=word_windows_from_ctc(self.project,self.samples)
+        self.assertEqual(len(cross_check_word_windows(self.project,windows)),2)
+        self.assertTrue(all(w['startSample'] is None for w in windows))
+
+    def test_pitch_windows_resample_source_clock_and_ignore_score_offset(self):
+        p=copy.deepcopy(self.project);p['source']['sampleRate']=48000
+        p['scoreAudioOffsetSamples']=12000
+        for anchor in p['lyricTimingAnchors']['items']:
+            anchor['audioStart']=anchor['start'];anchor['audioEnd']=anchor['end']
+        windows=word_windows_from_whisper(p)
+        self.assertEqual(windows[0]['startSample'],48000)
+        result=pitch_from_windows(p,windows,self.samples,self.rate)
+        self.assertEqual([item['midi'] for item in result],[57,57])
+        self.assertTrue(result[0]['pitchEvidence']['frames'])
+
+    def test_pitch_rejects_silence_noise_and_overlapping_windows(self):
+        windows=word_windows_from_whisper(self.project)
+        noise=np.random.default_rng(42).normal(0,.01,self.samples.shape)
+        for signal in (np.zeros_like(self.samples),noise):
+            self.assertTrue(all(p['status']=='unresolved' for p in pitch_from_windows(self.project,windows,signal,self.rate)))
+        windows[1]['startSample']=windows[0]['endSample']-1
+        self.assertEqual(len(cross_check_word_windows(self.project,windows)),2)
+        self.assertTrue(all(p['status']=='unresolved' for p in pitch_from_windows(self.project,windows,self.samples,self.rate)))
 
     def test_quiet_residual_is_not_promoted_by_local_window_normalization(self):
         p=copy.deepcopy(self.project);signal=self.samples.copy()

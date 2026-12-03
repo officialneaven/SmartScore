@@ -254,5 +254,5 @@
     return Object.fromEntries(Object.entries(LANES).map(([name, offset]) => [name, top + offset]));
   }
 
-  window.ScoreLayoutEngine = Object.freeze({ SYSTEM_TOP: 36, ROW_GAP: 14, LANES, headerLayout, groupMarkers, minimumWidth, fitMeasuresPerSystem, allocateMeasureSlots, measureIndexAtX, packRows, systemHeight, lanesForSystem, measureAnchors, laneY });
+  window.ScoreLayoutEngine = Object.freeze({ SYSTEM_TOP: 12, ROW_GAP: 14, LANES, headerLayout, groupMarkers, minimumWidth, fitMeasuresPerSystem, allocateMeasureSlots, measureIndexAtX, packRows, systemHeight, lanesForSystem, measureAnchors, laneY });
 })();

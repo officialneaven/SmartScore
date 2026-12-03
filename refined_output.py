@@ -193,7 +193,7 @@ def _latest_score_event_end(project: dict[str, Any]) -> int | None:
     for chord in metadata.get("chords") or ():
         if not isinstance(chord, dict):
             continue
-        anchor = note_by_id.get(str(chord.get("anchorNoteId") or ""))
+        anchor = None if (project.get("project") or {}).get("editorMode") in ("strict", "words_draft") else note_by_id.get(str(chord.get("anchorNoteId") or ""))
         sample = _integer(anchor.get("startSample")) if anchor else _integer(chord.get("startSample"), -1)
         if sample >= 0:
             events.append(max(sample + 1, _integer(chord.get("endSample"))))
@@ -255,7 +255,7 @@ def _event_flows(project: dict[str, Any]) -> dict[str, Any]:
     syllables = [{**item, "flowOrder": index} for index, item in enumerate(syllables)]
     note_by_id = {str(item.get("id")): item for item in notes if item.get("id")}
     chords.sort(key=lambda item: (
-        _integer(note_by_id.get(str(item.get("anchorNoteId")), {}).get("startSample", item.get("startSample"))),
+        _integer(item.get("startSample") if (project.get("project") or {}).get("editorMode") in ("strict", "words_draft") else note_by_id.get(str(item.get("anchorNoteId")), {}).get("startSample", item.get("startSample"))),
         str(item.get("id", "")),
     ))
     return {
@@ -368,7 +368,8 @@ def build_refined_output(project: dict[str, Any], previous: dict[str, Any] | Non
         snap_window = max(1, int(round(sample_rate * 60.0 / current_bar["bpm"] / 64.0)))
         previous_attack_nearby = note_index > 0 and abs(note_starts[note_index - 1] - start) <= snap_window
         next_attack_nearby = note_index + 1 < len(note_starts) and abs(note_starts[note_index + 1] - start) <= snap_window
-        if (first_bar + 1 < len(bars) and 0 < distance_to_barline <= snap_window
+        if ((project.get('project') or {}).get('editorMode') not in ('strict','words_draft')
+                and first_bar + 1 < len(bars) and 0 < distance_to_barline <= snap_window
                 and end > current_bar["endSample"]
                 and not previous_attack_nearby and not next_attack_nearby):
             # Snap an isolated, quantized boundary attack for engraving only.
@@ -458,7 +459,7 @@ def build_refined_output(project: dict[str, Any], previous: dict[str, Any] | Non
     chord_ids_by_bar: list[set[str]] = [set() for _ in bars]
     for chord in chords:
         chord_id = str(chord.get("id") or "")
-        anchor = note_by_id.get(str(chord.get("anchorNoteId") or ""))
+        anchor = None if (project.get("project") or {}).get("editorMode") in ("strict", "words_draft") else note_by_id.get(str(chord.get("anchorNoteId") or ""))
         sample = _integer(anchor.get("startSample")) if anchor else _integer(chord.get("startSample"), -1)
         if chord_id and bars and 0 <= sample < duration_samples:
             chord_bar = max(0, bisect_right(bar_starts, sample) - 1)

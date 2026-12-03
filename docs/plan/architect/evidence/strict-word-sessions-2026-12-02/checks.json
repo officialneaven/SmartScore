@@ -1,0 +1,17 @@
+{
+  "pythonTests": 60,
+  "jsTests": 28,
+  "lint": "pass",
+  "npmCi": "pass with existing cross-spawn advisory",
+  "browserGroups": 6,
+  "pcRatios": [
+    "16:9",
+    "16:10",
+    "16:11",
+    "11:10"
+  ],
+  "screenshotsInspected": true,
+  "realSnapshotsUnchanged": true,
+  "reviewer": "Codex self-check",
+  "goldSingingVerified": false
+}

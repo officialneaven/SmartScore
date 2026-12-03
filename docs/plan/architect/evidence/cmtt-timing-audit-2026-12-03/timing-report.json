@@ -1,0 +1,70 @@
+{
+  "sessionId": "1427f09f-c443-4e74-8d92-344ee8b7eecd",
+  "expectedRevision": 6,
+  "words": 366,
+  "corrected": [
+    {
+      "word": "Lần",
+      "wordId": "06b56642-9310-5f00-873d-c8703ee57e2d",
+      "before": {
+        "id": "c93ddd31-2ad3-52a8-bc53-43bebbe7c703",
+        "startSample": 306480,
+        "endSample": 311760,
+        "midi": 72,
+        "pitchCents": 0.85,
+        "confidence": 0.3759,
+        "source": "STEM_ANALYSIS",
+        "lyric": "Lần",
+        "lyricSyllableId": "06b56642-9310-5f00-873d-c8703ee57e2d",
+        "lyricSyllableIds": [
+          "06b56642-9310-5f00-873d-c8703ee57e2d"
+        ],
+        "needs_review": true
+      },
+      "after": {
+        "id": "c93ddd31-2ad3-52a8-bc53-43bebbe7c703",
+        "startSample": 1158480,
+        "endSample": 1171318,
+        "midi": 57,
+        "pitchCents": -0.21,
+        "confidence": 0.3759,
+        "source": "STEM_ANALYSIS",
+        "lyric": "Lần",
+        "lyricSyllableId": "06b56642-9310-5f00-873d-c8703ee57e2d",
+        "lyricSyllableIds": [
+          "06b56642-9310-5f00-873d-c8703ee57e2d"
+        ],
+        "needs_review": true
+      }
+    }
+  ],
+  "uncertain": [
+    {
+      "word": "ai….",
+      "wordId": "897c31fa-0159-59d1-9aea-499a7c0dd829",
+      "startSeconds": 70.60245833333333,
+      "endSeconds": 71.40247916666667,
+      "reason": "fragmented_ctc_anchor"
+    },
+    {
+      "word": "Lá",
+      "wordId": "28539fdb-4e7a-5716-bdfe-6e97f5bfa928",
+      "startSeconds": 109.44245833333333,
+      "endSeconds": 111.24245833333333,
+      "reason": "fragmented_ctc_anchor"
+    },
+    {
+      "word": "ai.................",
+      "wordId": "f0486dfc-f95b-5a8b-8a28-1d5518aae9c3",
+      "startSeconds": 241.58245833333334,
+      "endSeconds": 242.86245833333334,
+      "reason": "fragmented_ctc_anchor"
+    }
+  ],
+  "vocaliseReview": [
+    "hmm",
+    "hmm..hmm..hmm..hmm..",
+    "hmm..hmm..hmm..hmm.."
+  ],
+  "shortNotesUnder100ms": []
+}

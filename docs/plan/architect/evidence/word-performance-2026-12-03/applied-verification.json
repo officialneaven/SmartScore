@@ -1,0 +1,57 @@
+{
+  "sessions": [
+    {
+      "name": "Bông Hoa Mới Acapella",
+      "sessionId": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+      "revision": 654,
+      "wordsAndSlots": 559,
+      "notesWithPitch": 550,
+      "pending": 9,
+      "printTimingMatches": true,
+      "unchangedByQA": true
+    },
+    {
+      "name": "Cứ Mãi Thế Thôi FINAL",
+      "sessionId": "1427f09f-c443-4e74-8d92-344ee8b7eecd",
+      "revision": 2,
+      "wordsAndSlots": 366,
+      "notesWithPitch": 365,
+      "pending": 1,
+      "printTimingMatches": true,
+      "unchangedByQA": true
+    },
+    {
+      "name": "Bông Hoa Mới FINAL",
+      "sessionId": "64a3b6ed-a56a-4dcf-bcbc-6164b486fda0",
+      "revision": 2,
+      "wordsAndSlots": 550,
+      "notesWithPitch": 542,
+      "pending": 8,
+      "printTimingMatches": true,
+      "unchangedByQA": true
+    },
+    {
+      "name": "Chiều Buông FINAL",
+      "sessionId": "9c328c96-75bd-4fb7-b6a5-be51392887c9",
+      "revision": 7,
+      "wordsAndSlots": 270,
+      "notesWithPitch": 267,
+      "pending": 3,
+      "printTimingMatches": true,
+      "unchangedByQA": true
+    },
+    {
+      "name": "Tiến Lên Nào, Việt Nam FINAL",
+      "sessionId": "d310d2fe-6497-440e-a0fb-978172f09187",
+      "revision": 64,
+      "wordsAndSlots": 449,
+      "notesWithPitch": 443,
+      "pending": 6,
+      "printTimingMatches": true,
+      "unchangedByQA": true
+    }
+  ],
+  "skippedUnchanged": "c9b2cb49-2ed4-459c-a6a1-2a58cb68ed90",
+  "pageErrors": [],
+  "verificationSessionWrites": 0
+}

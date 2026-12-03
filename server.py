@@ -171,6 +171,10 @@ def separator_cmd() -> list[str] | None:
     no __main__.py (verified 2026-11-12: site-packages/audio_separator/
     has no __main__.py).
     """
+    # Invoke the installed console entry point in this Python environment.
+    # Windows launcher stubs can be broken even while the package is healthy.
+    if importlib.util.find_spec('audio_separator') is not None:
+        return [sys.executable, '-c', 'from audio_separator.utils.cli import main; main()']
     exe = shutil.which('audio-separator')
     if exe:
         return [exe]
@@ -251,7 +255,7 @@ def separate_vocals(inp: Path, job: Path) -> tuple[Path, dict]:
     ]
     p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60 * 30)
     if p.returncode != 0:
-        raise RuntimeError('BS-RoFormer separation failed: ' + p.stdout[-1800:])
+        raise RuntimeError(f'BS-RoFormer separation failed (exit {p.returncode}): ' + (p.stdout[-1800:] or 'Bộ tách vocal không khởi động được.'))
     candidates = list(out.glob('*.wav')) + list(out.glob('*.WAV'))
     vocal = [x for x in candidates if 'vocal' in x.name.lower()]
     if not vocal and candidates:
@@ -1567,6 +1571,49 @@ def propose_reonset(session_id: str, payload: dict = Body(...)):
     return _session_api(lambda: propose(session_store, session_id, payload))
 
 
+_automatic_jobs = None
+
+
+def automatic_jobs():
+    global _automatic_jobs
+    if _automatic_jobs is None:
+        from automatic_jobs import AutomaticJobs
+        _automatic_jobs=AutomaticJobs(session_store,WORK/'automatic-jobs')
+    return _automatic_jobs
+
+
+@app.post('/api/sessions/{session_id}/automatic')
+def start_automatic_transcription(session_id: str,payload: dict = Body(...)):
+    return _session_api(lambda: automatic_jobs().start(session_id,payload.get('mode','AUDIO')))
+
+
+@app.get('/api/sessions/{session_id}/automatic')
+def automatic_transcription_status(session_id: str):
+    return _session_api(lambda: {'job':automatic_jobs().latest(session_id)})
+
+
+@app.post('/api/lyrics/read')
+async def read_lyrics_upload(file: UploadFile = File(...)):
+    data=await file.read(10*1024*1024+1)
+    if len(data)>10*1024*1024:raise HTTPException(422,'File lời tối đa 10 MB.')
+    suffix=Path(file.filename or '').suffix.lower()
+    try:
+        if suffix=='.pdf':
+            import io
+            from pypdf import PdfReader
+            pdf=PdfReader(io.BytesIO(data))
+            if pdf.is_encrypted or len(pdf.pages)>100:raise ValueError('PDF cần không có mật khẩu và tối đa 100 trang.')
+            text='\n'.join(page.extract_text() or '' for page in pdf.pages)
+        elif suffix in ('.txt','.md'):
+            text=data.decode('utf-8-sig')
+        else:raise ValueError('Chọn file TXT, MD hoặc PDF có văn bản.')
+        if not text.strip():raise ValueError('Không đọc được lời. Với PDF scan, hãy dán lời dạng văn bản.')
+        if len(text)>50000:raise ValueError('Lời vượt giới hạn 50.000 ký tự.')
+        return {'text':text,'name':file.filename}
+    except (ValueError,UnicodeError) as error:raise HTTPException(422,str(error)) from error
+    except Exception as error:raise HTTPException(422,'Không đọc được file lời; hãy kiểm tra file hoặc dán lời trực tiếp.') from error
+
+
 @app.post('/api/sessions/{session_id}/inputs/{kind}')
 async def save_local_session_input(session_id: str, kind: str, file: UploadFile = File(...)):
     data = await file.read()
@@ -1604,6 +1651,7 @@ app.mount('/static/assets', StaticFiles(directory=ROOT / 'assets'), name='assets
 
 @app.on_event('startup')
 def migrate_legacy_session_folders():
+    automatic_jobs()
     result = session_store.migrate_legacy_folders()
     if result['moved'] or result['skipped']:
         print(f"Session folder migration: moved={result['moved']} skipped={result['skipped']}")

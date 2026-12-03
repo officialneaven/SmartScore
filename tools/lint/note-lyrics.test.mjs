@@ -5,9 +5,31 @@ import vm from 'node:vm';
 const scope={window:{},structuredClone};
 vm.runInNewContext(fs.readFileSync(new URL('../../assets/js/note-lyrics.js',import.meta.url),'utf8'),scope);
 const {edit,options}=scope.window.ScoreNoteLyrics;
+const {validateStrict}=scope.window.ScoreNoteLyrics;
 const plain=x=>JSON.parse(JSON.stringify(x));
 const token={id:'new',text:'thật',rawText:'thật',normalizedText:'thật',singingParts:['thật'],kind:'LEXICAL'};
+test('words draft preserves silent pending words and rejects orphan MIDI or unmarked gaps',()=>{
+ const p=fixture();p.project={editorMode:'words_draft'};p.notes=p.notes.filter(n=>['n0','n2'].includes(n.id));
+ p.lyricsDocument.syllables[1].review={status:'pending',reasons:['missing_pitch']};validateStrict(p);
+ const before=structuredClone(p);p.notes.push({id:'orphan',startSample:4000,endSample:4500,midi:60});assert.throws(()=>validateStrict(p));
+ p.notes=before.notes;p.lyricsDocument.syllables[1].review.reasons=[];assert.throws(()=>validateStrict(p));
+});
 function fixture(){return {source:{sampleRate:1000,sha256:'original'},notes:[0,1,2,3].map(i=>({id:'n'+i,startSample:i*1000,endSample:i*1000+900,midi:60,source:'STEM_ANALYSIS'})),lyricsDocument:{rawSource:'Em sẽ thôi',sections:[{id:'s',phraseIds:['p']}],phrases:[{id:'p',sectionId:'s',syllableIds:['a','b','c'],segments:['a','b','c'].map(id=>({type:'SYLLABLE',syllableId:id}))}],syllables:['Em','sẽ','thôi'].map((text,i)=>({id:['a','b','c'][i],phraseId:'p',sectionId:'s',text,rawText:text,attachedNoteIds:i===1?[]:['n'+i],targetSample:i*1000}))}}}
+
+test('strict lyric edits keep 1:1; separate attach/extend/create/detach reject without mutation',()=>{
+ const p=fixture();p.project={editorMode:'strict'};p.notes.pop();p.lyricsDocument.syllables[1].attachedNoteIds=['n1'];
+ validateStrict(p);const before=structuredClone(p);
+ for(const action of ['attach','extend','create','detach'])assert.throws(()=>edit(p,{action,noteId:'n1',wordId:'b',token}),/1 từ–1 nốt/);
+ assert.deepEqual(p,before);
+ p.lyricsDocument=edit(p,{action:'edit',noteId:'n1',wordId:'b',token}).doc;
+ validateStrict(p);assert.equal(p.lyricsDocument.syllables[1].id,'b');
+});
+test('strict validation rejects count, overlap and source order even with valid individual links',()=>{
+ const p=fixture();p.project={editorMode:'strict'};
+ assert.throws(()=>validateStrict(p));p.notes.pop();p.lyricsDocument.syllables[1].attachedNoteIds=['n1'];validateStrict(p);
+ p.notes[0].endSample=1001;assert.throws(()=>validateStrict(p));p.notes[0].endSample=900;
+ p.lyricsDocument.phrases[0].syllableIds=['b','a','c'];assert.throws(()=>validateStrict(p));
+});
 test('pending attachment preserves word identity, wording, order, source audio and MIDI',()=>{
  const p=fixture(),before=structuredClone(p),result=edit(p,{action:'attach',noteId:'n1',wordId:'b'});
  assert.deepEqual(p,before);assert.deepEqual(plain(result.doc.syllables[1].attachedNoteIds),['n1']);

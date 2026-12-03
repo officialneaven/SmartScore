@@ -1,0 +1,51 @@
+{
+  "realSessions": [
+    {
+      "name": "Bông Hoa Mới Acapella",
+      "wordsVisible": 559,
+      "notes": 304,
+      "waitingTiming": 229,
+      "unchanged": true
+    },
+    {
+      "name": "Chiều Buông FINAL",
+      "wordsVisible": 270,
+      "notes": 162,
+      "waitingTiming": 99,
+      "unchanged": true
+    },
+    {
+      "name": "Tiến Lên Nào, Việt Nam FINAL",
+      "wordsVisible": 449,
+      "notes": 243,
+      "waitingTiming": 189,
+      "unchanged": true
+    },
+    {
+      "name": "Bông Hoa Mới FINAL",
+      "wordsVisible": 550,
+      "notes": 279,
+      "waitingTiming": 240,
+      "unchanged": true
+    },
+    {
+      "name": "Cứ Mãi Thế Thôi FINAL",
+      "wordsVisible": 366,
+      "notes": 190,
+      "waitingTiming": 168,
+      "unchanged": true
+    }
+  ],
+  "pcRatios": [
+    "16:9",
+    "16:10",
+    "16:11",
+    "11:10"
+  ],
+  "fixture": "517d4e69-67d8-495f-800b-fb20b61eceb2",
+  "zeroFixture": "4984d990-5579-4c07-ae8f-8676f553f230",
+  "manualCorrectionReload": true,
+  "unknownNotPlacedAtZero": true,
+  "pageErrors": [],
+  "realSessionWrites": 0
+}

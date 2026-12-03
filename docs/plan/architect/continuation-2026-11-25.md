@@ -696,3 +696,247 @@ Main5174/8769 đãmở, môi trường model trỏ đường dẫn mới. Không
 **NEXT:** bước4 word-window→F0→note dựng lại batch/import, xử lý offset và
 melisma; legacy alignLyricsToNotes chưa thay toàn bộ. Chưa áp sửa lên bài
 thật hoặc claim đúng cao độ. Codex tựkiểm, không independentQA/G2/G3.
+
+
+#### Strict words / CTC prototype — 02-12-2026
+
+Input 5e6327f7 + P1–P3 worktree. [Plan/resume](../../../CodeGPT_plan/2026-11-30-strict-word-sessions.md).
+P4 guards FE/BE/PUT/generic updates, source-order bijection/no-overlap, explicit saved-version recovery, no legacy remap on strict load, chord timing independent. P3 source/decoded sample clock corrected, frame pitch evidence retained. CTC model provisioned local, exact custom-head/weight-norm loading, GPU smoke + full emissions. Prototype Viterbi consumes canonical transcript, no old note anchors. User confirmed 5→năm/6→sáu for matching only. Tiến proposal classifies two parenthesis tokens as non-spoken, preserves source IDs/text.
+
+60 Python + 28 JS + npm ci/lint; browser six groups/four PC ratios, zero errors. [Report](evidence/strict-word-sessions-2026-12-02/browser-report.json), [prototype](evidence/strict-word-sessions-2026-12-02/prototype-summary.json). Bông 312/559, Chiều 165/270, Tiến 258/449 unresolved. These are heuristic review flags, not measured singing errors. P5 NOT applied, no real session writes, Mùa skipped. Model CC-BY-NC for local evaluation, production choice/gold remain open. NEXT acoustic QC + CTC review UI + atomic apply/pilot/backup; no fake count-completion or final save.
+
+#### Automatic audio + lyrics draft — 02-12-2026
+
+User authorized complete upload-to-edit flow with uncertainty flags and no dropped words or guessed notes. [Plan and resume](../../../CodeGPT_plan/2026-12-02-automatic-audio-lyrics.md). Added Create/Prepare audio + authoritative lyrics preview (TXT/MD/text PDF), durable SQLite job and serialized subprocess worker, pinned local CTC then measured word-window F0, atomic revision/hash-checked publish, automatic editor opening. Reload observes current job; failure/restart supports retry. Publish fences stale workers; existing score cannot be overwritten. Fixed broken Windows separator launcher by calling the installed Python console entry point.
+
+`words_draft` retains every word and permits pending words without MIDI; assigned words remain one-to-one, source ordered, non-overlapping, no orphan notes. FE and BE guards cover save paths. Pending/review list opens a timing/pitch dialog; unknown fields stay blank, explicit human correction saves USER_EDIT. Audio plus MIDI plays together. Final rejects remaining pending. Legacy strict mode unchanged; no old-session proposals applied.
+
+71 Python + 29 JS + npm ci + ESLint + desktop TypeScript/Vite build pass. Actual vocal 17s upload through browser: 24 words retained, 8 measured notes / 16 pending. Actual mix 17s through BS-RoFormer: 24 words retained, 10 notes / 14 pending. UI zero-note case, manual resolve/save/reload, overlap rejection, error/retry and four PC ratios verified without page errors. [Evidence](evidence/automatic-audio-lyrics-2026-12-02/pending-result.json), [real vocal](evidence/automatic-audio-lyrics-2026-12-02/real-vocal-result.json), [real mix](evidence/automatic-audio-lyrics-2026-12-02/real-mix-result.json). Main app running 5174/8769; QA isolated at 5175/8768. Read-only check: original revisions remain 652/3/62; Mùa skipped.
+
+Scope complete: automatic draft workflow, not musical gold or independent QA. Pending proportion remains high; next acoustic QC must calibrate CTC vowel boundaries and pitch support against listened examples. No threshold lowering to fabricate completion. Model remains local CC-BY-NC evaluation; production model/license and full-song gold audit open. Retry currently reruns inference; no cross-job cache. Framework SHA256 8685883571e3225a3fdbb855fae385b04e6f3924d54340e2ba777b48bb62cc6a.
+
+#### User-authorized full rerun — 02-12-2026
+
+User requested all sessions/files rerun. [Plan/results](../../../CodeGPT_plan/2026-12-02-rerun-all-sessions.md). `tools/rerun_all_sessions.py` backed up all four original sessions as portable JSON + project snapshots before analysis. Manifest/resume and acoustic evidence: `local_data/batch-rerun-2026-12-02/`. PDF rendered/read; parser now treats wrapped bracketed production labels as metadata, preserving raw text. Explicit 5/6 pronunciation passed to CTC only; display unchanged.
+
+Completed old sessions: Bông Acapella v653, 304 notes / 559 words / 255 pending; Chiều v6, 162/270/108; Tiến v63, 243/449/206 (plus two preserved punctuation placeholders). Existing source, word IDs/text/order, chords/tags/tempo and placement retained, previous versions recoverable. Chiều initial batch v4; QA audition preference change v5 was restored in v6, no musical edit. Created Bông FINAL `64a3b6ed-a56a-4dcf-bcbc-6164b486fda0` v1, 279/550/271, and CMTT FINAL `1427f09f-c443-4e74-8d92-344ee8b7eecd` v1, 190/366/176. Both processed full FINAL mix through separation/CTC/F0; raw FINAL hashes unchanged. No automatic chords for new sessions. Mùa remains exactly unchanged v3: prior user skip, no authoritative lyrics.
+
+26 relevant Python tests pass; [read-back/browser verification](evidence/batch-rerun-2026-12-02/verification.json) covers five sessions: source audio decoded/played, pending dialog, no overlap/orphan, no page errors, no writes during final verification. [Manifest](evidence/batch-rerun-2026-12-02/manifest.json), screenshots in same folder. All remain reviewable drafts, not gold/final; 1016 words total remain pending rather than guessed MIDI. Batch complete; next task is acoustic QC/calibration when requested, not rerunning completed entries automatically.
+
+
+#### Lyrics visibility and pitch diagnostics — 02-12-2026
+
+User reported missing supplied lyrics and asked why pitch was unresolved.
+[Plan](../../../CodeGPT_plan/2026-12-02-visible-lyrics-diagnostics.md).
+Bông FINAL v1 retains 550 words; 271 pending = 240 timing-blocked before F0,
+22 without accepted periodic frames, 9 ambiguous dominant pitch. Do not call
+all pending words failed pitch measurements or blame echo without evidence.
+
+Added always-visible source-ordered phrase transcript independent of MIDI in
+words_draft. Bounded scroll preserves piano space; yellow review text separates
+timing and pitch reasons. Unknown timestamps no longer default to zero in the
+hidden word lane. Dialog preserves explicit human correction/save workflow.
+Entry: index.html, lyric-review.js, reference-layout.css; no acoustic/data rewrite.
+
+33 JS tests, npm ci, lint pass. [Browser evidence](evidence/visible-lyrics-2026-12-02/report.json):
+five real projects unchanged, all words/text/IDs in order, four PC ratios,
+zero notes still shows words, isolated manual correction/reload pass; zero JS
+errors. Screenshots inspected. npm audit reports pre-existing critical cross-spawn
+in toolchain; dependency remediation outside this change, no clean security claim.
+Codex self-check only. Next acoustic task remains better singing word boundaries
+and F0 evidence; UI fix does not resolve 1016 pending words. Mùa remains skipped.
+
+#### Word-owned RMVPE performance / 1 word = 1 slot — 03-12-2026
+
+Input 5e6327f7 + authorized uncommitted work. [Plan/results/resume](../../../CodeGPT_plan/2026-12-02-word-owned-performance.md).
+User reaffirmed 599 words = 599 note slots; supplied lyrics remain lexical SSOT.
+Restored old RMVPE pitch engine with pinned model/hash, source-clock whole-vocal
+contour and local cache; bounded acoustic word ownership replaces old MIDI timing
+as input. Weak CTC with measured nearby F0 yields yellow approximate draft;
+no usable evidence keeps visible pending slot, never fabricated MIDI.
+automatic_worker.py now routes uploads through this path. Measured word contour
+retained; one primary note per word. Original notes do not position lyrics.
+
+Added CHỜ NỐT lane, word/slot counters and pending [?] in printed draft; removed
+legacy barline timing snap for words_draft/strict paper projection. Explicit
+vocal-extra listen/accept/dismiss records human amendments, preserves original
+lyrics and source order; no automatic ad-lib text. Fixed UTF-8 mirror byte writes
+on Windows so accepted lyric edits export/import portable JSON without hash drift.
+Command validation keeps revisions, IDs, source clock, overlap and ordering guards.
+
+Backed up all five before writes in local_data/word-performance-2026-12-02/backups-before-apply;
+applied.json records result. Updated Bông Acapella v654: 550/559 pitched/slots,
+CMTT FINAL v2: 365/366, Bông FINAL v2: 542/550, Chiều v7: 267/270,
+Tiến v64: 443/449. Total 2194 slots, 2167 measured notes, 27 pending.
+IDs/text/order, source/chords/tags/tempo/placement preserved. Mùa unchanged/skip.
+Historical batch rerun_all_sessions.py must not overwrite this completed RMVPE run.
+
+34 JS tests + npm ci/lint; final 51 relevant Python tests pass, preceding automatic
+upload/CTC/ReOnset tests pass. Browser actual 17s vocal/24 words -> 21 notes/3 pending;
+no fresh MIX upload this round. Isolated explicit ad-lib, dismissal, save/reload,
+JSON roundtrip, 4 PC ratios and rendered PDF inspected. Final real-session read-only
+verification: slot bijection, non-overlap, printed timing equal to notes, audio play,
+no page errors, zero writes. [Five-session evidence](evidence/word-performance-2026-12-03/applied-verification.json),
+[browser](evidence/word-performance-2026-12-03/browser-report.json),
+[upload](evidence/word-performance-2026-12-03/real-vocal-result.json).
+
+Implementation/application complete, not musical accuracy certification or independent QA.
+Approximate notes remain yellow; vocal extras may be tails/echo, require listening.
+CTC evaluation-license and pre-existing cross-spawn advisory remain as previously recorded.
+Main 5174/8769 restarted on new backend. Framework SHA256 unchanged:
+8685883571e3225a3fdbb855fae385b04e6f3924d54340e2ba777b48bb62cc6a.
+
+#### CMTT misplaced Lần; reversible blank bars; preview = print — 03-12-2026
+
+[Plan/resume/results](../../../CodeGPT_plan/2026-12-03-cmtt-word-timing-audit.md).
+User reported missing Lần and strange sheet, then requested hiding (not deleting)
+blank bars and identical preview/print. Independent PDF comparison found all
+366 lexical words, no missing text. Lần existed at wrong time: CTC linked an intro
+consonant at 5.992s to its ending at 24.212s; RMVPE picked intro bleed at 6.385s.
+Added dominant local acoustic-core guard, preserving raw path evidence; broad or
+ambiguous lexical windows cannot claim unrelated F0. Sustained vowels/humming
+remain intact. Corrected only Lần to 24.135–24.402s/A3; next word đầu at 24.505s.
+Full backup before expectedRevision6 → revision7. Other note IDs/edits, lyrics,
+chords and source placement retained. Three weak fragmented windows (ai, Lá, ai)
+marked for review, not silently moved. Musical gold/listening not claimed.
+
+Paper toggle defaults to hiding truly empty bars; preference is local display only.
+Discontinuous layout ranges retain canonical bar numbers, audio clock and all
+events. Bars containing harmony, pending words, tempo/dynamics or overrides remain.
+Playback cursor hides during omitted bars; toggling restores them. Rest symbols
+when shown group continuous empty bars with clearer glyphs. Printing clones same
+SVG preview; verified exact page-layer geometry before/after print, both modes.
+
+35 Python + 35 JS, npm ci/lint pass; existing cross-spawn audit advisory remains.
+PDF pages rendered/viewed. CMTT 108 visible/130 source bars, 366 notes, 3 pages;
+Tiến 183/183 (harmony remains), 443 notes, 5 pages. Browser tests have 0 errors,
+0 session writes, reversible/reload checks and four PC ratios.
+[Timing audit](evidence/cmtt-timing-audit-2026-12-03/verification.json),
+[preview/print](evidence/cmtt-timing-audit-2026-12-03/hidden-bars-verification.json).
+No commit/push this task. Codex self-check only; model/evidence limits unchanged.
+
+Follow-up verification after user's concurrent edits: CMTT now v10/BPM80,
+366 notes, 80 visible/97 canonical bars, 3 pages; Tiến v82, 448 notes,
+187 bars (harmony retained), 6 pages. Kept these revisions untouched. Fixed
+fallback-font width caching via preload/loadingdone invalidation; print clones
+now freeze preview typography before removing IDs (lyrics previously shrank
+16.25px → 13px). View uses print note colors; Edit/Piano Roll retain review colors.
+Verified preview/print geometry plus computed lyric typography and actual PDF
+page counts, both hide/show modes; rendered and inspected all 3 + 6 pages.
+Embedded/standalone system ranges agree after fonts load. Main 5174/8769 reopened;
+final read-only checks have zero writes. Previous counts above are historical.
+
+
+#### Rerun all current eligible sessions — 03-12-2026
+
+[Plan/results](../../../CodeGPT_plan/2026-12-03-rerun-current-sessions.md).
+Fresh CTC local-core v2 for all five eligible sessions; verified RMVPE contour
+caches reused. Portable backups taken before writes. New merge preserves all
+USER_EDIT/MIDI_IMPORT/confirmed notes and resolves automatic/manual conflicts
+as pending words, never fabricated notes. Atomic expectedRevision and full
+snapshot/input guards; current user BPM/chords/tags/offset/layout retained.
+
+Applied Chiều v13 263/270 pitched/slots, Tiến v83 447/449, CMTT v11 363/366,
+Bông FINAL v3 539/550, Bông Acapella v655 546/559. Total 2194 words/slots,
+2158 notes, 36 pending; 344 manual notes retained exactly. Mùa v3 unchanged.
+CMTT Lần retained; three ambiguous ai/Lá/ai windows now pending, lyrics visible.
+
+23 Python tests pass (includes 7 imported/discovered duplicates). Read-back
+and browser verify all five sessions: words/IDs, one slot per word, no overlap,
+manual/metadata invariants, source audio playback and decoded waveform, canonical
+printed-fragment timing, no JS errors or QA writes. Screenshots inspected.
+[Evidence](evidence/rerun-current-2026-12-03/verification.json).
+No print code change or new PDF export this rerun; prior print parity checks
+remain historical. This is a measured draft, not musical accuracy certification.
+Backend 8769 restarted after connection-refused before initial apply; all five
+commands then succeeded. Full recoverable inputs/proposals/manifest under
+local_data/rerun-current-2026-12-03/. No commit/push in this task. Framework version
+unchanged: 8685883571e3225a3fdbb855fae385b04e6f3924d54340e2ba777b48bb62cc6a.
+
+
+#### Sheet metadata and visible PDF export — 03-12-2026
+
+[Plan/results](../../../CodeGPT_plan/2026-12-03-sheet-info-pdf.md).
+User lacked accessible author/BPM/sheet metadata editing and PDF action.
+Added sheet toolbar actions and native dialog (title, subtitle, composer,
+lyricist, BPM, meter, key), existing command queue/undo history and server save.
+Project title now wins over lyrics-document title without changing source words.
+Equal author names combine as Nhạc và lời; all header double-clicks open dialog.
+Failed saves keep inputs for retry; Cancel makes no write. PDF opens browser
+print/Save as PDF using current preview, same fonts and page layer geometry.
+
+QA caught stale initial tempo label/raw bpmAtSample despite new manual BPM;
+uses canonical scoreTempoSegments now. Future tempo marks retained/editable.
+Subtitle/credits typography and ink consistent on screen/print.
+35 JS tests, npm ci and lint pass. Existing dependency advisory unchanged.
+Disposable session tests cover save/reload, invalid BPM, 503/retry, unchanged
+notes/words/source, both author layouts, all four PC ratios. Actual 4-page PDF
+rendered and visually inspected, normalized page geometry/typography equal,
+zero JS errors, no real-session writes. Undo history uses existing pushCommand;
+no new UI undo check or independent QC claim this task.
+[Evidence](evidence/sheet-info-2026-12-03/verification.json).
+No server/model change, no commit/push. Framework SHA256 unchanged.
+
+
+Sheet heading follow-up: header no longer floats as a separate card. A4 first
+surface includes heading at actual paper width; print/preview retain same layers.
+Double-click title/subtitle/credits/initial BPM focuses the corresponding field;
+Enter supported. Fixed View-mode capture handler that blocked metadata dblclick.
+35 JS tests/lint/npm ci pass, fixture browser and all four rendered PDF pages
+inspected; zero real-session writes. [Evidence](evidence/sheet-heading-2026-12-03/verification.json).
+User side questions answered from code/current session: words-first worker has
+no chord inference integration (legacy SheetSage2 route exists), reruns preserve
+chords; CMTT project/analysis key=null and renderer falls back to no key signature.
+No key inferred or assigned and no chord inference executed in this UI task.
+
+
+Sheet margin follow-up: centered engraving instead of left-anchored scale;
+credits align with staff right edge. Shared screen/print margin tokens (24px
+horizontal,28px vertical); inter-page surfaces/gaps include page padding.
+Measured left/right staff margins92.129/92.130px; credits align within0.005px.
+35JS tests/npm ci/lint and disposable browser flow pass,4-pagePDF rendered/viewed,
+preview/print layers equal,0 real-session writes. [Evidence](evidence/sheet-margins-2026-12-03/verification.json).
+No model/session changes; framework version and existing advisory unchanged.
+
+
+#### Compact sheet heading and requested CMTT chords — 03-12-2026
+
+[Plan](../../../CodeGPT_plan/2026-12-03-cmtt-chords-header.md). Initial BPM now
+shares the author row and opens the BPM field on double-click/Enter. Matching
+author names remain one Nhạc và lời line. Empty subtitle no longer reserves
+a placeholder row; score system top inset reduced36→12. Later tempo changes
+remain in the staff; initial mark is not duplicated. Fixed load completion
+clearing header BPM. Preview/print use class-based tempo typography.
+35JS/lint and14Python chord/review tests pass; disposable4PC browser/PDF checks
+pass,4rendered pages inspected,0real-session writes in UI QA.
+
+CMTT recognition is running separately with source/hash/provenance safeguards;
+report and raw chunks in local_data/session-chords-2026-12-03/<sessionId>.
+Do not claim applied until applied.json and browser read-back exist.
+
+
+CMTT chord checkpoint completed: v12→v13,95named candidates+1initialblank,
+source/notes/words/metadata invariant checks pass. Recognition uses verified
+source-minus-cached-BS-RoFormer-vocal residual; model timestamps retained,
+review required, not listening-certified. Local CUDA runtime isolated after
+current .venv was found CPU-only; original .venv/Denoise untouched. Rawchunks
+and before-v12 recovery snapshot under local_data/session-chords-2026-12-03.
+Readable chord font and spacing from measure labels; duplicate footer author
+removed. Browser full audio load/reload0writes/errors;4-pagePDF inspected,
+96chord labels share exact preview/print positions. [Evidence](evidence/cmtt-chords-2026-12-03/verification.json).
+No auto-key/final/rerun/commit/push; on-demand operation for CMTT only.
+
+
+#### Hide wordless measures / simplify sheet toolbar — 03-12-2026
+
+[Plan](../../../CodeGPT_plan/2026-12-03-hide-wordless-bars.md). Filter renamed
+Ẩn ô lời trống and uses lyric coverage including linked note sustains and
+pending word positions. Chord-only/note-only measures no longer force visibility.
+Hidden-bar overlays are omitted rather than projected onto the next visible bar;
+underlying chord/note/word timestamps and real bar numbers stay intact.
+Removed bar-layout entry/status from toolbar; available in Inspector. Auto was
+a span status, not an action.35JS/npmci/lintpass. Read-only CMTT v13 80/98bars,
+363notes preserved; Tiến v83 156/187bars,447notes preserved. Toggle/reload,4PC,
+preview/print SVG+type parity pass;9PDF pages rendered/inspected,0writes/errors.
+[Evidence](evidence/hide-wordless-bars-2026-12-03/hidden-bars-verification.json).
+No session/model changes or commit/push. Framework SHA256 unchanged.

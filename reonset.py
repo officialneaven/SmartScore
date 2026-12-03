@@ -104,6 +104,161 @@ def whisper_anchors(project):
     return anchors
 
 
+def word_windows_from_whisper(project):
+    """Explicit fallback evidence, in SOURCE samples (never advertised as CTC)."""
+    rate = int(project['source']['sampleRate'])
+    words = [w for w in _lyrics_in_source_order(project) if w.get('kind') != 'PLACEHOLDER']
+    frames = whisper_word_frames(project)
+    windows = []
+    for word in words:
+        frame = frames.get(word['id'])
+        windows.append({
+            'wordId': word['id'],
+            'wordText': str(word.get('text') or ''),
+            'startSample': round(frame['start'] * rate) if frame is not None else None,
+            'endSample': round(frame['end'] * rate) if frame is not None else None,
+            'source': 'whisper_evidence',
+            'sampleRate': rate, 'sourceHash': project['source'].get('sha256'),
+            'timeDomain': 'source', 'algorithm': 'whisper-cross-check/v1',
+        })
+    return windows
+
+
+def word_windows_from_ctc(project, samples=None):
+    """Read verified CTC artifacts only. Provisioning the engine is still P0.
+
+    Missing/stale CTC must stay unresolved, not silently use Whisper under a CTC name.
+    ``samples`` is retained for call compatibility; it is not alignment evidence.
+    """
+    evidence = project.get('wordAlignment') or {}
+    source = project['source']
+    words = [w for w in _lyrics_in_source_order(project) if w.get('kind') != 'PLACEHOLDER']
+    signature = hashlib.sha256(json.dumps([(w['id'], w.get('text', '')) for w in words],
+                                        ensure_ascii=False).encode()).hexdigest()
+    valid = (evidence.get('source') == 'ctc' and bool(source.get('sha256'))
+             and evidence.get('sourceHash') == source['sha256']
+             and evidence.get('sampleRate') == source['sampleRate']
+             and evidence.get('lyricsDigest') == signature
+             and bool(evidence.get('algorithm')) and bool(evidence.get('modelRevision')))
+    rows = evidence.get('windows', []) if valid else []
+    ids = [row.get('wordId') for row in rows]
+    by_id = {row['wordId']: row for row in rows} if len(set(ids)) == len(ids) else {}
+    windows = []
+    for word in words:
+        row = by_id.get(word['id'], {})
+        windows.append({'wordId': word['id'], 'wordText': word.get('text', ''),
+                        'startSample': row.get('startSample'), 'endSample': row.get('endSample'),
+                        'source': 'ctc', 'timeDomain': 'source', 'sampleRate': source['sampleRate'],
+                        'sourceHash': source.get('sha256'), 'algorithm': evidence.get('algorithm'),
+                        'confidence': row.get('confidence'), 'status': row.get('status', 'unresolved'),
+                        'reasons': row.get('reasons', [])})
+    return windows
+
+
+def cross_check_word_windows(project, windows):
+    words = [w for w in _lyrics_in_source_order(project) if w.get('kind') != 'PLACEHOLDER']
+    known = {w['id'] for w in words}; invalid = set(); by_id = {}
+    limit = round(project['source']['sampleRate'] * project['source']['duration'])
+    for i, window in enumerate(windows):
+        start, end = window.get('startSample'), window.get('endSample')
+        wid = window.get('wordId')
+        if wid in by_id:
+            invalid.update((i, by_id[wid]))
+        by_id[wid] = i
+        if (wid not in known or type(start) is not int or type(end) is not int
+                or not 0 <= start < end <= limit
+                or window.get('sampleRate') != project['source']['sampleRate']
+                or window.get('sourceHash') != project['source'].get('sha256')
+                or window.get('timeDomain') != 'source'
+                or window.get('status') == 'unresolved'):
+            invalid.add(i)
+    prior = None
+    for word in words:
+        i = by_id.get(word['id'])
+        if i is None or i in invalid:
+            continue
+        if prior is not None and windows[i]['startSample'] < windows[prior]['endSample']:
+            invalid.update((prior, i))
+        prior = i
+    return ([windows[i] for i in sorted(invalid)] +
+            [{'wordId': w['id'], 'reason': 'missing_window'} for w in words if w['id'] not in by_id])
+
+
+def estimate_f0(samples, rate, start_sample, end_sample):
+    """Conservative frame-based fallback; use retained F0 evidence for singing QC."""
+    frames = pitch_frames(samples, rate, start_sample, end_sample)
+    return float(np.median([f['f0Hz'] for f in frames])) if frames else None
+
+
+def pitch_frames(samples, rate, start_sample, end_sample):
+    start = max(0, int(round(start_sample)))
+    end = min(len(samples), int(round(end_sample)))
+    segment = samples[start:end]
+    if not len(segment):
+        return []
+    if segment.ndim > 1:
+        segment = segment[:, int(np.argmax(np.mean(segment.astype(np.float64) ** 2, axis=0)))]
+    segment = np.asarray(segment, dtype=np.float64)
+    if len(segment) < round(rate * .04) or not np.isfinite(segment).all():
+        return []
+    size = min(len(segment), round(rate * .06)); hop = max(1, round(rate * .02))
+    low = max(2, int(rate / 1200)); high = min(int(rate / 55), size // 2)
+    frames = []
+    for pos in range(0, len(segment)-size+1, hop):
+        frame = segment[pos:pos+size]; frame = frame-frame.mean()
+        if np.sqrt(np.mean(frame**2)) < .003:
+            continue
+        fft_size = 1 << (size*2-1).bit_length()
+        spectrum = np.fft.rfft(frame, n=fft_size)
+        corr = np.fft.irfft(spectrum*spectrum.conj(), n=fft_size)[:high+1]
+        energy = np.concatenate(([0.], np.cumsum(frame**2)))
+        lags = np.arange(high+1)
+        corr /= np.sqrt(np.maximum(energy[size-lags]*(energy[size]-energy[lags]), 1e-20))
+        peaks = [lag for lag in range(low, high) if corr[lag] >= .65
+                 and corr[lag] > corr[lag-1] and corr[lag] >= corr[lag+1]]
+        if not peaks:
+            continue
+        best = max(corr[lag] for lag in peaks)
+        lag = next(lag for lag in peaks if corr[lag] >= best*.95)
+        frames.append({'audioSample': start+pos+size//2, 'f0Hz': round(rate/lag, 3),
+                       'confidence': round(float(corr[lag]), 4)})
+    return frames
+
+
+def pitch_from_windows(project, windows, samples, audio_rate):
+    rate = int(project['source']['sampleRate'])
+    pitches = []
+    invalid = {w['wordId'] for w in cross_check_word_windows(project, windows)}
+    for window in windows:
+        item = {'wordId': window['wordId'], 'midi': None, 'source': window['source']}
+        start = window['startSample']
+        end = window['endSample']
+        if window['wordId'] in invalid or end*audio_rate/rate > len(samples):
+            item['status'] = 'unresolved'
+            item['reason'] = 'Thiếu mốc window hợp lệ để đo F0 cho từ này.'
+            pitches.append(item)
+            continue
+        frames = pitch_frames(samples, audio_rate, round(start*audio_rate/rate), round(end*audio_rate/rate))
+        item['pitchEvidence'] = {'sampleRate': audio_rate, 'timeDomain': 'source', 'frames': frames}
+        if not frames:
+            item['status'] = 'unresolved'
+            item['reason'] = 'Không đo được F0 trong cửa sổ từ; không tạo nốt đoán.'
+            pitches.append(item)
+            continue
+        values = np.array([69 + 12 * math.log2(frame['f0Hz']/440) for frame in frames])
+        bins, counts = np.unique(np.rint(values).astype(int), return_counts=True)
+        dominant = int(bins[np.argmax(counts)])
+        support = int(counts.max())/len(frames)
+        if support < .5 or not 0 <= dominant <= 127:
+            item.update(status='unresolved', reason='Cao độ biến động/mơ hồ; cần rà contour trước khi chọn một nốt.')
+        else:
+            representative = float(np.median(values[np.rint(values) == dominant]))
+            item.update(status='review', midi=dominant, pitchCents=round((representative-dominant)*100, 2),
+                        f0_hz=round(440*2**((representative-69)/12), 2), support=round(support, 3))
+        pitches.append(item)
+    return pitches
+
+
 def attack_candidate(samples, rate, center, minimum, maximum):
     hop = max(1, round(rate * .005))
     begin = max(0, math.ceil(max(center - .45, minimum) * rate / hop) * hop)

@@ -1016,8 +1016,9 @@ body[data-session-screen="detail"] #projectPanelLyrics .lyrics-nav{max-height:no
         <button id="audioProjectToggle" type="button" aria-expanded="false" aria-controls="projectSidebar">Project</button>
         <button class="workspace-view-tab" id="mainTabNotation" type="button" role="tab" aria-selected="true" aria-controls="audioFlowPage">Notation</button>
         <button class="workspace-view-tab" id="mainTabTranscription" type="button" role="tab" aria-selected="false" aria-controls="notationWorkspace">Transcription</button>
-        <div class="workspace-score-modes" aria-label="Transcription mode"><button id="workspaceScoreView" type="button" aria-pressed="true">View</button><button id="workspaceScoreEdit" type="button" aria-pressed="false">Edit</button></div>
+        <div class="workspace-score-modes" aria-label="Transcription mode"><button id="workspaceScoreView" type="button" aria-pressed="true">View</button><button id="workspaceScoreEdit" type="button" aria-pressed="false">Edit</button><button id="scoreHideEmpty" type="button" aria-pressed="true" title="Ẩn ô không có lời hát, kể cả ô chỉ có hợp âm; giữ nguyên dữ liệu và timeline">Ẩn ô lời trống</button></div>
         <span class="workspace-view-meta" id="mainViewMeta">Audio-anchored · shared project</span>
+        <div class="sheet-actions" aria-label="Bản nhạc"><button id="sheetInfoBtn" type="button">Thông tin bản nhạc</button><button id="sheetPdfBtn" type="button" class="primary" title="Mở hộp thoại in; chọn Lưu dưới dạng PDF">Xuất PDF</button></div>
       </nav>
       <aside id="draftRecovery" class="draft-recovery" role="status" aria-live="polite" hidden></aside>
       <aside id="finalSaveIssue" class="draft-recovery" role="alert" hidden></aside>
@@ -1025,12 +1026,17 @@ body[data-session-screen="detail"] #projectPanelLyrics .lyrics-nav{max-height:no
         <header class="audio-flow-head"><div class="audio-flow-title"><strong>Notes &amp; lyrics</strong><span id="audioFlowMeta">Audio SSOT · same notes and words as Transcription</span></div><div class="audio-flow-tools"><button id="audioZoomOut" type="button" aria-label="Zoom out horizontally">−</button><span class="audio-flow-zoom" id="audioZoomLabel">72 px/s</span><button id="audioZoomIn" type="button" aria-label="Zoom in horizontally">＋</button><button id="audioZoomFit" type="button">Fit song</button><span class="audio-flow-review" id="audioFlowReview" role="status" hidden><span id="audioFlowReviewText"></span><button id="audioFlowReviewJump" type="button">Next flagged word</button></span><button id="audioFinalize" type="button" title="Lưu phiên bản cuối sau khi đã nghe và rà soát">Lưu bản cuối</button><button id="audioRetranscript" type="button" title="Save the current notes, words and chords, then rebuild the final score">Retranscript → Bản kí âm</button></div></header>
         <div class="audio-flow-lanes">
           <div class="audio-flow-lane"><div class="audio-flow-lane-scroll" data-flow-scroll="ruler"><div class="audio-flow-lane-content audio-flow-ruler" id="audioBarRuler" style="--lane-height:32px"><div class="audio-flow-lane-label"><i></i>Bars</div><div class="audio-flow-events" id="audioBarEvents"></div></div></div></div>
+          <div class="audio-flow-lane audio-pending-lane" id="audioPendingLane" hidden><div class="audio-flow-lane-scroll" data-flow-scroll="pending"><div class="audio-flow-lane-content" style="--lane-height:45px"><div class="audio-flow-lane-label">Chờ nốt</div><div class="audio-flow-events" id="audioPendingEvents"></div></div></div></div>
           <div class="audio-flow-lane audio-separate-lane" hidden><div class="audio-flow-lane-scroll" data-flow-scroll="notes"><div class="audio-flow-lane-content" id="audioNoteFlow" style="--lane-height:42px"><div class="audio-flow-lane-label"><i></i>Notes</div><div class="audio-flow-events" id="audioNoteEvents"></div></div></div></div>
           <div class="audio-flow-lane audio-separate-lane" hidden><div class="audio-flow-lane-scroll" data-flow-scroll="words"><div class="audio-flow-lane-content" id="audioWordFlow" style="--lane-height:42px"><div class="audio-flow-lane-label"><i></i>Words</div><div class="audio-flow-events" id="audioWordEvents"></div></div></div></div>
           <div class="audio-flow-lane"><div class="audio-flow-lane-scroll audio-roll-lane" id="audioRollScroll" data-flow-scroll="roll"><div class="audio-roll-content" id="audioRollContent"><div class="audio-flow-lane-label"><i></i>Piano roll</div><div id="audioPitchLabels"></div><div id="audioRollNotes"></div><div class="audio-flow-playhead" data-audio-playhead></div></div></div><div class="audio-roll-inspector"><strong id="audioSelectedNote">Select a note</strong><span id="audioSelectionHint">Select a note to see its words</span><select id="audioSelectedWord" aria-label="Words linked to selected note" hidden></select><button class="audio-note-kind" id="audioEditWord" type="button" disabled>Edit word</button><button class="audio-note-kind" id="audioSplitNote" type="button" title="Split the selected note; separate two words when they share this attack">Split</button><button class="audio-note-kind" id="audioDuplicateNote" type="button" title="Duplicate the selected note">Duplicate</button><button class="audio-note-kind" data-note-kind="auto" aria-pressed="true">Auto</button><button class="audio-note-kind" data-note-kind="eighth" aria-pressed="false" title="Engrave as an eighth note">♪ Eighth</button><button class="audio-note-kind" data-note-kind="black" aria-pressed="false" title="Engrave as a black quarter note">♩ Black</button><button class="audio-note-kind" data-note-kind="white" aria-pressed="false" title="Engrave as a white half note">𝅗𝅥 White</button><button class="audio-note-kind" data-note-kind="tie" aria-pressed="false" title="Tie only consecutive equal-pitch notes with a near-contiguous boundary">⌒ Tie</button></div></div>
           <div class="audio-flow-lane chord-lane"><div class="audio-flow-lane-scroll" data-flow-scroll="chords"><div class="audio-flow-lane-content" id="audioChordFlow" style="--lane-height:42px"><div class="audio-flow-lane-label"><i></i>Chords<button class="add-lane-chord" id="audioAddChord" type="button" title="Fill a chord loop from the cursor" aria-label="Fill chord loop">+</button></div><div class="audio-flow-events" id="audioChordEvents"></div></div></div></div>
           <div class="audio-flow-lane audio-wave-lane"><div class="audio-flow-lane-scroll" data-flow-scroll="wave"><div class="audio-flow-lane-content audio-wave-content" id="audioWaveContent" style="--lane-height:142px"><div class="audio-flow-lane-label"><i></i>Waveform</div><canvas id="audioFlowWave" tabindex="0" aria-keyshortcuts="Space" aria-label="Source audio waveform, aligned to notes and words"></canvas><div class="audio-flow-playhead" data-audio-playhead></div><span class="audio-flow-seek-hint">Click to seek · Space to play / pause · Ctrl + wheel to zoom</span></div></div></div>
         </div>
+        <section id="audioLyricsText" class="audio-lyrics-text" aria-labelledby="audioLyricsTitle" hidden>
+          <header><strong id="audioLyricsTitle">Lời bài hát</strong><span id="audioLyricsCounts"></span><span class="audio-lyrics-help">Theo thứ tự câu · bấm từ để nghe / rà</span><button id="audioVocalExtras" type="button" hidden></button></header>
+          <div id="audioLyricsPhrases" tabindex="0" role="region" aria-label="Toàn bộ lời theo thứ tự câu"></div>
+        </section>
         <details class="audio-unlinked-words" id="audioUnlinkedWords" hidden><summary id="audioUnlinkedSummary">Words awaiting a note</summary><div id="audioUnlinkedWordList"></div></details>
         <div class="audio-flow-status" id="audioFlowStatus">Same SSOT · edits autosave to this session</div>
       </section>
@@ -1043,7 +1049,7 @@ body[data-session-screen="detail"] #projectPanelLyrics .lyrics-nav{max-height:no
         <div class="session-load-bar load-shimmer"></div>
       </section>
       <article class="paper">
-        <header class="paper-head"><div><div class="title" id="songTitle" title="Double-click để sửa tiêu đề">Untitled score</div><div class="song-subtitle" id="songSubtitle" title="Double-click để sửa tiêu đề phụ"></div><div class="song-credits" id="songCredits" title="Double-click để sửa nhạc sĩ / người viết lời"></div><div class="subtitle" id="scoreMeta">BPM · time signature</div></div></header>
+        <header class="paper-head"><div><div class="title" id="songTitle" title="Double-click để sửa tiêu đề">Untitled score</div><div class="song-subtitle" id="songSubtitle" title="Double-click để sửa tiêu đề phụ"></div><div class="song-credits" id="songCredits" title="Double-click để sửa nhạc sĩ / người viết lời"></div><div class="subtitle sheet-tempo" id="scoreMeta">BPM · time signature</div></div></header>
         <div class="score-empty" id="empty"><div><div class="empty-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#303640" stroke-width="1.5"><path d="M9 5v11.4a3 3 0 1 1-1.5-2.6V7l9-2v9.4a3 3 0 1 1-1.5-2.6V5.4z"/></svg></div><b>Open a song to build the first draft</b><span>ScoreLocal analyzes the audio locally, creates Draft Revision #1, then keeps every note and lyric editable.</span></div></div>
         <svg id="scoreSvg" preserveAspectRatio="xMidYMin meet" xmlns="http://www.w3.org/2000/svg"></svg>
       </article>
@@ -1110,14 +1116,14 @@ body[data-session-screen="detail"] #projectPanelLyrics .lyrics-nav{max-height:no
   </div>
 </dialog>
 <div class="toast" id="toast"></div><audio id="audio" preload="metadata"></audio>
-<script src="static/assets/js/note-lyrics.js"></script><script src="static/assets/js/midi-monitor.js"></script><script src="static/assets/js/editor-context-menu.js"></script><script src="static/assets/js/reonset-panel.js"></script><script src="static/assets/js/audio-timing-ui.js"></script><script src="static/assets/js/project-drafts.js"></script><script src="static/assets/js/project-commands.js"></script><script src="static/assets/js/score-layout-engine.js?v=20261116-layout-anchor"></script><script>
+<script src="static/assets/js/sheet-info.js"></script><script src="static/assets/js/lyric-review.js"></script><script src="static/assets/js/note-lyrics.js"></script><script src="static/assets/js/midi-monitor.js"></script><script src="static/assets/js/editor-context-menu.js"></script><script src="static/assets/js/reonset-panel.js"></script><script src="static/assets/js/audio-timing-ui.js"></script><script src="static/assets/js/project-drafts.js"></script><script src="static/assets/js/project-commands.js"></script><script src="static/assets/js/score-layout-engine.js?v=20261116-layout-anchor"></script><script>
 (() => {
 'use strict';
 const apiPrefix=new URLSearchParams(location.search).get('api_prefix')||'';
 if(apiPrefix){const nativeFetch=window.fetch.bind(window);window.fetch=(input,init)=>{if(typeof input==='string'&&input.startsWith('/api/'))input=`${apiPrefix}${input}`;return nativeFetch(input,init)}}
 if(new URLSearchParams(location.search).get('embed')==='1')document.body.dataset.embed='true';
 const $=s=>document.querySelector(s), NS='http://www.w3.org/2000/svg';
-const state={project:null,activeSession:null,sessionSummaries:[],sessionLyricsSaveTimer:null,sessionLyricsSaveChain:Promise.resolve(),sessionLoadToken:0,sessionLoading:false,sessionLoadStages:{},rawLyricsDraft:null,audioBuffer:null,audioBlob:null,referenceMidiBlob:null,audioUrl:null,selectedId:null,selectedLyricId:null,previewMidi:null,previewOctave:4,history:[],future:[],loopNote:false,synthNodes:[],scheduler:null,lastScheduled:0,analysisAbort:false,processing:{status:'idle',progress:0,label:''},operationId:0,operationController:null,importMode:'AUDIO',importEngine:'AUTO',pendingManualBpm:null,pendingManualMeter:null,pendingManualKey:null,dragNote:null,page:0,pageSize:10,viewMode:'all',mainView:'notation',audioFlowZoom:144,audioRollScrollTop:0,editorMode:'view',autoShiftLyrics:localStorage.getItem('scorelocal.lyrics-shift-mode')!=='single',scoreScale:.9,zoom:1,crossModalData:null,crossModalKey:'',crossModalFilter:'all',crossModalFindingLimit:24,_crossModalTransform:null,_crossModalFrame:0,_totalPages:1,_page:0,_dragBefore:null,_prBlocks:[]};
+const state={project:null,activeSession:null,sessionSummaries:[],sessionLyricsSaveTimer:null,sessionLyricsSaveChain:Promise.resolve(),sessionLoadToken:0,sessionLoading:false,sessionLoadStages:{},rawLyricsDraft:null,audioBuffer:null,audioBlob:null,referenceMidiBlob:null,audioUrl:null,selectedId:null,selectedLyricId:null,previewMidi:null,previewOctave:4,history:[],future:[],loopNote:false,synthNodes:[],scheduler:null,lastScheduled:0,analysisAbort:false,processing:{status:'idle',progress:0,label:''},operationId:0,operationController:null,importMode:'AUDIO',importEngine:'AUTO',pendingManualBpm:null,pendingManualMeter:null,pendingManualKey:null,dragNote:null,page:0,pageSize:10,viewMode:'all',mainView:'notation',audioFlowZoom:144,audioRollScrollTop:0,editorMode:'view',autoShiftLyrics:localStorage.getItem('scorelocal.lyrics-shift-mode')!=='single',hideEmptyMeasures:localStorage.getItem('scorelocal.hide-empty-measures')!=='false',scoreScale:.9,zoom:1,crossModalData:null,crossModalKey:'',crossModalFilter:'all',crossModalFindingLimit:24,_crossModalTransform:null,_crossModalFrame:0,_totalPages:1,_page:0,_dragBefore:null,_prBlocks:[]};
 document.body.dataset.mainView=state.mainView;
 function commitExpectedArrangementBars(){
   const input=$('#expectedBarCountInput');if(!input||!state.project)return;
@@ -1150,15 +1156,22 @@ function fmtTime(s){if(!isFinite(s))return'00:00.000';const m=Math.floor(s/60),r
 function noteName(m){return midiNames[(m%12+12)%12]+(Math.floor(m/12)-1)}
 function scoreNum(varName,fallback){const v=getComputedStyle(document.documentElement).getPropertyValue(varName);const n=parseFloat(v);return Number.isFinite(n)?n:fallback}
 function scoreLayout(){const configured=scoreNum('--score-measures-per-system',4);return {w:scoreNum('--score-view-w',900),left:scoreNum('--score-staff-left',42),right:scoreNum('--score-staff-right',24),systemH:state._effectiveSystemH||scoreNum('--score-system-h',90),configuredMeasuresPerSystem:configured,mPerSystem:state._effectiveMeasuresPerSystem||configured}}
-function scoreSystemRanges(measureCount=buildMeasures(state.project).length){const ranges=state._scoreSystemRanges;if(Array.isArray(ranges)&&ranges.length&&ranges.at(-1).end===measureCount)return ranges;const per=Math.max(1,scoreLayout().mPerSystem),fallback=[];for(let start=0;start<measureCount;start+=per)fallback.push({start,end:Math.min(measureCount,start+per)});return fallback}
+function scoreSystemRanges(measureCount=buildMeasures(state.project).length){const ranges=state._scoreSystemRanges;if(Array.isArray(ranges)&&(state._scoreSystemMeasureCount===measureCount||ranges.at(-1)?.end===measureCount))return ranges;const per=Math.max(1,scoreLayout().mPerSystem),fallback=[];for(let start=0;start<measureCount;start+=per)fallback.push({start,end:Math.min(measureCount,start+per)});return fallback}
 function scoreSystemForMeasure(measureIndex,ranges=scoreSystemRanges()){if(!ranges.length||measureIndex<0)return 0;let low=0,high=ranges.length-1;while(low<high){const mid=(low+high)>>1;if(measureIndex<ranges[mid].end)high=mid;else low=mid+1}return low}
 function scoreSystemRange(systemIndex,ranges=scoreSystemRanges()){return ranges[systemIndex]||{start:0,end:0}}
+function scoreMeasureIsVisible(index){return scoreSystemRanges().some(range=>index>=range.start&&index<range.end)}
+function lyricCoverageIntervals(project){
+  const linked=new Set((project.lyricsDocument?.syllables||[]).filter(word=>String(word.text||'').trim()).flatMap(word=>word.attachedNoteIds||[]));
+  const intervals=(project.notes||[]).filter(note=>linked.has(note.id)||String(note.lyric||'').trim()).map(note=>{const start=refinedDisplaySampleForNote(note,project);return{start,end:start+Math.max(1,Number(note.endSample)-Number(note.startSample))}});
+  const markers=lyricMarkerEntries(project);for(const word of [...markers.placed,...markers.unplaced])if(String(word.text||'').trim())intervals.push({start:word.sample,end:word.sample+1});
+  return intervals;
+}
 function scoreSystemRangesSignature(ranges=scoreSystemRanges()){return ranges.map(range=>`${range.start}-${range.end}`).join(',')}
 function systemTopOffset(systemAbs,originAbs=0){const offsets=state._systemTopOffsets;if(offsets&&Number.isFinite(offsets[systemAbs])&&Number.isFinite(offsets[originAbs]))return offsets[systemAbs]-offsets[originAbs];return(systemAbs-originAbs)*(state._effectiveSystemH||scoreNum('--score-system-h',90))}
 function systemAtViewY(y,originAbs,endAbs){const localY=y-ScoreLayoutEngine.SYSTEM_TOP;for(let system=originAbs;system<endAbs;system++){if(localY>=systemTopOffset(system,originAbs)&&localY<systemTopOffset(system+1,originAbs))return system}return-1}
-const SCORE_CHORD_SCALE=.9;
+const SCORE_CHORD_SCALE=1.5;
 function scoreChordWidth(text){return Math.max(22,Math.min(102,([...String(text||'')].length*7.2+10)*SCORE_CHORD_SCALE))}
-function refinedDisplaySampleForChord(chord,project=state.project){const anchor=(project?.notes||[]).find(note=>note.id===chord?.anchorNoteId);return anchor?refinedDisplaySampleForNote(anchor,project):Number(chord?.startSample)||0}
+function refinedDisplaySampleForChord(chord,project=state.project){if(isStrictWords(project))return Number(chord?.startSample)||0;const anchor=(project?.notes||[]).find(note=>note.id===chord?.anchorNoteId);return anchor?refinedDisplaySampleForNote(anchor,project):Number(chord?.startSample)||0}
 function scoreMarkersByMeasure(project,measures){
   const byMeasure=measures.map(()=>[]),add=(sample,width,lane,extra={})=>{const mi=measureIndexAtSample(sample,measures);if(mi>=0)byMeasure[mi].push({sample,width,lane,...extra})};
   for(const note of project?.notes||[])add(refinedDisplaySampleForNote(note,project),14,'note',{note});
@@ -1194,21 +1207,31 @@ function scoreMeasureVoiceWeights(project,measures){
 }
 function buildScoreSystemRanges(project,measures,layout){
   if(!measures.length)return[];const configured=Math.max(2,Math.min(8,layout.configuredMeasuresPerSystem||4)),markersByMeasure=scoreMarkersByMeasure(project,measures),templates=scoreMeasureMinimums(project,measures,markersByMeasure,layout),widthPrefix=[0];for(const item of templates)widthPrefix.push(widthPrefix.at(-1)+item.minimumWidth);
+  const empty=measures.map((measure,index)=>!scoreMeasureHasNotes(project,measure)&&!(project.project?.chords||[]).some(chord=>!chord.isBlank&&String(chord.symbol||'').trim()&&Number(chord.startSample)<measure.endSample&&chordEventEndSample(chord,project)>measure.startSample)&&markersByMeasure[index].every(marker=>(marker.lane==='tempo'&&index===0)||(marker.lane==='chord'&&marker.chords.every(chord=>chord.isBlank||!String(chord.symbol||'').trim())))&&!Object.keys(measureLayoutOverride(project,measure,index)).length),protectedRestBreaks=new Set();
+  const lyricIntervals=lyricCoverageIntervals(project),hidden=measures.map(measure=>!lyricIntervals.some(interval=>interval.start<measure.endSample&&interval.end>measure.startSample));
+  for(let start=0;start<measures.length;){if(!empty[start]){start++;continue}let end=start+1;while(end<measures.length&&empty[end])end++;const available=layout.w-layout.left-layout.right-staffPrefixWidth(project,start===0?0:1);if(widthPrefix[end]-widthPrefix[start]<=available)for(let boundary=start+1;boundary<end;boundary++)protectedRestBreaks.add(boundary);start=end}
   // Choose all line breaks together. Greedy packing makes one line sparse and
   // the next crowded, especially at page ends. This objective prefers 3–4
   // measures per system, keeps every line within its real width, and only
   // permits a single-measure system when that bar alone is genuinely overfull.
   const best=Array(measures.length+1).fill(null);best[0]={cost:0,previous:-1,range:null};
   for(let start=0;start<measures.length;start++){
-    const prefix=staffPrefixWidth(project,start===0?0:1),available=Math.max(120,layout.w-layout.left-layout.right-prefix),prior=best[start];if(!prior)continue;
-    for(let count=1;count<=configured&&start+count<=measures.length;count++){
+    const firstShown=state.hideEmptyMeasures?hidden.findIndex(value=>!value):0,prefix=staffPrefixWidth(project,start===firstShown?0:1),available=Math.max(120,layout.w-layout.left-layout.right-prefix),prior=best[start];if(!prior)continue;
+    if(state.hideEmptyMeasures&&hidden[start]){if(!best[start+1]||prior.cost<best[start+1].cost)best[start+1]={cost:prior.cost,previous:start,range:null};continue}
+    // A vocal tacet can span more than the normal bars-per-line setting. Keep
+    // real bar indices/time; only pack consecutive empty bars into one rest.
+    let restEnd=start;while(restEnd<measures.length&&empty[restEnd])restEnd++;
+    const maxCount=state.hideEmptyMeasures?configured:Math.max(configured,restEnd-start);
+    for(let count=1;count<=maxCount&&start+count<=measures.length;count++){
+      if(state.hideEmptyMeasures&&hidden[start+count-1])break;
       const end=start+count,contentWidth=widthPrefix[end]-widthPrefix[start],overfull=contentWidth>available+.5;
       if(count>1&&overfull)break;
+      if(!state.hideEmptyMeasures&&protectedRestBreaks.has(end))continue;
       const fill=contentWidth/available,underfill=count===1&&!overfull?28:count===2?5:count===3?1:0,raggedness=Math.pow(Math.max(0,1-fill),2)*.7,overfullPenalty=overfull?2:0,cost=prior.cost+underfill+raggedness+overfullPenalty+.02;
       if(!best[end]||cost<best[end].cost)best[end]={cost,previous:start,range:{start,end,availableWidth:available,contentWidth,overfull}};
     }
   }
-  const ranges=[];for(let end=measures.length;end>0;){const step=best[end];if(!step?.range){const start=Math.max(0,end-1);ranges.unshift({start,end,availableWidth:layout.w-layout.left-layout.right,contentWidth:templates[start]?.minimumWidth||0,overfull:true});end=start;continue}ranges.unshift(step.range);end=step.previous}
+  const ranges=[];for(let end=measures.length;end>0;){const step=best[end];if(step&&step.range===null){end=step.previous;continue}if(!step?.range){const start=Math.max(0,end-1);ranges.unshift({start,end,availableWidth:layout.w-layout.left-layout.right,contentWidth:templates[start]?.minimumWidth||0,overfull:true});end=start;continue}ranges.unshift(step.range);end=step.previous}
   return ranges;
 }
 function layoutUnplacedLyrics(project,measures,w,left,right,mPerSystem){
@@ -1221,12 +1244,12 @@ function layoutUnplacedLyrics(project,measures,w,left,right,mPerSystem){
   return{positions,rowCounts,maxRows:Math.max(0,...rowCounts.values())};
 }
 function scoreA4PageMetrics(viewWidth){
-  const paper=document.querySelector('.paper'),svg=document.querySelector('#scoreSvg'),paperRect=paper?.getBoundingClientRect(),svgWidth=svg?.getBoundingClientRect().width||viewWidth,scale=svgWidth>0?svgWidth/viewWidth:1,style=paper?getComputedStyle(paper):null,paperWidth=paperRect?.width||scoreNum('--score-page-max',794),pageHeight=paperWidth*297/210,padTop=parseFloat(style?.paddingTop)||0,padBottom=parseFloat(style?.paddingBottom)||0,headHeight=paper?.querySelector('.paper-head')?.getBoundingClientRect().height||64,contentHeight=Math.max(0,pageHeight-padTop-padBottom),gap=18/Math.max(.01,scale);
+  const paper=document.querySelector('.paper'),svg=document.querySelector('#scoreSvg'),paperRect=paper?.getBoundingClientRect(),svgWidth=svg?.getBoundingClientRect().width||viewWidth,scale=svgWidth>0?svgWidth/viewWidth:1,style=paper?getComputedStyle(paper):null,paperWidth=paperRect?.width||scoreNum('--score-page-max',794),pageHeight=paperWidth*297/210,padTop=parseFloat(style?.paddingTop)||0,padBottom=parseFloat(style?.paddingBottom)||0,headHeight=paper?.querySelector('.paper-head')?.getBoundingClientRect().height||64,contentHeight=Math.max(0,pageHeight-padTop-padBottom),gap=(18+padTop+padBottom)/Math.max(.01,scale);
   return{firstBodyHeight:Math.max(viewWidth*.8,(contentHeight-headHeight)/Math.max(.01,scale)),bodyHeight:Math.max(viewWidth*.8,contentHeight/Math.max(.01,scale)),gap};
 }
 function buildVerticalLaneLayout(project,measures,mPerSystem,unplacedRows=new Map()){
   const ranges=scoreSystemRanges(measures.length),count=ranges.length,keyInfo=keySignatureInfo(project),e4=staffStepForMidi(64,keyInfo),systems=Array.from({length:count},()=>({topRel:Infinity,bottomRel:-Infinity,staffOffset:50,lyricOffset:132,dynamicsOffset:168}));
-  for(const note of project.notes||[]){const mi=measureIndexAtSample(note.startSample,measures);if(mi<0)continue;const si=scoreSystemForMeasure(mi,ranges),layout=systems[si];if(!layout)continue;const step=staffStepForMidi(note.midi,keyInfo),headY=48-(step-e4)*6,stemDown=step>=staffStepForMidi(71,keyInfo),glyph=durationGlyph(note,project),flagExtra=glyph.flags?14+Math.max(0,glyph.flags-1)*5:0,hasStem=glyph.type!=='whole',top=!hasStem||stemDown?headY-7:Math.min(headY-7,headY-34-flagExtra),bottom=hasStem&&stemDown?Math.max(headY+7,headY+37):headY+7;layout.topRel=Math.min(layout.topRel,top);layout.bottomRel=Math.max(layout.bottomRel,bottom)}
+  for(const note of project.notes||[]){const mi=measureIndexAtSample(refinedDisplaySampleForNote(note,project),measures);if(mi<0||!scoreMeasureIsVisible(mi))continue;const si=scoreSystemForMeasure(mi,ranges),layout=systems[si];if(!layout)continue;const step=staffStepForMidi(note.midi,keyInfo),headY=48-(step-e4)*6,stemDown=step>=staffStepForMidi(71,keyInfo),glyph=durationGlyph(note,project),flagExtra=glyph.flags?14+Math.max(0,glyph.flags-1)*5:0,hasStem=glyph.type!=='whole',top=!hasStem||stemDown?headY-7:Math.min(headY-7,headY-34-flagExtra),bottom=hasStem&&stemDown?Math.max(headY+7,headY+37):headY+7;layout.topRel=Math.min(layout.topRel,top);layout.bottomRel=Math.max(layout.bottomRel,bottom)}
   const minSystemHeight=scoreNum('--score-system-h',90),hasDynamics=(project.project?.dynamics||[]).length>0;
   for(let si=0;si<systems.length;si++){const item=systems[si];if(!Number.isFinite(item.topRel)){item.topRel=0;item.bottomRel=48}item.staffOffset=Math.max(50,42-item.topRel);item.lyricOffset=item.staffOffset+Math.max(68,item.bottomRel+14);const rows=Math.max(0,unplacedRows.get(si)||0),lastWordY=item.lyricOffset+18+Math.max(0,rows-1)*ScoreLayoutEngine.ROW_GAP;item.lastWordY=lastWordY;item.dynamicsOffset=Math.max(lastWordY+18,item.lyricOffset+30)}
   // Give each system only the vertical room its notes and lyric lane need. A
@@ -1304,7 +1327,9 @@ async function flushProjectAutosave(){
   try{while(state._autoSaveQueued){state._autoSaveQueued=false;const project=state.project;if(!project)continue;const sessionId=state.activeSession?.id||null,revision=project.revision||0,saved=await saveProject(project,sessionId);if(!saved)break;if(state.project===project&&(state.activeSession?.id||null)===sessionId&&(state.project.revision||0)===revision&&!state._autoSaveQueued){$('#saveStatus').dataset.state='saved';$('#saveStatus').textContent='Saved ✓'}}}
   finally{state._autoSaveRunning=false;if(state._autoSaveQueued)void flushProjectAutosave()}
 }
-function pushCommand(label,mutator){if(!state.project||state._finalizing)return;const before=deepCopy(state.project);mutator();state.project.revision=(state.project.revision||0)+1;state.project.lastCommand=label;state.history.push(before);if(state.history.length>100)state.history.shift();state.future=[];renderAll();markDirty()}
+function isStrictWords(project=state.project){return ['strict','words_draft'].includes(project?.project?.editorMode)}
+function blockStrictNoteAction(){if(!isStrictWords())return false;toast(window.ScoreNoteLyrics.strictReason);return true}
+function pushCommand(label,mutator){if(!state.project||state._finalizing)return;const before=deepCopy(state.project);try{mutator();if(isStrictWords(before)&&!isStrictWords())throw new Error('Dùng phục hồi phiên bản để rời chế độ 1 từ–1 nốt.');window.ScoreNoteLyrics.validateStrict(state.project)}catch(error){state.project=before;renderAll();toast(error.message);return false}state.project.revision=(state.project.revision||0)+1;state.project.lastCommand=label;state.history.push(before);if(state.history.length>100)state.history.shift();state.future=[];renderAll();markDirty();return true}
 function undo(){if(state._finalizing||!state.history.length||!state.project)return;state.future.push(deepCopy(state.project));state.project=state.history.pop();state.selectedId=null;renderAll();markDirty()}
 function redo(){if(state._finalizing||!state.future.length||!state.project)return;state.history.push(deepCopy(state.project));state.project=state.future.pop();state.selectedId=null;renderAll();markDirty()}
 
@@ -1444,11 +1469,13 @@ async function openSessionDetail(sessionId,{push=true}={}){
       const project=state.project,projectLyrics=typeof project.lyricsText==='string'?project.lyricsText:typeof project.lyricsDocument?.rawSource==='string'?project.lyricsDocument.rawSource:null,canonicalLyrics=projectLyrics!==null?projectLyrics:'';
       $('#lyricsInput').value=canonicalLyrics;project.lyricsText=canonicalLyrics;
         const documentNeedsParse=!!canonicalLyrics&&(!project.lyricsDocument||project.lyricsDocument.parserVersion!=='1.6'||project.lyricsDocument.rawSource!==canonicalLyrics);
+       if(!isStrictWords(project)){
        if(documentNeedsParse){mapLyrics(false,{preserveNotes:true});repairedProject=true}
       else if(project.lyricsDocument&&(project.lyricsDocument.alignmentVersion!==LYRIC_ALIGNMENT_VERSION||project.notes.some(n=>n.source==='LYRIC_COVERAGE_DRAFT'))){mapLyrics(false);repairedProject=true}
       if(project.lyricsDocument&&splitMergedLyricsTokens(project,project.lyricsDocument)){syncCanonicalLyricsFromDoc(project);syncSectionTimeline(project,project.lyricsDocument);repairedProject=true}
       if(project.lyricsDocument&&project.lyricsDocument.timelineVersion!==3){syncSectionTimeline(project,project.lyricsDocument);repairedProject=true}
         if(!documentNeedsParse&&project.lyricsDocument&&normalizeRepeatedWordDurations(project,project.lyricsDocument)){syncCanonicalLyricsFromDoc(project);repairedProject=true}
+       }
        if(repairedProject){project.revision=(Number(project.revision)||0)+1;project.lastCommand='Migrate refined lyrics flow from supplied source';project.updatedAt=new Date().toISOString()}
        $('#lyricsInput').value=state.rawLyricsDraft??canonicalLyrics;
     }
@@ -1858,6 +1885,7 @@ function addUniqueAnalysisEngineStage(project,stage){
   project.analysis.engine=[...new Set(parts)].join(' + ');
 }
 function applyWhisperLyricsToScore(r){
+  if(blockStrictNoteAction())return;
   const raw=String($('#lyricsInput').value??state.project.lyricsText??'');
   const doc=parseLyrics(raw),spoken=doc.syllables.filter(s=>s.kind!=='PLACEHOLDER'),audioTimed=whisperTimedWords(r),sampleRate=state.project.source.sampleRate||44100,audioOffset=scoreAudioOffsetSamples(state.project)/sampleRate;
   // Whisper reports absolute source-audio time; note samples use score time.
@@ -1991,7 +2019,7 @@ function splitMergedLyricsTokens(project,doc=project?.lyricsDocument){
   return changed;
 }
 const LYRIC_ALIGNMENT_VERSION=11;
-function ensureLyricsDocument(){if(!state.project)return null;const doc=state.project.lyricsDocument;if(!doc||doc.parserVersion!=='1.6'){const raw=state.project.lyricsText||doc?.rawSource||$('#lyricsInput').value||'';state.project.lyricsText=raw;$('#lyricsInput').value=raw;mapLyrics(false,{preserveNotes:true})}else if(doc.alignmentVersion!==LYRIC_ALIGNMENT_VERSION||state.project.notes.some(n=>n.source==='LYRIC_COVERAGE_DRAFT')){mapLyrics(false)}const current=state.project.lyricsDocument;if(current&&!state._migratingLyricsTokens&&(state._lyricsMigrationProject!==state.project||state._lyricsMigrationDoc!==current)){state._migratingLyricsTokens=true;try{if(splitMergedLyricsTokens(state.project,current)){syncCanonicalLyricsFromDoc(state.project);syncSectionTimeline(state.project,state.project.lyricsDocument);state.project.lyricsTokenMigrationVersion=1;markDirty()}state._lyricsMigrationProject=state.project;state._lyricsMigrationDoc=state.project.lyricsDocument}catch(error){state._lyricsMigrationProject=null;state._lyricsMigrationDoc=null;throw error}finally{state._migratingLyricsTokens=false}}const finalDoc=state.project.lyricsDocument;if(!finalDoc.plannedBars||finalDoc.timelineVersion!==3)syncSectionTimeline(state.project,finalDoc);return finalDoc}
+function ensureLyricsDocument(){if(!state.project)return null;if(isStrictWords())return state.project.lyricsDocument;const doc=state.project.lyricsDocument;if(!doc||doc.parserVersion!=='1.6'){const raw=state.project.lyricsText||doc?.rawSource||$('#lyricsInput').value||'';state.project.lyricsText=raw;$('#lyricsInput').value=raw;mapLyrics(false,{preserveNotes:true})}else if(doc.alignmentVersion!==LYRIC_ALIGNMENT_VERSION||state.project.notes.some(n=>n.source==='LYRIC_COVERAGE_DRAFT')){mapLyrics(false)}const current=state.project.lyricsDocument;if(current&&!state._migratingLyricsTokens&&(state._lyricsMigrationProject!==state.project||state._lyricsMigrationDoc!==current)){state._migratingLyricsTokens=true;try{if(splitMergedLyricsTokens(state.project,current)){syncCanonicalLyricsFromDoc(state.project);syncSectionTimeline(state.project,state.project.lyricsDocument);state.project.lyricsTokenMigrationVersion=1;markDirty()}state._lyricsMigrationProject=state.project;state._lyricsMigrationDoc=state.project.lyricsDocument}catch(error){state._lyricsMigrationProject=null;state._lyricsMigrationDoc=null;throw error}finally{state._migratingLyricsTokens=false}}const finalDoc=state.project.lyricsDocument;if(!finalDoc.plannedBars||finalDoc.timelineVersion!==3)syncSectionTimeline(state.project,finalDoc);return finalDoc}
 function getSyllable(id){if(!id)return null;const doc=ensureLyricsDocument();if(!doc)return null;const syllables=doc.syllables||[];let cache=state._syllableByIdCache;if(cache?.project!==state.project||cache.doc!==doc||cache.syllables!==syllables||cache.length!==syllables.length){const byId=new Map();for(const syllable of syllables)if(!byId.has(syllable.id))byId.set(syllable.id,syllable);cache={project:state.project,doc,syllables,length:syllables.length,byId};state._syllableByIdCache=cache}return cache.byId.get(id)||null}
 function lyricFlowWords(doc=state.project?.lyricsDocument){if(!doc)return[];const words=doc.syllables||[],byId=new Map(words.map(word=>[word.id,word])),ordered=[],seen=new Set(),add=word=>{if(word&&word.kind!=='PLACEHOLDER'&&!seen.has(word.id)){seen.add(word.id);ordered.push(word)}};for(const section of [...(doc.sections||[])].sort((a,b)=>(a.order||0)-(b.order||0)))for(const phraseId of section.phraseIds||[]){const phrase=doc.phrases?.find(item=>item.id===phraseId);for(const id of phrase?.syllableIds||[])add(byId.get(id))}for(const word of words)add(word);return ordered}
 function lyricSyllablesForNote(n){const ids=n?.lyricSyllableIds?.length?n.lyricSyllableIds:n?.lyricSyllableId?[n.lyricSyllableId]:[];return ids.map(getSyllable).filter(Boolean)}
@@ -2033,6 +2061,7 @@ function syncSectionTimeline(project,doc){
   doc.plannedBars=barCursor;doc.audioBars=measures.length;doc.timelineVersion=3;
 }
 function normalizeRepeatedWordDurations(project,doc){
+  if(isStrictWords(project))return false;
   if(!project?.notes?.length||!doc?.phrases?.length)return false;
   const notes=[...project.notes].sort((a,b)=>a.startSample-b.startSample),noteById=new Map(notes.map(note=>[note.id,note])),noteIndex=new Map(notes.map((note,index)=>[note.id,index])),sr=Number(project.source?.sampleRate)||44100;let changed=false;
   const expectedFrame=(run,index)=>index<run.length-1?[run[index].baseNote.id,run[index+1].baseNote.id]:[run[index].baseNote.id];
@@ -2092,6 +2121,7 @@ function syncCanonicalLyricsFromDoc(project=state.project,{normalizeDurations=tr
   syncInlineLyricChords(project,doc);
 }
 function syncInlineLyricChords(project,doc=project?.lyricsDocument){
+  if(isStrictWords(project))return;
   if(!project?.project||!doc)return;
   const chords=Array.isArray(project.project.chords)?project.project.chords:[],inline=chords.filter(chord=>chord.source==='LYRICS_INLINE'),phraseOrderById=new Map((doc.phrases||[]).map(phrase=>[phrase.id,phrase.order])),byMarker=new Map(inline.map(chord=>[chord.sourceRefKey||`${phraseOrderById.get(chord.lyricPhraseId)??chord.lyricPhraseOrder??-1}:${chord.lyricMarkerIndex}`,chord])),next=[],usedInline=new Set();let flowOrder=0;
   for(const phrase of doc.phrases||[]){
@@ -2148,6 +2178,7 @@ function removeSyntheticLyricCoverageNotes(project,doc){
   return true;
 }
 function repairLyricCoverage(project,doc){
+  if(project?.project?.editorMode==='strict')return;
   const spoken=lyricFlowWords(doc),sr=project.source.sampleRate||44100,audioEnd=Math.max(0,Math.round(scoreTimelineDuration(project)*sr));
   project.lyricWarnings=(project.lyricWarnings||[]).filter(w=>!String(w).startsWith('Unmatched vocal note at ')&&!String(w).startsWith('Coverage repair linked ')&&!String(w).startsWith('Note-to-word overflow:'));
   project.unassignedSyllables=[];
@@ -2177,6 +2208,7 @@ function repairLyricCoverage(project,doc){
   return{generated,overflowFrames:0,unassigned:spoken.filter(s=>!s.attachedNoteIds?.length).length,unowned:notes.filter((_,i)=>!owners[i]?.length).length};
 }
 function alignLyricsToNotes(project,doc,anchors=new Map(),{allowNoteSplits=true}={}){
+  if(isStrictWords(project))return;
   const spoken=lyricFlowWords(doc),notes=[...project.notes].sort((a,b)=>a.startSample-b.startSample),sr=project.source.sampleRate||44100;
   project.lyricWarnings=[];project.unassignedSyllables=[];
   for(const n of notes){n.lyric='';n.lyricSyllableId=null;n.lyricSyllableIds=[]}
@@ -2270,6 +2302,7 @@ function retainMatchedLyricIds(doc,previous){
   return pairs
 }
 function mapLyrics(commit=true,options={}){
+  if(isStrictWords()){if(commit)toast('Chế độ 1 từ–1 nốt: sửa từng từ trong Sửa lời; không ghép lại lời theo nốt.');return}
   if(!state.project)return;const text=$('#lyricsInput').value;
   const apply=()=>{
     const p=state.project,previous=p.lyricsDocument?deepCopy(p.lyricsDocument):null,legacyWords=(p.syllables||[]).filter(s=>s&&s.text).map(s=>({...s,attachedNoteIds:[...(s.note_ids||[])],targetSample:Number.isFinite(Number(s.frame_start_sample))?Number(s.frame_start_sample):undefined})),oldSpoken=(legacyWords.length?legacyWords:lyricFlowWords(previous)).filter(s=>s.kind!=='PLACEHOLDER'),doc=parseLyrics(text),sameLyrics=p.lyricTimingAnchors?.signature===lyricsSignature(doc),matchedPairs=retainMatchedLyricIds(doc,oldSpoken);if(!options.preserveNotes)removeSyntheticLyricCoverageNotes(p,previous);let anchors=sameLyrics?new Map((p.lyricTimingAnchors?.items||[]).map(a=>[a.lyricIndex,{start:a.start,end:a.end,similarity:a.similarity}])):new Map(),anchorSource=sameLyrics?'whisper':'sequential';
@@ -2397,7 +2430,7 @@ function moveChordFlowToSample(chord,targetSample,project=state.project){
 function chordAnchorNote(chord,project=state.project){return project?.notes?.find(note=>note.id===chord?.anchorNoteId)||nearestChordNote(project,Number(chord?.startSample)||0)}
 function chordBarBeat(sample,project=state.project,measures=buildMeasures(project)){const index=measureIndexAtSample(Number(sample)||0,measures),measure=measures[index];if(!measure)return{bar:1,beat:1,measureIndex:-1};return{bar:index+1,beat:1+beatsSinceMeasureStart(project,measure,Math.max(measure.startSample,Math.min(measure.endSample-1,Number(sample)||0))),measureIndex:index}}
 function chordSampleAtBarBeat(bar,beat,project=state.project,measures=buildMeasures(project)){const index=Math.max(0,Math.min(measures.length-1,Math.round(Number(bar)-1))),measure=measures[index];if(!measure)return 0;const beats=beatsPerMeasure(project?.analysis?.meter||project?.project?.meter||'4/4'),sr=project.source.sampleRate||44100;let remaining=Math.max(0,Math.min(beats-1e-5,(Number(beat)||1)-1)),cursor=measure.startSample,guard=0;while(cursor<measure.endSample&&remaining>1e-8&&guard++<32){const bpmNow=bpmAtSample(project,cursor),tempo=(project.project?.tempoMap||[]).slice().sort((a,b)=>a.startSample-b.startSample),next=tempo.find(item=>item.startSample>cursor&&item.startSample<measure.endSample),segmentEnd=next?.startSample??measure.endSample,beatSamples=sr*60/bpmNow,available=Math.max(0,segmentEnd-cursor)/beatSamples;if(remaining<=available){cursor+=remaining*beatSamples;remaining=0;break}remaining-=available;cursor=segmentEnd}return Math.max(measure.startSample,Math.min(measure.endSample-1,Math.round(cursor)))}
-function syncChordAnchorSamples(project=state.project){for(const chord of project?.project?.chords||[]){if(!chord.anchorNoteId)continue;const note=project.notes?.find(item=>item.id===chord.anchorNoteId);if(note&&(chord.source==='LYRICS_INLINE'||chord.manualPosition))chord.startSample=note.startSample}}
+function syncChordAnchorSamples(project=state.project){if(isStrictWords(project))return;for(const chord of project?.project?.chords||[]){if(!chord.anchorNoteId)continue;const note=project.notes?.find(item=>item.id===chord.anchorNoteId);if(note&&(chord.source==='LYRICS_INLINE'||chord.manualPosition))chord.startSample=note.startSample}}
 function chordAnchorLabel(chord,project=state.project){const note=chordAnchorNote(chord,project);if(!note)return'—';const words=lyricForNote(note),pitch=pitchSpelling(Number(note.midi)||60),name=`${pitch.letter}${pitch.accidental}${pitch.octave}`;return`${words||'note'} · ${name}`}
 function chordDurationBeats(chord,next,project=state.project){const endSample=next?.startSample??Math.round(scoreTimelineDuration(project)*(project.source.sampleRate||44100));if(!(endSample>chord.startSample))return null;const sr=project.source.sampleRate||44100,map=(project.project?.tempoMap||[]).slice().sort((a,b)=>a.startSample-b.startSample);let cursor=Number(chord.startSample)||0,total=0;while(cursor<endSample){const bpmNow=bpmAtSample(project,cursor),tempo=map.find(item=>item.startSample>cursor&&item.startSample<endSample),end=tempo?.startSample??endSample;total+=(end-cursor)/sr/(60/bpmNow);cursor=end}return total}
 function openChordEditor(chord,x,y){
@@ -2437,7 +2470,7 @@ function timelineShiftSeconds(p=state.project){return timelineShiftSamples(p)/(p
 function timelineTimeAtScoreSample(sample,p=state.project){return (Math.max(0,Number(sample)||0)+scoreAudioOffsetSamples(p)+timelineShiftSamples(p))/(p?.source?.sampleRate||44100)}
 function audioFlowXForTime(time,p=state.project){return AUDIO_FLOW_GUTTER+(Math.max(0,Number(time)||0)+timelineShiftSeconds(p))*(state.audioFlowZoom||48)}
 function audioFlowXForSample(sample,p=state.project){return AUDIO_FLOW_GUTTER+timelineTimeAtScoreSample(sample,p)*(state.audioFlowZoom||48)}
-function updateAudioFlowSelection(){const p=state.project,selected=state.selectedId;document.querySelectorAll('.audio-flow-chip[data-flow-note-id],.audio-roll-note').forEach(el=>{const active=el.dataset.flowNoteId===selected||state._selectedNoteIds?.has(el.dataset.flowNoteId)||(state._audioFlowWordsByNote?.get(el.dataset.flowNoteId)||[]).some(word=>word.id===state.selectedLyricId);el.classList.toggle('selected',active);el.setAttribute('aria-pressed',String(active))});document.querySelectorAll('.audio-flow-chip[data-flow-word-id]').forEach(el=>el.classList.toggle('selected',el.dataset.flowWordId===state.selectedLyricId));document.querySelectorAll('.audio-flow-chip[data-flow-chord-id]').forEach(el=>el.classList.toggle('selected',el.dataset.flowChordId===state.selectedChordId));const note=selected?noteById(selected,p):null,label=$('#audioSelectedNote');if(label)label.textContent=note?`${noteName(note.midi)} · ${audioTimeAtScoreSample(note.startSample,p).toFixed(2)}s`:'Chọn nốt';const overrides=p?.project?.notationOverrides?.durationByNoteId||{},value=selected?(overrides[selected]||'auto'):'auto';document.querySelectorAll('[data-note-kind]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.noteKind===value)));const tieButton=document.querySelector('[data-note-kind="tie"]');if(tieButton)tieButton.setAttribute('aria-pressed',String((p?.project?.notationOverrides?.tiePairs||[]).some(pair=>pair.fromNoteId===selected)));updateAudioWordInspector();renderTimingGuide()}
+function updateAudioFlowSelection(){const p=state.project,selected=state.selectedId;document.querySelectorAll('.audio-flow-chip[data-flow-note-id],.audio-roll-note').forEach(el=>{const active=el.dataset.flowNoteId===selected||state._selectedNoteIds?.has(el.dataset.flowNoteId)||(state._audioFlowWordsByNote?.get(el.dataset.flowNoteId)||[]).some(word=>word.id===state.selectedLyricId);el.classList.toggle('selected',active);el.setAttribute('aria-pressed',String(active))});document.querySelectorAll('.audio-flow-chip[data-flow-word-id],.audio-lyrics-word,.audio-pending-note').forEach(el=>{const active=el.dataset.flowWordId===state.selectedLyricId;el.classList.toggle('selected',active);el.setAttribute('aria-pressed',String(active))});document.querySelectorAll('.audio-flow-chip[data-flow-chord-id]').forEach(el=>el.classList.toggle('selected',el.dataset.flowChordId===state.selectedChordId));const note=selected?noteById(selected,p):null,label=$('#audioSelectedNote');if(label)label.textContent=note?`${noteName(note.midi)} · ${audioTimeAtScoreSample(note.startSample,p).toFixed(2)}s`:'Chọn nốt';const overrides=p?.project?.notationOverrides?.durationByNoteId||{},value=selected?(overrides[selected]||'auto'):'auto';document.querySelectorAll('[data-note-kind]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.noteKind===value)));const tieButton=document.querySelector('[data-note-kind="tie"]');if(tieButton)tieButton.setAttribute('aria-pressed',String((p?.project?.notationOverrides?.tiePairs||[]).some(pair=>pair.fromNoteId===selected)));updateAudioWordInspector();renderTimingGuide()}
 function updateAudioWordInspector(){
  const picker=$('#audioSelectedWord'),edit=$('#audioEditWord'),hint=$('#audioSelectionHint');
  if(!picker||!edit)return;
@@ -2465,6 +2498,7 @@ function openNoteLyricsEditor(noteId){
  dialog.querySelector('h3').textContent=`Lời cho nốt ${noteName(view.note.midi)}`;
  dialog.querySelector('.note-lyrics-context').textContent=`${audioTimeAtScoreSample(view.note.startSample).toFixed(3)} s · ${view.linked.length?view.linked.map(w=>w.text).join(' · '):'Chưa gắn lời'} · ${view.pending.length} từ đang chờ`;
  const choices=[['edit','Sửa từ đang gắn',view.linked.length],['attach','Gắn từ đang chờ',view.pending.length&&view.linked.length<2],['extend','Nối cùng từ của nốt liền kề',view.continuation.length&&view.linked.length<2],['create','Thêm một từ mới',view.linked.length<2],['detach','Gỡ liên kết khỏi nốt này',view.linked.length]];
+ if(isStrictWords())for(const choice of choices)if(choice[0]!=='edit'){choice[1]+=' · khóa 1 từ–1 nốt';choice[2]=false}
  for(const [value,label,enabled] of choices){const option=new Option(label,value);option.disabled=!enabled;mode.add(option)}
  mode.value=choices.find(c=>c[2])?.[0]||'create';
  const refresh=()=>{
@@ -2534,12 +2568,47 @@ function packAudioChips(host){
   }
   host.closest('.audio-flow-lane-content').style.height=`${16+Math.max(1,rowEnds.length)*31}px`;
 }
+function renderDraftLyrics(project,words){
+ const panel=$('#audioLyricsText'),host=$('#audioLyricsPhrases');
+ panel.hidden=project.project?.editorMode!=='words_draft';
+ const pendingLane=$('#audioPendingLane'),pendingHost=$('#audioPendingEvents');pendingHost.replaceChildren();pendingLane.hidden=true;$('#audioFlowPage').dataset.pendingSlots='false';if(panel.hidden)return;
+ const slots=window.ScoreLyricReview.slots(words,project.notes||[]);state._wordNoteSlots=slots;
+ for(const slot of slots.filter(s=>s.status==='pending'&&s.startSample!=null)){
+  const word=words.find(w=>w.id===slot.wordId),button=document.createElement('button');button.type='button';button.className='audio-flow-chip audio-pending-note';button.dataset.flowWordId=word.id;button.dataset.noteSlot='pending';
+  button.style.left=`${audioFlowXForSample(slot.startSample,project)}px`;button.style.width=`${Math.max(5,(slot.durationSamples||0)/(project.source.sampleRate||44100)*(state.audioFlowZoom||48))}px`;
+  button.textContent=word.text+' · ?';button.title=`${word.text} · Nốt chờ cao độ / mốc hát · không phát MIDI`;button.setAttribute('aria-label',button.title);
+  button.onclick=()=>{state.selectedLyricId=word.id;state.selectedId=null;updateAudioFlowSelection();openDraftWordReview(word)};pendingHost.appendChild(button);
+ }
+ pendingLane.hidden=!pendingHost.childElementCount;$('#audioFlowPage').dataset.pendingSlots=String(!pendingLane.hidden);
+ pendingHost.parentElement.style.width=`${audioFlowContentWidth(project)}px`;
+
+ const top=host.scrollTop,counts={timing:0,pitch:0,review:0,ready:0};host.replaceChildren();
+ const sections=new Map((project.lyricsDocument.sections||[]).map(section=>[section.id,section.name]));
+ let phraseId=null,sectionId=null,line;
+ for(const word of words){
+  if(!line||phraseId!==word.phraseId||sectionId!==word.sectionId){
+   const row=document.createElement('p');row.className='audio-lyrics-phrase';row.dataset.phraseId=word.phraseId||'';
+   const label=document.createElement('span');label.className='audio-lyrics-section';
+   label.textContent=sectionId!==word.sectionId?(sections.get(word.sectionId)||'Lời bài hát'):'';label.title=label.textContent;
+   line=document.createElement('span');line.className='audio-lyrics-phrase-words';row.append(label,line);host.appendChild(row);
+   phraseId=word.phraseId;sectionId=word.sectionId;
+  }
+  const evidence=window.ScoreLyricReview.describe(word),button=document.createElement('button');counts[evidence.kind]++;
+  button.type='button';button.className='audio-lyrics-word';button.dataset.flowWordId=word.id;button.dataset.kind=evidence.kind;
+  button.textContent=word.text||'…';button.title=evidence.label+' · '+evidence.detail;button.setAttribute('aria-label',(word.text||'…')+' · '+evidence.label);button.setAttribute('aria-pressed','false');
+  button.onclick=()=>{state.selectedLyricId=word.id;state.selectedId=word.attachedNoteIds?.[0]||null;updateAudioFlowSelection();openDraftWordReview(word)};
+  line.appendChild(button);
+ }
+ $('#audioLyricsCounts').textContent=`Đủ ${words.length} từ · ${counts.timing} chờ mốc hát · ${counts.pitch} chờ cao độ · ${counts.review} nốt cần rà`;
+ const extras=(project.vocalExtras||[]).filter(e=>e.status==='needs_review'),extraButton=$('#audioVocalExtras');extraButton.hidden=!extras.length;extraButton.textContent=`Vocal ngoài lời · ${extras.length}`;extraButton.title='Có thể là ad-lib, đuôi âm hoặc tiếng vang; nghe trước khi thêm từ.';extraButton.onclick=()=>openVocalExtraReview(extras[0]);
+ host.scrollTop=top;
+}
 function renderAudioFlow(){
  const p=state.project,page=$('#audioFlowPage');if(!page)return;const width=audioFlowContentWidth(p),duration=audioFlowDuration(p),zoom=state.audioFlowZoom||48;
   document.querySelectorAll('#audioFlowPage .audio-flow-lane-content,#audioFlowPage .audio-roll-content').forEach(el=>{el.style.width=`${width}px`;el.style.setProperty('--beat-px',`${zoom}px`)});$('#audioZoomLabel').textContent=`${zoom.toFixed(1)} px/s`;
  if(!p){$('#audioFlowMeta').textContent='Open a session to edit its audio-anchored note and lyric flows';$('#audioFlowStatus').textContent='No project loaded';return}
   const notes=[...(p.notes||[])].sort((a,b)=>a.startSample-b.startSample),words=lyricFlowWords(p.lyricsDocument),measures=buildMeasures(p),barHost=$('#audioBarEvents'),noteHost=$('#audioNoteEvents'),chordHost=$('#audioChordEvents'),wordHost=$('#audioWordEvents'),roll=$('#audioRollContent'),pitchHost=$('#audioPitchLabels'),rollHost=$('#audioRollNotes');state._audioFlowSortedNotes=notes;state._audioFlowNoteChips=new Map();state._audioFlowPlayheads=[...page.querySelectorAll('[data-audio-playhead]')];state._audioFlowActiveChip?.classList.remove('playing');state._audioFlowActiveChip=null;state._audioFlowActiveNoteId=null;$('#audioFlowStatus').textContent='Space: play / pause at cursor · Ctrl + wheel: zoom · Click a bar to add a tag';
-   const validation=p.refinedOutput?.validation||{},reviewCount=Number(validation.timingMismatchCount)||0,sharedCount=Number(validation.sharedNoteWordCount)||0,review=$('#audioFlowReview'),jump=$('#audioFlowReviewJump');review.hidden=validation.status!=='REVIEW_REQUIRED';if(!review.hidden){$('#audioFlowReviewText').textContent=validation.notesMissing?'There are no melody notes to engrave. Import MIDI or extract notes from the vocal.':validation.lyricsMissing?'Lyrics are missing. This score cannot be verified against the vocal.':[reviewCount?`${reviewCount} timing flags`:'',sharedCount?`${sharedCount} note attacks each carry multiple words.`:''].filter(Boolean).join(' · ')||'Alignment review needed';jump.hidden=!(reviewCount||sharedCount)}$('#audioFlowMeta').textContent=`${notes.length} notes / ${words.length} words`;for(const host of [barHost,noteHost,chordHost,wordHost,rollHost,pitchHost])host?.replaceChildren();barHost.style.width=noteHost.style.width=chordHost.style.width=wordHost.style.width=`${width}px`;
+   const validation=p.refinedOutput?.validation||{},reviewCount=Number(validation.timingMismatchCount)||0,sharedCount=Number(validation.sharedNoteWordCount)||0,review=$('#audioFlowReview'),jump=$('#audioFlowReviewJump');review.hidden=validation.status!=='REVIEW_REQUIRED';if(!review.hidden){$('#audioFlowReviewText').textContent=validation.notesMissing?'There are no melody notes to engrave. Import MIDI or extract notes from the vocal.':validation.lyricsMissing?'Lyrics are missing. This score cannot be verified against the vocal.':[reviewCount?`${reviewCount} timing flags`:'',sharedCount?`${sharedCount} note attacks each carry multiple words.`:''].filter(Boolean).join(' · ')||'Alignment review needed';jump.hidden=!(reviewCount||sharedCount)}$('#audioFlowMeta').textContent=p.project?.editorMode==='words_draft'?`${words.length} words / ${words.length} ô nốt · ${notes.length} có cao độ`:`${notes.length} notes / ${words.length} words`;for(const host of [barHost,noteHost,chordHost,wordHost,rollHost,pitchHost])host?.replaceChildren();barHost.style.width=noteHost.style.width=chordHost.style.width=wordHost.style.width=`${width}px`;
  const tags=new Map((p.project?.barTags||[]).map(tag=>[tag.barIndex,tag]));
  measures.forEach((bar,index)=>{
    const time=timelineTimeAtScoreSample(bar.startSample,p);if(time>duration+.1)return;
@@ -2568,8 +2637,8 @@ function renderAudioFlow(){
    chip.addEventListener('keydown',event=>{if(event.key==='Delete'){event.preventDefault();event.stopPropagation();void submitArrangementCommand('delete_chord_slot',{chordId:chord.id})}else if(event.key==='F2'){event.preventDefault();const box=chip.getBoundingClientRect();chordEditor.symbol(chord,box.left,box.bottom)}});
    chip.addEventListener('pointerdown',event=>startAudioChordDrag(event,chord));chordHost.appendChild(chip);
  });
- const wordRows=words.map((word,index)=>{const linked=(word.attachedNoteIds||[]).map(id=>noteById(id,p)).filter(Boolean).sort((a,b)=>a.startSample-b.startSample);return{word,index,linked,sample:linked[0]?.startSample??(Number(word.targetSample)||0)}});
-  const timingReviewIds=new Set([...(validation.timingMismatchWordIds||[]),...(validation.sharedNoteWordIds||[])]);wordRows.forEach(({word,index,linked,sample})=>{const chip=document.createElement('button');chip.type='button';chip.className='audio-flow-chip word-chip'+(!linked.length?' unplaced':'')+(timingReviewIds.has(word.id)?' timing-review':'');chip.dataset.flowWordId=word.id;chip.style.left=`${audioFlowXForSample(sample,p)}px`;chip.style.width=`${Math.max(36,Math.min(140,String(word.text||'').length*6.4+18))}px`;chip.textContent=word.text||'…';chip.title=`Word ${index+1}/${words.length} · ${linked.length?linked.map(n=>noteName(n.midi)).join(' → '):'unlinked'}`;chip.addEventListener('click',event=>{if(state._audioFlowIgnoreClick){state._audioFlowIgnoreClick=false;return}state.selectedLyricId=word.id;state.selectedId=null;updateAudioFlowSelection();openLyricWordPopup(word,event.clientX,event.clientY)});chip.addEventListener('pointerdown',event=>startAudioFlowDrag(event,word,'word'));wordHost.appendChild(chip)});
+ const wordRows=words.map((word,index)=>{const linked=(word.attachedNoteIds||[]).map(id=>noteById(id,p)).filter(Boolean).sort((a,b)=>a.startSample-b.startSample);return{word,index,linked,sample:p.project?.editorMode==='words_draft'?window.ScoreLyricReview.sample(word):(linked[0]?.startSample??window.ScoreLyricReview.sample(word))}});
+  const timingReviewIds=new Set([...(validation.timingMismatchWordIds||[]),...(validation.sharedNoteWordIds||[])]);wordRows.forEach(({word,index,linked,sample})=>{if(sample==null)return;const chip=document.createElement('button');chip.type='button';chip.className='audio-flow-chip word-chip'+(!linked.length?' unplaced':'')+(timingReviewIds.has(word.id)?' timing-review':'');chip.dataset.flowWordId=word.id;chip.style.left=`${audioFlowXForSample(sample,p)}px`;chip.style.width=`${Math.max(36,Math.min(140,String(word.text||'').length*6.4+18))}px`;chip.textContent=word.text||'…';chip.title=`Word ${index+1}/${words.length} · ${linked.length?linked.map(n=>noteName(n.midi)).join(' → '):'unlinked'}`;chip.addEventListener('click',event=>{if(state._audioFlowIgnoreClick){state._audioFlowIgnoreClick=false;return}state.selectedLyricId=word.id;state.selectedId=null;updateAudioFlowSelection();openLyricWordPopup(word,event.clientX,event.clientY)});chip.addEventListener('pointerdown',event=>startAudioFlowDrag(event,word,'word'));wordHost.appendChild(chip)});
  packAudioChips(noteHost);packAudioChips(chordHost);packAudioChips(wordHost);renderAudioBarGrid(measures);
  // Presentation only: canonical note/word IDs and sample times remain unchanged.
  const noteByIdMap=new Map(notes.map(note=>[note.id,note])),wordsByNote=new Map(notes.map(note=>[note.id,[]])),unlinked=[];
@@ -2581,9 +2650,11 @@ function renderAudioFlow(){
  state._audioFlowWordsByNote=wordsByNote;
  const unlinkedHost=$('#audioUnlinkedWordList');unlinkedHost.replaceChildren();
  const missingWords=notes.filter(note=>!wordsByNote.get(note.id)?.length);
- $('#audioUnlinkedWords').hidden=!unlinked.length&&!missingWords.length;$('#audioUnlinkedSummary').textContent=`${unlinked.length} từ chờ · ${missingWords.length} nốt chưa gắn lời · chọn nốt → F2 để sửa`;
+ const draft=p.project?.editorMode==='words_draft',reviewWords=draft?words.filter(w=>w.review?.status==='pending'||w.review?.status==='needs_review'):unlinked;
+ renderDraftLyrics(p,words);$('#audioUnlinkedWords').hidden=draft||(!reviewWords.length&&!missingWords.length);$('#audioUnlinkedSummary').textContent=draft?`${unlinked.length} từ chờ cao độ / mốc hát · ${reviewWords.length-unlinked.length} từ cần nghe kiểm tra · bấm một từ để sửa`:`${unlinked.length} từ chờ · ${missingWords.length} nốt chưa gắn lời · chọn nốt → F2 để sửa`;
+ if(draft&&reviewWords.length){$('#audioFlowReview').hidden=false;$('#audioFlowReviewJump').hidden=false;$('#audioFlowReviewText').textContent=`${reviewWords.length} từ cần rà`;if(!notes.length)$('#audioUnlinkedWords').open=true}
  if(missingWords.length){const next=document.createElement('button');next.type='button';next.textContent='Tới nốt chưa gắn lời';next.onclick=()=>{const current=getNote(state.selectedId),target=missingWords.find(n=>n.startSample>(current?.startSample??-1))||missingWords[0];state.selectedId=target.id;state.selectedLyricId=null;updateAudioFlowSelection();focusAudioRollNote(target.id)};unlinkedHost.appendChild(next)}
- for(const word of unlinked){
+ for(const word of reviewWords){
    const button=document.createElement('button');button.type='button';button.dataset.flowWordId=word.id;button.textContent=word.text||'…';
    button.addEventListener('click',event=>{state.selectedLyricId=word.id;state.selectedId=null;updateAudioFlowSelection();openLyricWordPopup(word,event.clientX,event.clientY)});unlinkedHost.appendChild(button);
  }
@@ -2718,6 +2789,10 @@ async function submitBarTag(type,payload){
  finally{state._barTagSaving=false;editor.inert=false}
 }
 function jumpToNextAudioReview(){
+ if(state.project?.project?.editorMode==='words_draft'){
+   const words=lyricFlowWords(state.project.lyricsDocument).filter(w=>['pending','needs_review'].includes(w.review?.status));if(!words.length)return;
+   const word=words[(words.findIndex(w=>w.id===state.selectedLyricId)+1)%words.length];state.selectedLyricId=word.id;openDraftWordReview(word);return;
+ }
  const validation=state.project?.refinedOutput?.validation||{},flagged=new Set([...(validation.timingMismatchWordIds||[]),...(validation.sharedNoteWordIds||[])]),words=lyricFlowWords(state.project?.lyricsDocument).filter(word=>flagged.has(word.id));
  if(!words.length)return;
  const current=words.findIndex(word=>word.id===state.selectedLyricId),word=words[(current+1)%words.length];state.selectedLyricId=word.id;state.selectedId=(word.attachedNoteIds||[]).find(id=>state._audioFlowNoteChips?.has(id))||null;updateAudioFlowSelection();
@@ -2813,11 +2888,12 @@ function bindEditorContextMenus(){
   const chip=event.target.closest('[data-flow-note-id]');if(!chip)return;event.preventDefault();event.stopPropagation();
   const id=chip.dataset.flowNoteId;if(!state._selectedNoteIds?.has(id))setSelection(id);else{state.selectedId=id;updateAudioFlowSelection()}
   const notes=selectedContextNotes(),single=notes.length===1,note=notes.find(n=>n.id===id),rect=chip.getBoundingClientRect(),x=event.clientX||rect.right,y=event.clientY||rect.bottom;
-  const items=[];
+   const items=[],strict=isStrictWords();
   if(single)items.push({label:'Note Inspector · cao độ và lời',run:()=>openPiano(x,y,note)},
    {label:'Sửa / gắn lời…',run:()=>openNoteLyricsEditor(id)},
-   {label:'Tách nốt / tách từ',run:splitNote});
-  items.push({label:single?'Nhân bản nốt':'Nhân bản nhóm nốt',run:()=>group('duplicate')},{label:single?'Xóa nốt':'Xóa nhóm nốt',run:()=>group('delete')},
+   {label:'Tách nốt / tách từ',disabled:strict,run:splitNote});
+  if(strict)items.push({heading:'1 từ–1 nốt: khóa tách, nhân, gộp và xóa riêng lẻ'});
+  items.push({label:single?'Nhân bản nốt':'Nhân bản nhóm nốt',disabled:strict,run:()=>group('duplicate')},{label:single?'Xóa nốt':'Xóa nhóm nốt',disabled:strict,run:()=>group('delete')},
    {heading:'Cách hiển thị trên bản phổ (không đổi audio)'});
   for(const [kind,label] of [['auto','Tự động'],['eighth','Móc đơn ♪'],['black','Nốt đen ♩'],['white','Nốt trắng 𝅗𝅥']])items.push({label,run:()=>group('duration',{kind})});
   items.push({label:'Nối các nốt đã chọn',disabled:single,run:()=>group('tie')},{heading:'Căn thời gian'});
@@ -2898,7 +2974,7 @@ function bindAudioFlowUI(){if(state._audioFlowBound)return;state._audioFlowBound
  $('#mainTabNotation').textContent='✎';$('#mainTabNotation').setAttribute('aria-label','Piano roll');$('#mainTabNotation').title='Piano roll';
  $('#mainTabTranscription').textContent='♫';$('#mainTabTranscription').setAttribute('aria-label','Transcription');$('#mainTabTranscription').title='Transcription';
  $('#audioZoomFit').textContent='Fit';$('#audioRetranscript').textContent='ReScript';
- $('#audioFlowPage').addEventListener('wheel',zoomAudioFlowWheel,{passive:false});$('#audioProjectToggle').addEventListener('click',()=>{const open=document.body.dataset.projectPanelOpen!=='true';document.body.dataset.projectPanelOpen=String(open);$('#audioProjectToggle').setAttribute('aria-expanded',String(open))});document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.body.dataset.projectPanelOpen==='true'){document.body.dataset.projectPanelOpen='false';$('#audioProjectToggle').setAttribute('aria-expanded','false');$('#audioProjectToggle').focus()}});$('#audioEditWord').addEventListener('click',editSelectedAudioWord);$('#audioSelectedWord').addEventListener('change',event=>{state.selectedLyricId=event.target.value;updateAudioFlowSelection()});$('#mainTabNotation').addEventListener('click',()=>setWorkspaceView('notation'));$('#mainTabTranscription').addEventListener('click',()=>setWorkspaceView('transcription'));$('#workspaceScoreView').addEventListener('click',()=>setEditorMode('view'));$('#workspaceScoreEdit').addEventListener('click',()=>setEditorMode('edit'));$('#audioSplitNote').addEventListener('click',splitNote);$('#audioDuplicateNote').addEventListener('click',duplicateNote);$('#audioAddChord').addEventListener('click',()=>chordEditor.fill());$('#audioFinalize').addEventListener('click',finalizeScore);$('#audioRetranscript').addEventListener('click',retranscriptScore);$('#audioFlowReviewJump').addEventListener('click',jumpToNextAudioReview);document.querySelectorAll('#audioFlowPage [data-flow-scroll]').forEach(el=>el.addEventListener('scroll',()=>{if(!state._audioFlowSyncing)syncAudioFlowScroll(el)},{passive:true}));$('#audioZoomOut').onclick=()=>setAudioFlowZoom((state.audioFlowZoom||48)/1.25);$('#audioZoomIn').onclick=()=>setAudioFlowZoom((state.audioFlowZoom||48)*1.25);$('#audioZoomFit').onclick=()=>{const scroll=$('[data-flow-scroll="ruler"]'),fit=((scroll?.clientWidth||900)-AUDIO_FLOW_GUTTER)/audioFlowDuration();state.audioFlowZoom=Math.max(.5,Math.min(96,fit));document.querySelectorAll('#audioFlowPage [data-flow-scroll]').forEach(el=>el.scrollLeft=0);renderAudioFlow()};$('#audioRollScroll').addEventListener('scroll',event=>{state.audioRollScrollTop=event.currentTarget.scrollTop;$('#audioPitchLabels').style.transform=`translateX(${event.currentTarget.scrollLeft}px)`},{passive:true});$('#audioFlowWave').addEventListener('click',event=>{if(state._audioFlowIgnoreClick)return;event.currentTarget.focus({preventScroll:true});const canvas=event.currentTarget,scroll=canvas.closest('.audio-flow-lane-scroll'),rect=scroll.getBoundingClientRect(),time=Math.max(0,(event.clientX-rect.left+scroll.scrollLeft-AUDIO_FLOW_GUTTER)/(state.audioFlowZoom||48)-timelineShiftSeconds());if(event.shiftKey){state._timingFix={sessionId:state.activeSession?.id,time};renderTimingGuide();return}audio.currentTime=Math.min(audio.duration||audioFlowDuration(),time);updatePlayhead();updateAudioFlowPlayhead(audio.currentTime)});document.querySelectorAll('[data-note-kind]').forEach(button=>button.addEventListener('click',()=>applyAudioNoteKind(button.dataset.noteKind)));window.addEventListener('resize',()=>{if(state.mainView==='notation')renderAudioFlow()},{passive:true})}
+ $('#audioFlowPage').addEventListener('wheel',zoomAudioFlowWheel,{passive:false});$('#audioProjectToggle').addEventListener('click',()=>{const open=document.body.dataset.projectPanelOpen!=='true';document.body.dataset.projectPanelOpen=String(open);$('#audioProjectToggle').setAttribute('aria-expanded',String(open))});document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.body.dataset.projectPanelOpen==='true'){document.body.dataset.projectPanelOpen='false';$('#audioProjectToggle').setAttribute('aria-expanded','false');$('#audioProjectToggle').focus()}});$('#audioEditWord').addEventListener('click',editSelectedAudioWord);$('#audioSelectedWord').addEventListener('change',event=>{state.selectedLyricId=event.target.value;updateAudioFlowSelection()});$('#mainTabNotation').addEventListener('click',()=>setWorkspaceView('notation'));$('#mainTabTranscription').addEventListener('click',()=>setWorkspaceView('transcription'));$('#workspaceScoreView').addEventListener('click',()=>setEditorMode('view'));$('#workspaceScoreEdit').addEventListener('click',()=>setEditorMode('edit'));$('#scoreHideEmpty').addEventListener('click',()=>{state.hideEmptyMeasures=!state.hideEmptyMeasures;localStorage.setItem('scorelocal.hide-empty-measures',String(state.hideEmptyMeasures));state.page=0;renderScore();renderPageFoot()});$('#audioSplitNote').addEventListener('click',splitNote);$('#audioDuplicateNote').addEventListener('click',duplicateNote);$('#audioAddChord').addEventListener('click',()=>chordEditor.fill());$('#audioFinalize').addEventListener('click',finalizeScore);$('#audioRetranscript').addEventListener('click',retranscriptScore);$('#audioFlowReviewJump').addEventListener('click',jumpToNextAudioReview);document.querySelectorAll('#audioFlowPage [data-flow-scroll]').forEach(el=>el.addEventListener('scroll',()=>{if(!state._audioFlowSyncing)syncAudioFlowScroll(el)},{passive:true}));$('#audioZoomOut').onclick=()=>setAudioFlowZoom((state.audioFlowZoom||48)/1.25);$('#audioZoomIn').onclick=()=>setAudioFlowZoom((state.audioFlowZoom||48)*1.25);$('#audioZoomFit').onclick=()=>{const scroll=$('[data-flow-scroll="ruler"]'),fit=((scroll?.clientWidth||900)-AUDIO_FLOW_GUTTER)/audioFlowDuration();state.audioFlowZoom=Math.max(.5,Math.min(96,fit));document.querySelectorAll('#audioFlowPage [data-flow-scroll]').forEach(el=>el.scrollLeft=0);renderAudioFlow()};$('#audioRollScroll').addEventListener('scroll',event=>{state.audioRollScrollTop=event.currentTarget.scrollTop;$('#audioPitchLabels').style.transform=`translateX(${event.currentTarget.scrollLeft}px)`},{passive:true});$('#audioFlowWave').addEventListener('click',event=>{if(state._audioFlowIgnoreClick)return;event.currentTarget.focus({preventScroll:true});const canvas=event.currentTarget,scroll=canvas.closest('.audio-flow-lane-scroll'),rect=scroll.getBoundingClientRect(),time=Math.max(0,(event.clientX-rect.left+scroll.scrollLeft-AUDIO_FLOW_GUTTER)/(state.audioFlowZoom||48)-timelineShiftSeconds());if(event.shiftKey){state._timingFix={sessionId:state.activeSession?.id,time};renderTimingGuide();return}audio.currentTime=Math.min(audio.duration||audioFlowDuration(),time);updatePlayhead();updateAudioFlowPlayhead(audio.currentTime)});document.querySelectorAll('[data-note-kind]').forEach(button=>button.addEventListener('click',()=>applyAudioNoteKind(button.dataset.noteKind)));window.addEventListener('resize',()=>{if(state.mainView==='notation')renderAudioFlow()},{passive:true})}
 async function finalizeScore(){
  const p=state.project,sid=state.activeSession?.id,button=$('#audioFinalize');if(!p||!sid||button.disabled)return;
  if(!confirm('Bạn đã nghe, rà soát nốt, lời và hợp âm? Lưu một phiên bản cuối của bản nhạc hiện tại.'))return;
@@ -2914,7 +2990,7 @@ async function retranscriptScore(){const button=$('#audioRetranscript');if(!stat
 function applyAudioNoteKind(kind){const note=getNote();if(!note)return toast('Select a MIDI note first');if(kind==='tie'){const notes=[...(state.project.notes||[])].sort((a,b)=>a.startSample-b.startSample),index=notes.findIndex(item=>item.id===note.id),next=notes[index+1],sr=state.project.source.sampleRate||44100;if(!next||next.midi!==note.midi||next.startSample-note.endSample>sr*.08||next.startSample<note.endSample-sr*.08)return toast('Tie requires the next note to have the same pitch and an attack gap under 80 ms.');pushCommand('Set explicit note tie',()=>{const overrides=state.project.project.notationOverrides||(state.project.project.notationOverrides={}),pairs=overrides.tiePairs||(overrides.tiePairs=[]),at=pairs.findIndex(pair=>pair.fromNoteId===note.id);if(at>=0)pairs.splice(at,1);else pairs.push({fromNoteId:note.id,toNoteId:next.id})});return}pushCommand('Set notation note duration',()=>{const overrides=state.project.project.notationOverrides||(state.project.project.notationOverrides={}),styles=overrides.durationByNoteId||(overrides.durationByNoteId={});if(kind==='auto')delete styles[note.id];else styles[note.id]=kind})}
 bindAudioFlowUI();
 function renderAll(){renderMeta();syncInputFields();syncChordAnchorSamples();renderTempoMap();renderChords();renderStructure();renderLyricsNav();renderSectionBarControls();renderV54Meta();updatePianoKeyboard();renderCrossModalButtonState();if(state.mainView==='transcription'){renderScore();renderPageFoot()}else renderAudioFlow();renderWorkspaceReviewState();$('#undoBtn').disabled=!state.history.length;$('#redoBtn').disabled=!state.future.length;refreshInspector();playbackMonitor.syncProject()}
-function renderMeta(){const p=state.project;if(!p)return;const s=p.source,proj=p.project||{};$('#songTitle').textContent=p.lyricsDocument?.title||proj.title||s.name.replace(/\.[^.]+$/,'');$('#scoreMeta').textContent='';$('#bpmConfidence').textContent=p.analysis.pitchEngine==='MIDI-direct'?'from MIDI':`${Math.round((p.analysis.bpmConfidence||0)*100)}% confidence`;$('#bpmInput').value=(p.analysis.manualBpm||p.analysis.detectedBpm||120).toFixed(1);$('#meterInput').value=p.analysis.meter||'4/4';$('#keyInput').value=proj.key||p.analysis.key||'';$('#expectedBarCountInput').value=Number.isInteger(Number(proj.expectedBarCount))?String(proj.expectedBarCount):'';if(!p.lyricsDocument&&p.lyricsText)p.lyricsDocument=parseLyrics(p.lyricsText);$('#lyricsInput').value=state.rawLyricsDraft??p.lyricsDocument?.rawSource??p.lyricsText??$('#lyricsInput').value;$('#empty').style.display='none';$('#scoreSvg').style.display='block';$('#seek').max=s.duration||1;
+function renderMeta(){const p=state.project;if(!p)return;const s=p.source,proj=p.project||{};$('#songTitle').textContent=proj.title||p.lyricsDocument?.title||s.name.replace(/\.[^.]+$/,'');$('#scoreMeta').textContent=`♩=${Number(scoreTempoSegments(p)[0]?.bpm||120)}`;$('#bpmConfidence').textContent=p.analysis.pitchEngine==='MIDI-direct'?'from MIDI':`${Math.round((p.analysis.bpmConfidence||0)*100)}% confidence`;$('#bpmInput').value=(p.analysis.manualBpm||p.analysis.detectedBpm||120).toFixed(1);$('#meterInput').value=p.analysis.meter||'4/4';$('#keyInput').value=proj.key||p.analysis.key||'';$('#expectedBarCountInput').value=Number.isInteger(Number(proj.expectedBarCount))?String(proj.expectedBarCount):'';if(!p.lyricsDocument&&p.lyricsText)p.lyricsDocument=parseLyrics(p.lyricsText);$('#lyricsInput').value=state.rawLyricsDraft??p.lyricsDocument?.rawSource??p.lyricsText??$('#lyricsInput').value;$('#empty').style.display='none';$('#scoreSvg').style.display='block';$('#seek').max=s.duration||1;
  const displayTitle=p.lyricsDocument?.title||proj.title||s.name.replace(/\.[^.]+$/,'');
  const pt=$('#playerTrackName'),pm=$('#playerTrackMeta'),dt=$('#durationText');
  if(pt)pt.textContent=displayTitle;if(pm)pm.textContent='';if(dt)dt.textContent=fmtTime(s.duration||0);const td=$('#topDocName');if(td)td.textContent=state.activeSession?.name||state.activeSession?.id||'Session';const sid=$('#sessionIdLabel');if(sid)sid.textContent=state.activeSession?.id?`#${state.activeSession.id}`:'';const sp=$('#sessionFolderLabel');if(sp)sp.textContent=state.activeSession?`sessions/${state.activeSession.id}`:'Session folder'}
@@ -2944,7 +3020,7 @@ function stableBarGridToken(value){let hash=2166136261;for(let i=0;i<value.lengt
 function buildBarGrid(project=state.project){
   if(!project)return{gridId:'',version:1,bars:[],observedBars:0,expectedBars:null};const measures=buildMeasures(project),cached=state._barGridCache;if(cached?.project===project&&cached.measures===measures)return cached.grid;
   const sr=Number(project.source?.sampleRate)||44100,offset=scoreAudioOffsetSamples(project),meter=project.analysis?.meter||project.project?.meter||'4/4',tempoMap=project.project?.tempoMap||[],segments=scoreTempoSegments(project),sourceId=String(project.id||state.activeSession?.id||project.source?.sha256||'score'),gridSignature=[sr,Math.round(scoreTimelineDuration(project)*sr),meter,Number(project.analysis?.manualBpm)||0,Number(project.analysis?.detectedBpm)||0,tempoMap.map(item=>`${Math.round(Number(item.startSample)||0)}:${Number(item.bpm)||0}`).join(',')].join('|'),gridId=`${sourceId}:grid:${stableBarGridToken(gridSignature)}`,notes=[...(project.notes||[])],noteById=new Map(notes.map(note=>[note.id,note])),syllables=[...(project.lyricsDocument?.syllables||[])].filter(word=>word.kind!=='PLACEHOLDER'),chords=[...(project.project?.chords||[])],bars=measures.map((measure,index)=>{
-    const startBeat=scoreBeatAtSample(measure.startSample,project,segments),endBeat=scoreBeatAtSample(measure.endSample,project,segments),noteIds=notes.filter(note=>Number(note.startSample)<measure.endSample&&Number(note.endSample)>measure.startSample).map(note=>note.id),noteIdSet=new Set(noteIds),lyricWordIds=syllables.filter(word=>{const target=word.targetSample==null?NaN:Number(word.targetSample);if(Number.isFinite(target))return target>=measure.startSample&&target<measure.endSample;return(word.attachedNoteIds||[]).some(id=>noteIdSet.has(id))}).map(word=>word.id),chordIds=chords.filter(chord=>{const anchor=noteById.get(chord.anchorNoteId),sample=anchor?Number(anchor.startSample):Number(chord.startSample);return Number.isFinite(sample)&&sample>=measure.startSample&&sample<measure.endSample}).map(chord=>chord.id);
+    const startBeat=scoreBeatAtSample(measure.startSample,project,segments),endBeat=scoreBeatAtSample(measure.endSample,project,segments),noteIds=notes.filter(note=>Number(note.startSample)<measure.endSample&&Number(note.endSample)>measure.startSample).map(note=>note.id),noteIdSet=new Set(noteIds),lyricWordIds=syllables.filter(word=>{const target=word.targetSample==null?NaN:Number(word.targetSample);if(Number.isFinite(target))return target>=measure.startSample&&target<measure.endSample;return(word.attachedNoteIds||[]).some(id=>noteIdSet.has(id))}).map(word=>word.id),chordIds=chords.filter(chord=>{const anchor=isStrictWords(project)?null:noteById.get(chord.anchorNoteId),sample=anchor?Number(anchor.startSample):Number(chord.startSample);return Number.isFinite(sample)&&sample>=measure.startSample&&sample<measure.endSample}).map(chord=>chord.id);
     return{...measure,id:`${gridId}:bar:${index+1}`,number:index+1,index,startBeat,endBeat,meter,boundarySource:tempoMap.length?'tempo-map + project meter':'project tempo + project meter',audioStartSample:measure.startSample+offset,audioEndSample:measure.endSample+offset,audioStartTime:(measure.startSample+offset)/sr,audioEndTime:(measure.endSample+offset)/sr,noteIds,lyricWordIds,chordIds};
   });
   const expectedValue=project.project?.expectedBarCount??project.project?.arrangementBarCount??project.lyricsDocument?.expectedBarCount,expectedBars=Number.isFinite(Number(expectedValue))&&Number(expectedValue)>0?Math.round(Number(expectedValue)):null,grid={gridId,version:1,boundarySource:tempoMap.length?'tempo-map + project meter':'project tempo + project meter',meter,observedBars:bars.length,expectedBars,scoreDurationSeconds:scoreTimelineDuration(project),audioOffsetSamples:offset,bars};state._barGridCache={project,measures,grid};return grid;
@@ -3033,7 +3109,7 @@ function sampleToTime(p,sample){return Math.max(0,sample)/(p.source.sampleRate||
 function timeToSample(p,time){const sr=p.source.sampleRate||44100,duration=scoreTimelineDuration(p);return Math.max(0,Math.min(Math.round(duration*sr),Math.round(Math.max(0,time)*sr)))}
 function staffStepForMidi(m,keyInfo=keySignatureInfo()){const s=pitchSpelling(m,keyInfo),letterIdx={C:0,D:1,E:2,F:3,G:4,A:5,B:6}[s.letter];return(s.octave+1)*7+letterIdx}
 function staffY(m,baseY,keyInfo=keySignatureInfo()){const s=pitchSpelling(m,keyInfo);return staffYForPitch(s.letter,s.octave,baseY)}
-function bpmAtSample(p,sample){const map=(p.project?.tempoMap||[]).slice().sort((a,b)=>a.startSample-b.startSample);let value=+p.analysis?.manualBpm||+p.analysis?.detectedBpm||120;for(const t of map){if(t.startSample>sample)break;value=+t.bpm||value}return value}
+function bpmAtSample(p,sample){let value=120;for(const t of scoreTempoSegments(p)){if(t.startSample>sample)break;value=t.bpm}return value}
  function durationGlyph(n,p){
   const sr=p.source.sampleRate||44100,explicit=Number(n?._segmentDurationBeats),projected=refinedOutputIsCurrent(p)?p.refinedOutput?.notation?.firstFragmentByNoteId?.[n?.id]:null;
   const beats=Number.isFinite(explicit)?explicit:projected?Number(projected.durationBeats):(n.endSample-n.startSample)/sr/(60/bpmAtSample(p,n.startSample));
@@ -3048,7 +3124,7 @@ function renderSystemMeasureRests(svg,project,measures,slots,firstIndex,count,to
   const empty=Array.from({length:count},(_,local)=>!scoreMeasureHasNotes(project,measures[firstIndex+local]));
   for(let local=0;local<count;){if(!empty[local]){local++;continue}let end=local+1;while(end<count&&empty[end])end++;const runLength=end-local;
     if(runLength===1){const slot=slots[local],rest=document.createElementNS(NS,'text');rest.dataset.scoreSystem=String(system);rest.setAttribute('x',(slot?.left??left)+((slot?.width??32)/2));rest.setAttribute('y',top+36);rest.setAttribute('text-anchor','middle');rest.setAttribute('dominant-baseline','central');rest.setAttribute('font-size',(slot?.width??32)<48?'26':'38');rest.setAttribute('class','music-symbol measure-rest');rest.setAttribute('aria-label','Whole-measure rest');rest.textContent=scoreMusicGlyph(0xE4E3);svg.appendChild(rest);
-    }else{const first=slots[local],last=slots[end-1],x1=(first?.left??left)+8,x2=(last?.right??(left+runLength*32))-8,y=top+24,path=document.createElementNS(NS,'path');path.dataset.scoreSystem=String(system);path.setAttribute('d',`M ${x1} ${y-9} V ${y+9} M ${x1} ${y} H ${x2} M ${x2} ${y-9} V ${y+9}`);path.setAttribute('class','multi-measure-rest');path.setAttribute('aria-label',`${runLength}-measure rest`);path.setAttribute('title',`${runLength} full measures of vocal rest`);svg.appendChild(path);for(let hidden=local+1;hidden<end;hidden++){const number=String(firstIndex+hidden+1);svg.querySelectorAll('.score-measure-number').forEach(item=>{if(item.dataset.scoreSystem===String(system)&&item.textContent===number)item.remove()})}const label=document.createElementNS(NS,'text');label.dataset.scoreSystem=String(system);label.setAttribute('x',(x1+x2)/2);label.setAttribute('y',y-8);label.setAttribute('text-anchor','middle');label.setAttribute('class','multi-measure-rest-count');label.textContent=String(runLength);svg.appendChild(label)}
+    }else{const first=slots[local],last=slots[end-1],x1=(first?.left??left)+8,x2=(last?.right??(left+runLength*32))-8,y=top+24,path=document.createElementNS(NS,'path');path.dataset.scoreSystem=String(system);path.setAttribute('d',`M ${x1} ${y-9} V ${y+9} M ${x2} ${y-9} V ${y+9}`);const body=document.createElementNS(NS,'rect');body.dataset.scoreSystem=String(system);body.setAttribute('x',x1);body.setAttribute('y',y-3.5);body.setAttribute('width',Math.max(1,x2-x1));body.setAttribute('height','7');body.setAttribute('fill','#252930');body.setAttribute('class','multi-measure-rest-body');svg.appendChild(body);for(let hidden=local;hidden<end-1;hidden++)svg.querySelectorAll(`.barline[data-measure-index="${firstIndex+hidden}"]`).forEach(item=>item.remove());path.setAttribute('class','multi-measure-rest');path.setAttribute('aria-label',`${runLength}-measure rest`);path.setAttribute('title',`${runLength} full measures of vocal rest`);svg.appendChild(path);for(let hidden=local+1;hidden<end;hidden++){const number=String(firstIndex+hidden+1);svg.querySelectorAll('.score-measure-number').forEach(item=>{if(item.dataset.scoreSystem===String(system)&&item.textContent===number)item.remove()})}const label=document.createElementNS(NS,'text');label.dataset.scoreSystem=String(system);label.setAttribute('x',(x1+x2)/2);label.setAttribute('y',y-8);label.setAttribute('text-anchor','middle');label.setAttribute('class','multi-measure-rest-count');label.textContent=String(runLength);svg.appendChild(label)}
     local=end;
   }
 }
@@ -3056,9 +3132,10 @@ function refinedDisplaySampleForNote(note,project=state.project){const value=pro
 function refinedDisplaySampleForWord(word,project=state.project){const value=project?.refinedOutput?.notation?.lyricDisplaySampleById?.[word?.id];return Number.isFinite(Number(value))?Number(value):Number(word?.targetSample)||0}
 function beatsSinceMeasureStart(p,measure,sample){const sr=p.source.sampleRate||44100,map=(p.project?.tempoMap||[]).slice().sort((a,b)=>a.startSample-b.startSample);let cursor=measure.startSample,total=0,bpmNow=bpmAtSample(p,cursor);while(cursor<sample){const next=map.find(t=>t.startSample>cursor&&t.startSample<sample),end=next?next.startSample:sample;total+=(end-cursor)/sr/(60/bpmNow);cursor=end;if(next)bpmNow=+next.bpm||bpmNow}return total}
 function beamGroupIndex(p,measure,sample){const meter=String(p.analysis?.meter||'4/4').match(/^(\d+)\s*\/\s*(\d+)$/),isSixEight=!!meter&&+meter[1]===6&&+meter[2]===8,groupBeats=isSixEight?1.5:1;return Math.floor(beatsSinceMeasureStart(p,measure,sample)/groupBeats+1e-6)}
-function groupScoreContentByPage(svg,{left,scale,systems}){
+function groupScoreContentByPage(svg,{width,left,scale,systems}){
+  const right=scoreLayout().right,centerOffset=(width-(width-left-right)*scale)/2-left*scale;
   const all=state.viewMode==='all',pageSize=Math.max(1,state.pageSize||8),geometry=state._pageGeometry||{},pageIndexes=all?Array.from({length:Math.max(1,Math.ceil(systems/pageSize))},(_,i)=>i):[state._page||0],layers=new Map();
-  for(const page of pageIndexes){const start=all?Number(geometry.pageStarts?.[page])||0:0,layer=document.createElementNS(NS,'g');layer.setAttribute('class','score-page-content');layer.dataset.page=String(page);if(!layers.size)layer.id='scoreEngraving';layer.setAttribute('transform',`translate(${left*(1-scale)} ${start*(1-scale)}) scale(${scale})`);const footer=svg.querySelector('.a4-page-footer-rule,.a4-page-footer-title,.a4-page-footer-number');svg.insertBefore(layer,footer||null);layers.set(page,layer)}
+  for(const page of pageIndexes){const start=all?Number(geometry.pageStarts?.[page])||0:0,layer=document.createElementNS(NS,'g');layer.setAttribute('class','score-page-content');layer.dataset.page=String(page);if(!layers.size)layer.id='scoreEngraving';layer.setAttribute('transform',`translate(${centerOffset} ${start*(1-scale)}) scale(${scale})`);const footer=svg.querySelector('.a4-page-footer-rule,.a4-page-footer-title,.a4-page-footer-number');svg.insertBefore(layer,footer||null);layers.set(page,layer)}
   const fixed=new Set(['a4-page-surface','a4-page-separator','a4-page-footer-rule','a4-page-footer-title','a4-page-footer-number']);
   const pageForElement=element=>{if(!all)return pageIndexes[0];const system=Number(element.dataset.scoreSystem);return Number.isFinite(system)&&system>=0?Math.max(0,Math.min(pageIndexes.length-1,Math.floor(system/pageSize))):pageIndexes[0]};
   for(const child of [...svg.children]){
@@ -3100,7 +3177,7 @@ function renderRefinedNoteContinuations(svg,p,measures,w,left,right,mPerSystem,s
   for(const fragment of fragments){
     if(!fragment.tieFromPrevious)continue;
     const note=noteIndex.get(fragment.sourceNoteId),barIndex=Number(fragment.barIndex),sysAbs=scoreSystemForMeasure(barIndex);
-    if(!note||sysAbs<sysStart||sysAbs>=sysEnd)continue;
+    if(!note||!scoreMeasureIsVisible(barIndex)||sysAbs<sysStart||sysAbs>=sysEnd)continue;
     const sys=sysAbs-sysStart,top=ScoreLayoutEngine.SYSTEM_TOP+systemTopOffset(sysAbs,sysStart),lane=state._systemLaneLayouts?.[sysAbs]||{staffOffset:50},baseY=top+lane.staffOffset+24,anchorX=sampleToX(sr,fragment.startSample,measures,w,left,right,mPerSystem),x=anchorX+(continuationOffsets.get(fragment.id)||0),y=staffY(note.midi,baseY,keyInfo),stemDown=staffStepForMidi(note.midi,keyInfo)>=staffStepForMidi(71,keyInfo),stemX=x+(stemDown?-6:6),stemEndY=y+(stemDown?34:-34),segment={id:note.id,startSample:fragment.startSample,endSample:fragment.endSample,midi:note.midi,_segmentDurationBeats:fragment.durationBeats},glyph=durationGlyph(segment,p),group=document.createElementNS(NS,'g');
     group.setAttribute('class','note note-continuation'+(note.id===state.selectedId?' selected':'')+(note.confidence<.65?' low':'')+(isActive(note)?' active':''));group.dataset.id=note.id;group.dataset.fragmentId=fragment.id;group.dataset.scoreSystem=String(sysAbs);group.style.cursor=state.editorMode==='edit'?'grab':'default';group.onmousedown=event=>{event.stopPropagation();startDragNote(note,event)};
     const minLine=baseY-24,maxLine=baseY+24;
@@ -3117,7 +3194,7 @@ function renderRefinedNoteContinuations(svg,p,measures,w,left,right,mPerSystem,s
     else if(fragment.fragmentIndex>0){const x1=Math.max(left+3,x-16),x2=x-5,span=x2-x1;if(span>=6){const side=stemDown?-1:1,y1=y+side*7,y2=y+side*7,lift=Math.min(7,Math.max(3,span*.3)),path=document.createElementNS(NS,'path');path.dataset.scoreSystem=String(sysAbs);path.dataset.noteIds=note.id;path.setAttribute('d',`M ${x1} ${y1} C ${x1+span*.35} ${y1+side*lift} ${x1+span*.7} ${y2+side*lift} ${x2} ${y2}`);path.setAttribute('class','melisma-tie'+(isActive(note)?' active':''));path.setAttribute('aria-label','Tied note continues from previous system');svg.appendChild(path)}}
   }
 }
-function renderScore(){const svg=$('#scoreSvg');svg.innerHTML='';state._scoreTimeWarp=null;state._activeEngravingDirty=true;const p=state.project;if(!p)return;syncChordAnchorSamples(p);state._noteViews=new Map();const measures=buildMeasures(p);if(!measures.length||!p.notes.length){svg.style.display='block';svg.setAttribute('viewBox','0 0 900 500');const t=document.createElementNS(NS,'text');t.setAttribute('x','450');t.setAttribute('y','180');t.setAttribute('text-anchor','middle');t.setAttribute('fill','#64748b');t.textContent=!hasBpmInput(p)?'Enter BPM in Project → Analysis to build the score bars. Audio playback remains available.':'No melody note events yet. Load a MIDI guide or run vocal pitch extraction.';svg.appendChild(t);return}const baseLayout=scoreLayout();state._scoreSystemRanges=buildScoreSystemRanges(p,measures,baseLayout);state._effectiveMeasuresPerSystem=Math.max(1,...state._scoreSystemRanges.map(range=>range.end-range.start));const spacingLayout=scoreLayout();state._scoreTimeWarp=buildScoreTimeWarp(p,measures,spacingLayout.w,spacingLayout.left,spacingLayout.right,spacingLayout.mPerSystem);const unplacedLayout=layoutUnplacedLyrics(p,measures,spacingLayout.w,spacingLayout.left,spacingLayout.right,spacingLayout.mPerSystem);state._unplacedLyricLanes=unplacedLayout.positions;state._unplacedLyricRowsBySystem=unplacedLayout.rowCounts;const verticalLanes=buildVerticalLaneLayout(p,measures,spacingLayout.mPerSystem,unplacedLayout.rowCounts);state._systemLaneLayouts=verticalLanes.systems;state._effectiveSystemH=verticalLanes.systemHeight;state._systemTopOffsets=verticalLanes.offsets;state._pageGeometry=verticalLanes.pageGeometry;const {w,left,right,systemH,mPerSystem}=scoreLayout(),systems=state._scoreSystemRanges.length,pageSize=state.pageSize||8,totalPages=Math.max(1,Math.ceil(systems/pageSize)),page=state.viewMode==='all'?0:Math.min(state.page||0,totalPages-1),sysStart=state.viewMode==='all'?0:page*pageSize,sysEnd=state.viewMode==='all'?systems:Math.min(systems,sysStart+pageSize),height=state.viewMode==='all'?verticalLanes.pageGeometry.totalHeight:(verticalLanes.pageGeometry.pageHeights[page]||systemTopOffset(sysEnd,sysStart)+50),keyInfo=keySignatureInfo(p);state._totalPages=totalPages;state._page=page;svg.setAttribute('viewBox',`0 0 ${w} ${height}`);svg.dataset.height=height;for(let s=sysStart;s<sysEnd;s++){const systemTop=ScoreLayoutEngine.SYSTEM_TOP+systemTopOffset(s,sysStart),lane=state._systemLaneLayouts?.[s]||{staffOffset:50},top=systemTop+lane.staffOffset,geometry=state._scoreTimeWarp.systems.get(s),slots=geometry?.slots||[];for(let l=0;l<5;l++){const line=document.createElementNS(NS,'line');line.dataset.scoreSystem=String(s);line.setAttribute('x1',geometry?.lineLeft??left);line.setAttribute('x2',geometry?.lineRight??w-right);line.setAttribute('y1',top+l*12);line.setAttribute('y2',top+l*12);line.setAttribute('class','staffline');svg.appendChild(line)}drawStaffHeader(svg,p,top,s,left,keyInfo);for(let local=0;local<slots.length;local++){const rowRange=scoreSystemRange(s),firstIndex=rowRange.start,count=rowRange.end-firstIndex,idx=firstIndex+local,slot=slots[local],barX=slot.right,line=document.createElementNS(NS,'line');line.dataset.scoreSystem=String(s);line.setAttribute('x1',barX);line.setAttribute('x2',barX);line.setAttribute('y1',top);line.setAttribute('y2',top+48);line.setAttribute('class','barline');svg.appendChild(line);const tx=document.createElementNS(NS,'text');tx.dataset.scoreSystem=String(s);tx.setAttribute('x',slot.width<42?slot.left+slot.width/2:slot.left+4);tx.setAttribute('text-anchor',slot.width<42?'middle':'start');tx.setAttribute('y',ScoreLayoutEngine.laneY(top).measure);tx.setAttribute('fill','#8b929c');tx.setAttribute('font-size',String(scoreNum('--score-lyric-size',16.25)));tx.setAttribute('class','score-measure-number');tx.textContent=idx+1;svg.appendChild(tx)}}
+function renderScore(){const headingLayout=scoreLayout(),headingScale=Math.max(.5,Math.min(1.25,Number(state.scoreScale)||.9)),headingInset=(headingLayout.w-(headingLayout.w-headingLayout.left-headingLayout.right)*headingScale)/2;document.querySelector('.paper').style.setProperty('--sheet-content-inset',`${Math.max(0,headingInset)/headingLayout.w*100}%`);const svg=$('#scoreSvg');svg.innerHTML='';state._scoreTimeWarp=null;state._activeEngravingDirty=true;const p=state.project;if(!p)return;$('#scoreHideEmpty').setAttribute('aria-pressed',String(state.hideEmptyMeasures));syncChordAnchorSamples(p);state._noteViews=new Map();const measures=buildMeasures(p);state._scoreSystemMeasureCount=measures.length;if(!measures.length||!p.notes.length){svg.style.display='block';svg.setAttribute('viewBox','0 0 900 500');const t=document.createElementNS(NS,'text');t.setAttribute('x','450');t.setAttribute('y','180');t.setAttribute('text-anchor','middle');t.setAttribute('fill','#64748b');t.textContent=!hasBpmInput(p)?'Enter BPM in Project → Analysis to build the score bars. Audio playback remains available.':'No melody note events yet. Load a MIDI guide or run vocal pitch extraction.';svg.appendChild(t);return}const baseLayout=scoreLayout();state._scoreSystemRanges=buildScoreSystemRanges(p,measures,baseLayout);state._effectiveMeasuresPerSystem=Math.max(1,...state._scoreSystemRanges.map(range=>range.end-range.start));const spacingLayout=scoreLayout();state._scoreTimeWarp=buildScoreTimeWarp(p,measures,spacingLayout.w,spacingLayout.left,spacingLayout.right,spacingLayout.mPerSystem);const unplacedLayout=layoutUnplacedLyrics(p,measures,spacingLayout.w,spacingLayout.left,spacingLayout.right,spacingLayout.mPerSystem);state._unplacedLyricLanes=unplacedLayout.positions;state._unplacedLyricRowsBySystem=unplacedLayout.rowCounts;const verticalLanes=buildVerticalLaneLayout(p,measures,spacingLayout.mPerSystem,unplacedLayout.rowCounts);state._systemLaneLayouts=verticalLanes.systems;state._effectiveSystemH=verticalLanes.systemHeight;state._systemTopOffsets=verticalLanes.offsets;state._pageGeometry=verticalLanes.pageGeometry;const {w,left,right,systemH,mPerSystem}=scoreLayout(),systems=state._scoreSystemRanges.length,pageSize=state.pageSize||8,totalPages=Math.max(1,Math.ceil(systems/pageSize)),page=state.viewMode==='all'?0:Math.min(state.page||0,totalPages-1),sysStart=state.viewMode==='all'?0:page*pageSize,sysEnd=state.viewMode==='all'?systems:Math.min(systems,sysStart+pageSize),height=state.viewMode==='all'?verticalLanes.pageGeometry.totalHeight:(verticalLanes.pageGeometry.pageHeights[page]||systemTopOffset(sysEnd,sysStart)+50),keyInfo=keySignatureInfo(p);state._totalPages=totalPages;state._page=page;svg.setAttribute('viewBox',`0 0 ${w} ${height}`);svg.dataset.height=height;for(let s=sysStart;s<sysEnd;s++){const systemTop=ScoreLayoutEngine.SYSTEM_TOP+systemTopOffset(s,sysStart),lane=state._systemLaneLayouts?.[s]||{staffOffset:50},top=systemTop+lane.staffOffset,geometry=state._scoreTimeWarp.systems.get(s),slots=geometry?.slots||[];for(let l=0;l<5;l++){const line=document.createElementNS(NS,'line');line.dataset.scoreSystem=String(s);line.setAttribute('x1',geometry?.lineLeft??left);line.setAttribute('x2',geometry?.lineRight??w-right);line.setAttribute('y1',top+l*12);line.setAttribute('y2',top+l*12);line.setAttribute('class','staffline');svg.appendChild(line)}drawStaffHeader(svg,p,top,s,left,keyInfo);for(let local=0;local<slots.length;local++){const rowRange=scoreSystemRange(s),firstIndex=rowRange.start,count=rowRange.end-firstIndex,idx=firstIndex+local,slot=slots[local],barX=slot.right,line=document.createElementNS(NS,'line');line.dataset.scoreSystem=String(s);line.setAttribute('x1',barX);line.setAttribute('x2',barX);line.setAttribute('y1',top);line.setAttribute('y2',top+48);line.setAttribute('class','barline');line.dataset.measureIndex=String(idx);svg.appendChild(line);const tx=document.createElementNS(NS,'text');tx.dataset.scoreSystem=String(s);tx.setAttribute('x',slot.width<42?slot.left+slot.width/2:slot.left+4);tx.setAttribute('text-anchor',slot.width<42?'middle':'start');tx.setAttribute('y',ScoreLayoutEngine.laneY(top).measure);tx.setAttribute('fill','#8b929c');tx.setAttribute('font-size',String(scoreNum('--score-lyric-size',16.25)));tx.setAttribute('class','score-measure-number');tx.textContent=idx+1;svg.appendChild(tx)}}
 for(let s=sysStart;s<sysEnd;s++){
   const rowRange=scoreSystemRange(s),firstIndex=rowRange.start,count=rowRange.end-firstIndex,slots=state._scoreTimeWarp.systems.get(s)?.slots||[],lane=state._systemLaneLayouts?.[s]||{staffOffset:50},top=ScoreLayoutEngine.SYSTEM_TOP+systemTopOffset(s,sysStart)+lane.staffOffset;
   renderSystemMeasureRests(svg,p,measures,slots,firstIndex,count,top,s,left);
@@ -3129,7 +3206,7 @@ const denseSys=new Set(Object.entries(lyricXsBySys).filter(([k,xs])=>{xs.sort((a
 const visibleNotes=[],lyricPlacements=[],renderedLyricFrames=new Set(),accidentalStateByMeasure=new Map(),lyricOrder=new Map(lyricFlowWords(p.lyricsDocument).map((word,index)=>[word.id,index]));
  for(const n of p.notes){
    const displaySample=refinedDisplaySampleForNote(n,p),mIndex=measureIndexAtSample(displaySample,measures),sysAbs=scoreSystemForMeasure(mIndex);
-  if(sysAbs<sysStart||sysAbs>=sysEnd)continue;
+  if(!scoreMeasureIsVisible(mIndex)||sysAbs<sysStart||sysAbs>=sysEnd)continue;
    const sys=sysAbs-sysStart,systemTop=ScoreLayoutEngine.SYSTEM_TOP+systemTopOffset(sysAbs,sysStart),lane=state._systemLaneLayouts?.[sysAbs]||{staffOffset:50,lyricOffset:132},baseY=systemTop+lane.staffOffset+24,x=sampleToX(p.source.sampleRate,displaySample,measures,w,left,right,mPerSystem),spelling=pitchSpelling(n.midi,keyInfo),y=staffY(n.midi,baseY,keyInfo);
   const glyph=durationGlyph(n,p),stemDown=staffStepForMidi(n.midi,keyInfo)>=staffStepForMidi(71,keyInfo);
   const stemX=x+(stemDown?-6:6),stemEndY=y+(stemDown?34:-34);
@@ -3189,8 +3266,8 @@ for(const items of lyricGroups.values()){
 for(const item of lyricPlacements){const lt=document.createElementNS(NS,'text');lt.dataset.scoreSystem=String(noteView(item.note)?.sysAbs??0);lt.setAttribute('x',item.x);lt.setAttribute('y',item.y);lt.setAttribute('text-anchor','middle');lt.setAttribute('class','lyric'+(item.syllableId===state.selectedLyricId?' selected-lyric':''));if(item.syllableId)lt.dataset.syllableId=item.syllableId;lt.setAttribute('title',item.melismaEndX!=null?'Word linked to both notes in this melisma frame.':'Click to select and edit · drag to move the word or resize its note.');lt.textContent=item.text;lt.addEventListener('click',ev=>{if(state.editorMode==='edit'&&Date.now()>=(state._ignoreLyricChipClickUntil||0)){ev.stopPropagation();const syl=getSyllable(item.syllableId);if(syl)selectLyricWord(syl,lt,ev)}});lt.addEventListener('mousedown',ev=>{ev.stopPropagation();if(state.editorMode==='edit')startDragLyric(item.note,ev,item.syllableId?getSyllable(item.syllableId):null)});lyricLayer.appendChild(lt);if(item.melismaEndX!=null){const width=lt.getComputedTextLength?.()||String(item.text).length*7,start=item.x+width/2+3,end=item.melismaEndX-7;if(end-start>=4){const extender=document.createElementNS(NS,'line');extender.setAttribute('x1',start);extender.setAttribute('x2',end);extender.setAttribute('y1',item.y+3);extender.setAttribute('y2',item.y+3);extender.setAttribute('class','lyric-extender');extender.dataset.scoreSystem=String(noteView(item.note)?.sysAbs??0);extender.setAttribute('aria-label',`“${item.text}” continues through the second melisma frame`);lyricLayer.appendChild(extender)}}}svg.appendChild(lyricLayer);
 for(const syl of [...(p.lyricsDocument?.syllables||[])].filter(s=>!s.attachedNoteIds?.length&&s.targetSample!=null&&Number.isFinite(Number(s.targetSample)))){
   const sample=Math.max(0,Math.min(Math.round(scoreTimelineDuration(p)*p.source.sampleRate),refinedDisplaySampleForWord(syl,p))),mi=measureIndexAtSample(sample,measures),sysAbs=scoreSystemForMeasure(mi);
-  if(sysAbs<sysStart||sysAbs>=sysEnd)continue;
-  const sys=sysAbs-sysStart,top=ScoreLayoutEngine.SYSTEM_TOP+systemTopOffset(sysAbs,sysStart),placement=state._unplacedLyricLanes?.get(syl.id),x=placement?.x??sampleToX(p.source.sampleRate,sample,measures,w,left,right,mPerSystem),lane=placement?.lane??0,text=document.createElementNS(NS,'text');text.dataset.scoreSystem=String(sysAbs);text.setAttribute('x',x);text.setAttribute('y',top+(state._systemLaneLayouts?.[sysAbs]?.lyricOffset??132)+18+lane*ScoreLayoutEngine.ROW_GAP);text.setAttribute('text-anchor','middle');text.setAttribute('font-size',String(scoreNum('--score-lyric-size',16.25)));text.setAttribute('class','lyric unplaced'+(syl.id===state.selectedLyricId?' selected-lyric':''));text.setAttribute('data-syllable-id',syl.id);text.setAttribute('title','Click to select and edit · drag this word onto a note');text.textContent=syl.text;
+  if(!scoreMeasureIsVisible(mi)||sysAbs<sysStart||sysAbs>=sysEnd)continue;
+  const sys=sysAbs-sysStart,top=ScoreLayoutEngine.SYSTEM_TOP+systemTopOffset(sysAbs,sysStart),placement=state._unplacedLyricLanes?.get(syl.id),x=placement?.x??sampleToX(p.source.sampleRate,sample,measures,w,left,right,mPerSystem),lane=placement?.lane??0,text=document.createElementNS(NS,'text');text.dataset.scoreSystem=String(sysAbs);text.setAttribute('x',x);text.setAttribute('y',top+(state._systemLaneLayouts?.[sysAbs]?.lyricOffset??132)+18+lane*ScoreLayoutEngine.ROW_GAP);text.setAttribute('text-anchor','middle');text.setAttribute('font-size',String(scoreNum('--score-lyric-size',16.25)));text.setAttribute('class','lyric unplaced'+(syl.id===state.selectedLyricId?' selected-lyric':''));text.setAttribute('data-syllable-id',syl.id);text.setAttribute('title','Click to select and edit · drag this word onto a note');text.textContent=p.project?.editorMode==='words_draft'?syl.text+' [?]':syl.text;
   text.addEventListener('click',ev=>{if(state.editorMode==='edit'&&Date.now()>=(state._ignoreLyricChipClickUntil||0)){ev.stopPropagation();selectLyricWord(syl,text,ev)}});
   text.addEventListener('mousedown',ev=>{ev.stopPropagation();startDragUnassignedLyric(syl,ev)});
   svg.appendChild(text);
@@ -3231,6 +3308,7 @@ function refreshInspector(){
  $('#candidateText').textContent=!n?'Nốt đã xóa · Hoàn tác hoặc Đóng':state.previewMidi==null?`Hiện tại ${noteName(n.midi)} · chọn phím để nghe thử`:`${noteName(n.midi)} → ${noteName(state.previewMidi)} · chưa áp dụng`;
  $('#confirmPitch').disabled=!n||state.previewMidi==null||state._pitchSaving;
  for(const id of ['ctxOriginal','ctxCandidate','ctxTogether','ctxLoop','ctxSplit','ctxMerge','ctxDuplicate','ctxDelete'])$('#'+id).disabled=!n||state._pitchSaving||(['ctxCandidate','ctxTogether'].includes(id)&&state.previewMidi==null);
+ for(const id of ['ctxSplit','ctxMerge','ctxDuplicate','ctxDelete']){const button=$('#'+id);if(isStrictWords())button.disabled=true;button.title=isStrictWords()?window.ScoreNoteLyrics.strictReason:''}
  $('#ctxDiscard').disabled=state.previewMidi==null||state._pitchSaving;$('#ctxUndo').disabled=!state.history.length||state._pitchSaving;buildPiano();
 }
 function openPiano(x,y,n){
@@ -3267,6 +3345,7 @@ async function confirmPitch(){
  finally{state._pitchSaving=false;refreshInspector()}
 }
 function splitNote(){
+  if(blockStrictNoteAction())return;
   const n=getNote(),p=state.project;if(!n||!p)return;
   const words=lyricFlowWords(p.lyricsDocument).filter(word=>(word.attachedNoteIds||[]).includes(n.id));
   if(words.length>2||words.length===2&&words.some(word=>(word.attachedNoteIds||[]).length!==1))return toast('Split this note after separating its existing melisma links.');
@@ -3282,8 +3361,9 @@ function splitNote(){
     state.selectedId=copy.id;
   });refreshInspector();toast(words.length===2?`Split “${words[0].text} / ${words[1].text}” into two editable notes`:'Split into two editable notes');
 }
-function mergeNext(){const n=getNote();if(!n)return;const i=state.project.notes.indexOf(n),next=state.project.notes[i+1];if(!next)return toast('No next note');if(n.lyricSyllableId&&next.lyricSyllableId&&n.lyricSyllableId!==next.lyricSyllableId)return toast('Hai notes thuộc hai word khác nhau; hãy sửa lyric frame trước khi gộp');pushCommand('Merge notes',()=>{const nextSyl=next.lyricSyllableId?getSyllable(next.lyricSyllableId):null,syl=n.lyricSyllableId?getSyllable(n.lyricSyllableId):null;if(nextSyl)nextSyl.attachedNoteIds=(nextSyl.attachedNoteIds||[]).filter(id=>id!==next.id);if(nextSyl&&!syl){next.lyricSyllableId=null;n.lyricSyllableId=nextSyl.id;n.lyric=nextSyl.text;nextSyl.attachedNoteIds=[...(nextSyl.attachedNoteIds||[]).filter(id=>id!==next.id),n.id]}n.endSample=Math.max(n.endSample,next.endSample);n.confidence=Math.min(n.confidence,next.confidence);n.source='USER_EDIT';state.project.notes.splice(i+1,1);repairLyricCoverage(state.project,state.project.lyricsDocument);syncCanonicalLyricsFromDoc()});refreshInspector()}
+function mergeNext(){if(blockStrictNoteAction())return;const n=getNote();if(!n)return;const i=state.project.notes.indexOf(n),next=state.project.notes[i+1];if(!next)return toast('No next note');if(n.lyricSyllableId&&next.lyricSyllableId&&n.lyricSyllableId!==next.lyricSyllableId)return toast('Hai notes thuộc hai word khác nhau; hãy sửa lyric frame trước khi gộp');pushCommand('Merge notes',()=>{const nextSyl=next.lyricSyllableId?getSyllable(next.lyricSyllableId):null,syl=n.lyricSyllableId?getSyllable(n.lyricSyllableId):null;if(nextSyl)nextSyl.attachedNoteIds=(nextSyl.attachedNoteIds||[]).filter(id=>id!==next.id);if(nextSyl&&!syl){next.lyricSyllableId=null;n.lyricSyllableId=nextSyl.id;n.lyric=nextSyl.text;nextSyl.attachedNoteIds=[...(nextSyl.attachedNoteIds||[]).filter(id=>id!==next.id),n.id]}n.endSample=Math.max(n.endSample,next.endSample);n.confidence=Math.min(n.confidence,next.confidence);n.source='USER_EDIT';state.project.notes.splice(i+1,1);repairLyricCoverage(state.project,state.project.lyricsDocument);syncCanonicalLyricsFromDoc()});refreshInspector()}
 function duplicateNote(){
+  if(blockStrictNoteAction())return;
   const n=getNote(),p=state.project;if(!n||!p)return;
   if(lyricFlowWords(p.lyricsDocument).filter(word=>(word.attachedNoteIds||[]).includes(n.id)).length===2)return splitNote();
   const syllables=lyricSyllablesForNote(n),frames=syllables.map(s=>({s,notes:lyricFrameNotes(s)}));
@@ -3298,7 +3378,7 @@ function duplicateNote(){
     state.selectedId=copy.id;syncCanonicalLyricsFromDoc(p);syncSectionTimeline(p,p.lyricsDocument);
   });refreshInspector();toast(`Duplicated ${noteName(n.midi)} and linked it to ${syllables.map(s=>`“${s.text}”`).join(', ')} as a two-note lyric frame`)
 }
-function deleteSelected(){const n=getNote();if(!n)return;pushCommand('Delete note',()=>{if(state.project.lyricsDocument)for(const syl of state.project.lyricsDocument.syllables)syl.attachedNoteIds=(syl.attachedNoteIds||[]).filter(id=>id!==n.id);state.project.notes=state.project.notes.filter(x=>x.id!==n.id);state.selectedId=null;repairLyricCoverage(state.project,state.project.lyricsDocument);syncCanonicalLyricsFromDoc()});refreshInspector()}
+function deleteSelected(){if(blockStrictNoteAction())return;const n=getNote();if(!n)return;pushCommand('Delete note',()=>{if(state.project.lyricsDocument)for(const syl of state.project.lyricsDocument.syllables)syl.attachedNoteIds=(syl.attachedNoteIds||[]).filter(id=>id!==n.id);state.project.notes=state.project.notes.filter(x=>x.id!==n.id);state.selectedId=null;repairLyricCoverage(state.project,state.project.lyricsDocument);syncCanonicalLyricsFromDoc()});refreshInspector()}
 function addNote(){if(!state.project)return toast('Open audio first');const sr=state.project.source.sampleRate,sel=getNote(),start=sel?sel.endSample:scoreSampleAtAudioTime(audio.currentTime),dur=Math.round((60/bpm()/2)*sr),m=sel?.midi||60,id=uuid();pushCommand('Insert note',()=>{state.project.notes.push({id,startSample:start,endSample:Math.min(scoreTimelineDuration(state.project)*sr,start+dur),midi:m,confidence:1,lyric:'',lyricSyllableId:null,lyricSyllableIds:[],source:'USER_EDIT'});state.project.notes.sort((a,b)=>a.startSample-b.startSample);state.selectedId=id;if(state.project.lyricsDocument){repairLyricCoverage(state.project,state.project.lyricsDocument);syncCanonicalLyricsFromDoc()}});const n=getNote(id);if(n)setTimeout(()=>openPiano(innerWidth/2,innerHeight/2,n),20)}
 function scoreScalePitchClasses(){
   const key=String(state.project?.project?.key||state.project?.analysis?.key||'C').trim();
@@ -3337,7 +3417,7 @@ function addNoteAtScorePoint(event){
   toast(`Note ${noteName(midi)} added · drag to adjust pitch/time; use the edge handle for duration`);
 }
 
- function scoreTargetAtTime(time,measures=buildMeasures(state.project),layout=scoreLayout()){const p=state.project;if(!p||!measures.length)return null;const sr=p.source.sampleRate||44100,sample=Math.max(0,Math.min(Math.round(scoreTimelineDuration(p)*sr),Math.round(Math.max(0,time)*sr))),mi=measureIndexAtSample(sample,measures),sys=scoreSystemForMeasure(mi),size=state.pageSize||8;return{sample,measureIndex:mi,system:sys,page:Math.floor(sys/size),localSystem:state.viewMode==='all'?sys:sys-Math.floor(sys/size)*size,measures}}
+ function scoreTargetAtTime(time,measures=buildMeasures(state.project),layout=scoreLayout()){const p=state.project;if(!p||!measures.length)return null;const sr=p.source.sampleRate||44100,sample=Math.max(0,Math.min(Math.round(scoreTimelineDuration(p)*sr),Math.round(Math.max(0,time)*sr))),mi=measureIndexAtSample(sample,measures),sys=scoreSystemForMeasure(mi),size=state.pageSize||8;if(state.mainView==='transcription'&&state.hideEmptyMeasures){const range=scoreSystemRange(sys);if(mi<range.start||mi>=range.end)return null}return{sample,measureIndex:mi,system:sys,page:Math.floor(sys/size),localSystem:state.viewMode==='all'?sys:sys-Math.floor(sys/size)*size,measures}}
  function scoreVoiceSampleAtTime(time){
   const p=state.project;if(!p)return null;
   const sr=p.source.sampleRate||44100,offset=scoreAudioOffsetSamples(p),audioSample=Math.round(Math.max(0,Number(time)||0)*sr),scoreEnd=Math.round(scoreTimelineDuration(p)*sr);
@@ -3595,7 +3675,7 @@ function drawCrossModalBase(){
   });
   ctx.textAlign='left';ctx.font='10px ui-sans-serif, "Segoe UI", sans-serif';ctx.fillStyle='#91a7b8';ctx.fillText('SUPPLIED WORD FLOW',plot.left,lyricsY-17);
   const barChordIds=new Set(bar.chordIds),chords=p?.project?.chords||[];ctx.textAlign='center';ctx.font='600 10px ui-sans-serif, "Segoe UI", sans-serif';
-  for(const chord of chords){if(!barChordIds.has(chord.id))continue;const note=noteById.get(chord.anchorNoteId),rawSample=note?Number(note.startSample):Number(chord.startSample),sample=Math.max(Number(bar.startSample),Math.min(Number(bar.endSample)-1,rawSample)),time=audioTimeAtScoreSample(sample,p),x=xAtTime(time),text=String(chord.symbol||'?'),width=Math.max(38,ctx.measureText(text).width+14);ctx.fillStyle='#152a20';ctx.strokeStyle='#377a58';ctx.beginPath();ctx.roundRect(Math.max(plot.left,x-width/2),chordY-10,Math.min(width,plot.right-plot.left),20,7);ctx.fill();ctx.stroke();ctx.fillStyle='#a9edc3';ctx.fillText(text,x,chordY,Math.max(30,width-8))}
+  for(const chord of chords){if(!barChordIds.has(chord.id))continue;const note=isStrictWords(p)?null:noteById.get(chord.anchorNoteId),rawSample=note?Number(note.startSample):Number(chord.startSample),sample=Math.max(Number(bar.startSample),Math.min(Number(bar.endSample)-1,rawSample)),time=audioTimeAtScoreSample(sample,p),x=xAtTime(time),text=String(chord.symbol||'?'),width=Math.max(38,ctx.measureText(text).width+14);ctx.fillStyle='#152a20';ctx.strokeStyle='#377a58';ctx.beginPath();ctx.roundRect(Math.max(plot.left,x-width/2),chordY-10,Math.min(width,plot.right-plot.left),20,7);ctx.fill();ctx.stroke();ctx.fillStyle='#a9edc3';ctx.fillText(text,x,chordY,Math.max(30,width-8))}
   ctx.textAlign='left';ctx.font='10px ui-sans-serif, "Segoe UI", sans-serif';ctx.fillStyle='#91a7b8';ctx.fillText('CHORD FLOW',plot.left,chordY-19);
   ctx.textAlign='center';ctx.fillStyle='#9aafbf';for(const beat of beats)ctx.fillText(fmtTime(audioTimeAtScoreSample(scoreSampleAtBeat(beat.beat,p),p)),beat.x,plotBottom+12);
   drawCrossModalOverlay();
@@ -3673,7 +3753,35 @@ $('#deleteBtn').onclick = deleteSelected;
 $('#exportJsonBtn').onclick = exportProject;
 $('#exportZipBtn').onclick = exportProjectZip;
 $('#exportXmlBtn').onclick = exportMusicXML;
-$('#printBtn').onclick = async () => {try{await Promise.all([document.fonts.load('48px Bravura'),document.fonts.load('13px Splentinex')]);await document.fonts.ready;window.print()}catch(error){console.warn('Score font preload failed before print',error);window.print()}};
+async function exportSheetPdf(){
+ if(!state.project?.notes?.length)return toast('Cần có bản nhạc trước khi xuất PDF.');
+ const button=$('#sheetPdfBtn');if(button.disabled)return;button.disabled=true;
+ try{audio.pause();stopSynth();setWorkspaceView('transcription');await Promise.all([document.fonts.load('48px Bravura'),document.fonts.load('13px Splentinex')]);await document.fonts.ready;await new Promise(requestAnimationFrame);document.title=state.project.project.title||'Bản kí âm';window.print()}
+ catch(error){toast('Chưa mở được bản in: '+error.message)}finally{button.disabled=false}
+}
+$('#printBtn').onclick=exportSheetPdf;
+$('#sheetPdfBtn').onclick=exportSheetPdf;
+function openSheetInfo(focusField='title'){
+ if(typeof focusField!=='string')focusField='title';
+ if(!state.project)return toast('Mở bản nhạc trước khi sửa thông tin.');
+ const sessionId=state.activeSession?.id;
+ const options=id=>[...$(id).options].map(option=>({value:option.value,text:option.text}));
+ window.ScoreSheetInfo.open({project:state.project,focusField,meters:options('#meterInput'),keys:options('#keyInput'),save:async values=>{
+  clearTimeout(markDirty.t);while(state._autoSaveRunning)await new Promise(resolve=>setTimeout(resolve,30));state._autoSaveQueued=false;
+  if(state.activeSession?.id!==sessionId)throw new Error('Phiên đã thay đổi. Mở lại thông tin bản nhạc.');
+  const meta=state.project.project,analysis=state.project.analysis;
+  const changed=['title','subtitle','composer','lyricist'].some(key=>(meta[key]||'')!==values[key])||Number(analysis.manualBpm||meta.tempoMap?.find(t=>t.startSample===0)?.bpm||analysis.detectedBpm)!==values.bpm||(analysis.meter||meta.meter||'4/4')!==values.meter||(meta.key||analysis.key||'')!==values.key;
+  if(changed&&!pushCommand('Edit sheet information',()=>{
+   for(const key of ['title','subtitle','composer','lyricist'])state.project.project[key]=values[key];
+   state.project.analysis.manualBpm=values.bpm;state.project.analysis.meter=values.meter;state.project.project.meter=values.meter;
+   state.project.project.key=values.key||null;state.project.analysis.key=values.key||null;
+  }))throw new Error('Chưa áp dụng được thông tin bản nhạc.');
+  clearTimeout(markDirty.t);
+  if(!await saveProject())throw new Error(state._lastSaveError?.message||'Chưa lưu được. Nội dung đang giữ trong bản nháp; thử lưu lại.');
+  toast('Đã lưu thông tin bản nhạc.');
+ }});
+}
+$('#sheetInfoBtn').onclick=openSheetInfo;
 $('#whisperLyricsBtn').onclick = transcribeLyricsWithWhisper;
  $('#remapLyricsBtn').onclick = async()=>{
    if(!state.project)return toast('Open a session before parsing lyrics');
@@ -3788,7 +3896,8 @@ $('#ctxClose').onclick=closePiano;$('#ctxDiscard').onclick=()=>{state.previewMid
 $('#ctxOriginal').onclick=()=>auditionOriginal(inspectorNote());$('#ctxCandidate').onclick=()=>state.previewMidi!=null&&playTone(state.previewMidi,.5);$('#ctxTogether').onclick=()=>{state.selectedId=state.inspectorNoteId;auditionTogether()};
 $('#ctxLoop').setAttribute('aria-pressed','false');$('#ctxLoop').onclick=()=>{const n=inspectorNote();if(!n)return;state.selectedId=n.id;state.loopNote=!state.loopNote;$('#ctxLoop').textContent=state.loopNote?'Lặp đoạn: Bật':'Lặp đoạn: Tắt';$('#ctxLoop').setAttribute('aria-pressed',String(state.loopNote));if(state.loopNote){audio.currentTime=Math.max(0,audioTimeAtScoreSample(n.startSample,state.project)-.05);void audio.play()}else audio.pause()};
 $('#ctxSplit').onclick=()=>inspectorAction(splitNote);$('#ctxMerge').onclick=()=>inspectorAction(mergeNext);$('#ctxDuplicate').onclick=()=>inspectorAction(duplicateNote);$('#ctxDelete').onclick=()=>inspectorAction(deleteSelected);
-$('.workspace-score-modes').append($('.score-size-entry'));$('#ctxScoreSize').textContent='Bố cục ô nhịp';
+// Bar layout remains in the note inspector, not in the sheet toolbar.
+$('#ctxScoreSize').textContent='Bố cục ô nhịp';$('#ctxSizeSummary').hidden=true;
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo()}else if(e.key==='Delete'&&state.selectedId&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)){if($('#noteContext').style.display==='block')inspectorAction(deleteSelected);else deleteSelected()}else if(e.key==='Escape'){closePiano();closeEditPopup();}else if(e.code==='Space'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)&&!document.activeElement.isContentEditable&&$('#noteContext').style.display!=='block'){e.preventDefault();if(!e.repeat)togglePlay()}else if(e.key==='Enter'&&$('#noteContext').style.display==='block'&&state.previewMidi!=null)confirmPitch()});
 $('#ctxScoreSize').onclick=e=>{e.stopPropagation();const note=getNote(),index=note?measureIndexAtSample(note.startSample,buildMeasures(state.project)):state._scoreSizeMeasureIndex,rect=$('#ctxScoreSize').getBoundingClientRect();openScoreSizeMenu(index,rect.left,rect.bottom+6)};
 $('#closeScoreSizeMenu').onclick=closeScoreSizeMenu;
@@ -3847,10 +3956,11 @@ function renderV54Meta(){
   const p=state.project;if(!p)return;
   const proj=p.project||{};
   const st=$('#songSubtitle');if(st)st.textContent=proj.subtitle||'';
+  const tempo=$('#scoreMeta');if(tempo)tempo.textContent=`♩=${Number(scoreTempoSegments(p)[0]?.bpm||120)}`;
   const cr=$('#songCredits');
   if(cr){
     const composer=String(proj.composer||'').trim(),lyricist=String(proj.lyricist||'').trim();
-    cr.textContent=[composer&&'Nhạc: '+composer,lyricist&&'Lời: '+lyricist].filter(Boolean).join('\n');
+    cr.textContent=composer&&composer===lyricist?'Nhạc và lời: '+composer:[composer&&'Nhạc: '+composer,lyricist&&'Lời: '+lyricist].filter(Boolean).join('\n');
     cr.dataset.missing=String(!composer||!lyricist);
   }
   const kb=$('#keyBadge');if(kb)kb.textContent=proj.key||p.analysis?.key||'—';
@@ -3871,12 +3981,13 @@ function renderPageFoot(){
 }
 function renderA4PageFrames(svg,systems,width,sysStart=0,sysEnd=systems){
   const geometry=state._pageGeometry;if(!geometry)return;
-  const pageSize=Math.max(1,geometry.pageSize||8),total=Math.max(1,Math.ceil(systems/pageSize)),all=state.viewMode==='all',pages=all?Array.from({length:total},(_,i)=>i):[Math.max(0,Math.min(total-1,state.page||0))],bleed=18;
-  const title=String(state.project?.lyricsDocument?.title||state.project?.project?.title||'Untitled score').trim(),author=[state.project?.project?.composer,state.project?.project?.lyricist].map(value=>String(value||'').trim()).filter(Boolean).join(' · '),footerText=author?`${title} — ${author}`:title;
+  const pageSize=Math.max(1,geometry.pageSize||8),total=Math.max(1,Math.ceil(systems/pageSize)),all=state.viewMode==='all',pages=all?Array.from({length:total},(_,i)=>i):[Math.max(0,Math.min(total-1,state.page||0))];
+  const paper=document.querySelector('.paper'),style=getComputedStyle(paper),scale=Math.max(.01,svg.getBoundingClientRect().width/width),bleed=(parseFloat(style.paddingLeft)||0)/scale,padTop=(parseFloat(style.paddingTop)||0)/scale,padBottom=(parseFloat(style.paddingBottom)||0)/scale,headerExtent=(paper.querySelector('.paper-head')?.getBoundingClientRect().height||0)/scale+padTop;
+  const title=String(state.project?.project?.title||state.project?.lyricsDocument?.title||'Untitled score').trim(),author=[...new Set([state.project?.project?.composer,state.project?.project?.lyricist].map(value=>String(value||'').trim()).filter(Boolean))].join(' · '),footerText=author?`${title} — ${author}`:title;
   for(const page of pages){
     const pageStart=all?(geometry.pageStarts[page]||0):0,pageHeight=all?(geometry.pageHeights[page]||geometry.metrics.bodyHeight):geometry.metrics.firstBodyHeight;
-    const sheet=document.createElementNS(NS,'rect');sheet.dataset.page=String(page);sheet.setAttribute('x',String(-bleed));sheet.setAttribute('y',String(pageStart));sheet.setAttribute('width',String(width+bleed*2));sheet.setAttribute('height',String(pageHeight));sheet.setAttribute('class','a4-page-surface');svg.insertBefore(sheet,svg.firstChild);
-    if(all&&page<total-1){const nextStart=geometry.pageStarts[page+1]||pageStart+pageHeight+geometry.gap,separator=document.createElementNS(NS,'rect');separator.dataset.page=String(page);separator.setAttribute('x',String(-bleed));separator.setAttribute('y',String(pageStart+pageHeight));separator.setAttribute('width',String(width+bleed*2));separator.setAttribute('height',String(Math.max(1,nextStart-pageStart-pageHeight)));separator.setAttribute('class','a4-page-separator');svg.insertBefore(separator,svg.firstChild)}
+    const sheet=document.createElementNS(NS,'rect');sheet.dataset.page=String(page);sheet.setAttribute('x',String(-bleed));sheet.setAttribute('y',String(pageStart-(page===pages[0]?headerExtent:padTop)));sheet.setAttribute('width',String(width+bleed*2));sheet.setAttribute('height',String(pageHeight+(page===pages[0]?headerExtent:padTop)+padBottom));sheet.setAttribute('class','a4-page-surface');svg.insertBefore(sheet,svg.firstChild);
+    if(all&&page<total-1){const nextStart=geometry.pageStarts[page+1]||pageStart+pageHeight+geometry.gap,separator=document.createElementNS(NS,'rect');separator.dataset.page=String(page);separator.setAttribute('x',String(-bleed));separator.setAttribute('y',String(pageStart+pageHeight+padBottom));separator.setAttribute('width',String(width+bleed*2));separator.setAttribute('height',String(Math.max(1,nextStart-padTop-pageStart-pageHeight-padBottom)));separator.setAttribute('class','a4-page-separator');svg.insertBefore(separator,svg.firstChild)}
     const rule=document.createElementNS(NS,'line'),ruleY=pageStart+pageHeight-31;rule.setAttribute('x1','48');rule.setAttribute('x2',String(width-42));rule.setAttribute('y1',String(ruleY));rule.setAttribute('y2',String(ruleY));rule.setAttribute('class','a4-page-footer-rule');svg.appendChild(rule);
     const text=document.createElementNS(NS,'text');text.setAttribute('x','48');text.setAttribute('y',String(pageStart+pageHeight-14));text.setAttribute('class','a4-page-footer-title');text.textContent=footerText;svg.appendChild(text);
     const number=document.createElementNS(NS,'text');number.setAttribute('x',String(width-42));number.setAttribute('y',String(pageStart+pageHeight-14));number.setAttribute('text-anchor','end');number.setAttribute('class','a4-page-footer-number');number.textContent=`${page+1}/${total}`;svg.appendChild(number);
@@ -3899,34 +4010,37 @@ function renderScoreOverlays(svg,p,measures,w,left,right,systemH,sysStart,sysEnd
   const doc=ensureLyricsDocument();if(doc&&doc.timelineVersion!==3)syncSectionTimeline(p,doc);
   for(const sec of (doc?.sections||[])){
     const sample=Number.isFinite(sec.startSample)?sec.startSample:0,mi=measureIndexAtSample(sample,measures);if(mi<0)continue;
-    const sysAbs=scoreSystemForMeasure(mi);if(sysAbs<sysStart||sysAbs>=sysEnd)continue;
+    const sysAbs=scoreSystemForMeasure(mi);if(!scoreMeasureIsVisible(mi)||sysAbs<sysStart||sysAbs>=sysEnd)continue;
     const x=sampleToX(sr,sample,measures,w,left,right,mPerSystem),top=sysTop(sysAbs);
     const staffTop=top+(state._systemLaneLayouts?.[sysAbs]?.staffOffset||50),rule=document.createElementNS(NS,'line');rule.dataset.scoreSystem=String(sysAbs);rule.setAttribute('x1',x);rule.setAttribute('x2',x);rule.setAttribute('y1',staffTop-2);rule.setAttribute('y2',staffTop+50);rule.setAttribute('class','section-boundary');svg.appendChild(rule);
   }
-  // Tempo labels (per-segment, from tempoMap) — double-click to edit BPM.
-  for(const t of (p.project?.tempoMap||[])){
+  // Display the same effective tempo as bars (manual BPM overrides the first segment).
+  for(const t of scoreTempoSegments(p)){
+    if(t.startSample===0)continue; // Initial tempo shares the heading row with author credits.
+    const stored=(p.project?.tempoMap||[]).findLast(point=>point.startSample===t.startSample);
     const mi=measures.findIndex(m=>t.startSample>=m.startSample&&t.startSample<m.endSample);
     if(mi<0)continue;const sysAbs=scoreSystemForMeasure(mi);
-    if(sysAbs<sysStart||sysAbs>=sysEnd)continue;
+    if(!scoreMeasureIsVisible(mi)||sysAbs<sysStart||sysAbs>=sysEnd)continue;
   const x=sampleToX(sr,t.startSample,measures,w,left,right,mPerSystem);
  const tx=document.createElementNS(NS,'text');tx.dataset.scoreSystem=String(sysAbs);tx.classList.add('score-item');
-     tx.setAttribute('x',x);tx.setAttribute('y',sysTop(sysAbs)+12);tx.setAttribute('text-anchor','middle');tx.setAttribute('dominant-baseline','central');tx.setAttribute('font-size',String(scoreNum('--score-lyric-size',16.25)));tx.setAttribute('class','tempo-mark score-item');tx.textContent=`♩=${(+t.bpm).toFixed(0)}`;
+     tx.setAttribute('x',x);tx.setAttribute('y',sysTop(sysAbs)+12);tx.setAttribute('text-anchor','middle');tx.setAttribute('dominant-baseline','central');tx.setAttribute('font-size',String(scoreNum('--score-lyric-size',16.25)));tx.setAttribute('class','tempo-mark score-item');tx.textContent=`♩=${Number((+t.bpm).toFixed(1))}`;
     tx.addEventListener('dblclick',ev=>{ev.stopPropagation();
+      if(t.startSample===0){openSheetInfo('bpm');return}
       openInlineEditor(ev.clientX,ev.clientY,{title:'Tốc độ (BPM) — đoạn này',
         fields:[{label:'BPM',key:'bpm',value:String(t.bpm)}],
         hint:'Enter áp dụng · Esc hủy. Đổi tempo ở đây đổi cả ô nhịp sau nó.',
-        onApply:v=>pushCommand('Edit tempo',()=>{t.bpm=Math.max(20,Math.min(400,+v.bpm||120));renderTempoMap();renderScore()}),
-        onDelete:()=>pushCommand('Delete tempo',()=>{state.project.project.tempoMap=state.project.project.tempoMap.filter(x=>x!==t)})});
+        onApply:v=>pushCommand('Edit tempo',()=>{if(stored)stored.bpm=Math.max(20,Math.min(400,+v.bpm||120));renderTempoMap();renderScore()}),
+        onDelete:()=>pushCommand('Delete tempo',()=>{state.project.project.tempoMap=state.project.project.tempoMap.filter(x=>x!==stored)})});
     });
-    tx.addEventListener('mousedown',ev=>{ev.stopPropagation();startDragTimedMark(t,ev,'tempo')});
+    if(stored&&t.startSample>0)tx.addEventListener('mousedown',ev=>{ev.stopPropagation();startDragTimedMark(stored,ev,'tempo')});
     svg.appendChild(tx);
   }
   // Chords above the staff — draggable, double-click to edit.
   const chords=chordFlow(p);for(const c of chords){
     const displaySample=refinedDisplaySampleForChord(c,p),mi=measureIndexAtSample(displaySample,measures);
     if(mi<0)continue;const sysAbs=scoreSystemForMeasure(mi);
-    if(sysAbs<sysStart||sysAbs>=sysEnd)continue;
-    const x=sampleToX(sr,displaySample,measures,w,left,right,mPerSystem),slot=state._scoreTimeWarp.systems.get(sysAbs)?.slots?.[mi-scoreSystemRange(sysAbs).start],measureNumberX=slot?(slot.width<42?slot.left+slot.width/2:slot.left+4):x,colocated=chords.filter(item=>Math.abs(refinedDisplaySampleForChord(item,p)-displaySample)<=1),colocatedIndex=Math.max(0,colocated.findIndex(item=>item.id===c.id)),colocatedWidths=colocated.map(item=>scoreChordWidth(item.symbol)),clusterWidth=colocatedWidths.reduce((sum,width)=>sum+width,Math.max(0,colocatedWidths.length-1)*4),clusterOffset=-clusterWidth/2+colocatedWidths.slice(0,colocatedIndex).reduce((sum,width)=>sum+width,0)+scoreChordWidth(c.symbol)/2,clusterShift=x-clusterWidth/2<measureNumberX+8?measureNumberX+8-(x-clusterWidth/2):0,drawX=x+clusterOffset+clusterShift,systemStaffTop=sysTop(sysAbs)+(state._systemLaneLayouts?.[sysAbs]?.staffOffset||50);
+    if(!scoreMeasureIsVisible(mi)||sysAbs<sysStart||sysAbs>=sysEnd)continue;
+    const x=sampleToX(sr,displaySample,measures,w,left,right,mPerSystem),slot=state._scoreTimeWarp.systems.get(sysAbs)?.slots?.[mi-scoreSystemRange(sysAbs).start],measureNumberX=slot?(slot.width<42?slot.left+slot.width/2:slot.left+4):x,colocated=chords.filter(item=>Math.abs(refinedDisplaySampleForChord(item,p)-displaySample)<=1),colocatedIndex=Math.max(0,colocated.findIndex(item=>item.id===c.id)),colocatedWidths=colocated.map(item=>scoreChordWidth(item.symbol)),clusterWidth=colocatedWidths.reduce((sum,width)=>sum+width,Math.max(0,colocatedWidths.length-1)*4),clusterOffset=-clusterWidth/2+colocatedWidths.slice(0,colocatedIndex).reduce((sum,width)=>sum+width,0)+scoreChordWidth(c.symbol)/2,measureLabelRight=measureNumberX+String(mi+1).length*scoreNum('--score-lyric-size',16.25)*.65+6,clusterShift=Math.max(0,measureLabelRight-(x-clusterWidth/2)),drawX=x+clusterOffset+clusterShift,systemStaffTop=sysTop(sysAbs)+(state._systemLaneLayouts?.[sysAbs]?.staffOffset||50);
     const tx=document.createElementNS(NS,'text');tx.dataset.scoreSystem=String(sysAbs);
      tx.setAttribute('x',drawX);tx.setAttribute('text-anchor','middle');tx.setAttribute('y',ScoreLayoutEngine.laneY(systemStaffTop).measure);tx.style.fontSize=`${scoreNum('--score-chord-size',12)*SCORE_CHORD_SCALE}px`;tx.setAttribute('data-anchor-note-id',c.anchorNoteId||'');tx.setAttribute('data-start-sample',String(c.startSample));tx.setAttribute('aria-label',`${c.symbol}, bar ${chordBarBeat(c.startSample,p,measures).bar}, beat ${chordBarBeat(c.startSample,p,measures).beat.toFixed(1)}${chordAnchorNote(c,p)?`, linked to ${chordAnchorLabel(c,p)}`:''}`);
     tx.setAttribute('class','chord-text score-item');tx.textContent=c.symbol;
@@ -3938,7 +4052,7 @@ function renderScoreOverlays(svg,p,measures,w,left,right,systemH,sysStart,sysEnd
   for(const d of (p.project?.dynamics||[])){
     const mi=measures.findIndex(m=>d.startSample>=m.startSample&&d.startSample<m.endSample);
     if(mi<0)continue;const sysAbs=scoreSystemForMeasure(mi);
-    if(sysAbs<sysStart||sysAbs>=sysEnd)continue;
+    if(!scoreMeasureIsVisible(mi)||sysAbs<sysStart||sysAbs>=sysEnd)continue;
     const x=sampleToX(sr,d.startSample,measures,w,left,right,mPerSystem);
     const dynamicsY=sysTop(sysAbs)+(state._systemLaneLayouts?.[sysAbs]?.dynamicsOffset||168);
     const tx=document.createElementNS(NS,'text');tx.dataset.scoreSystem=String(sysAbs);
@@ -4072,7 +4186,46 @@ function updateLyricsSourcePhrase(doc,phrase){
   if(target>=0)lines[target]=phrase.raw;
   doc.rawSource=lines.join('\n');delete state.project.lyricsDraft;state.project.lyricsText=doc.rawSource;state.rawLyricsDraft=null;$('#lyricsInput').value=doc.rawSource;
 }
+function openVocalExtraReview(extra){
+ const p=state.project,rate=p.source.sampleRate;
+ openDraftWordReview({text:'Vocal ngoài lời',review:{candidateStartSample:scoreSampleAtAudioTime(extra.startSample/rate,p),candidateEndSample:scoreSampleAtAudioTime(extra.endSample/rate,p),reasons:[]}},extra);
+}
+function openDraftWordReview(word,extra=null){
+ document.querySelector('#draftWordDialog')?.remove();
+ const project=state.project,rate=project.source.sampleRate,note=(project.notes||[]).find(n=>word.attachedNoteIds?.includes(n.id)),evidence=word.review||{};
+ const dialog=document.createElement('dialog');dialog.id='draftWordDialog';dialog.className='note-lyrics-dialog';dialog.setAttribute('aria-labelledby','draftWordTitle');
+ dialog.innerHTML='<header><h3 id="draftWordTitle"></h3><button type="button" data-close aria-label="Đóng rà từ">×</button></header><form><p data-reasons></p><p class="note-lyrics-help">Nghe giọng hát rồi xác nhận mốc và cao độ. Ô chưa có bằng chứng được để trống.</p><label>Bắt đầu (giây)<input name="start" type="number" min="0" step="0.001" required></label><label>Kết thúc (giây)<input name="end" type="number" min="0" step="0.001" required></label><label>Cao độ<select name="pitch" required><option value="">Chọn sau khi nghe…</option></select></label><p class="note-lyrics-error" role="status" aria-live="polite"></p><footer><button type="button" data-listen>Nghe đoạn</button><button type="button" data-stop>Dừng</button><button type="submit" class="primary">Xác nhận và lưu</button></footer></form>';
+ dialog.querySelector('h3').textContent=extra?'Rà vocal ngoài lời':`Rà từ: ${word.text}`;
+ const reasonNames={missing_timing:'Chưa rõ vị trí hát',uncertain_timing:'Mốc hát chưa chắc',missing_pitch:'Chưa đủ bằng chứng cao độ',overlap:'Mốc chồng từ khác',weak_ctc_support:'Giọng hát chưa khớp rõ với chữ',short_word_window:'Khoảng từ quá ngắn',vocalise_review:'Âm ngân cần nghe lại',approximate_timing:'Mốc gần đúng theo vocal',pitch_varies:'Có luyến hoặc nhiều cao độ trong từ; nghe contour để rà'};
+ dialog.querySelector('[data-reasons]').textContent=window.ScoreLyricReview.describe(word).detail+' '+(evidence.reasons||[]).filter(r=>!['missing_pitch','missing_timing','uncertain_timing'].includes(r)).map(r=>reasonNames[r]||'Cần đối chiếu giọng hát').join(' · ');
+ const form=dialog.querySelector('form'),start=form.elements.start,end=form.elements.end,pitch=form.elements.pitch,status=dialog.querySelector('[role=status]');
+ for(let midi=0;midi<=127;midi++){const option=document.createElement('option');option.value=String(midi);option.textContent=noteName(midi);pitch.appendChild(option)}
+ const a=note?.startSample??evidence.candidateStartSample,b=note?.endSample??evidence.candidateEndSample,m=note?.midi??evidence.candidateMidi;
+ if(Number.isInteger(a))start.value=(a/rate).toFixed(3);if(Number.isInteger(b))end.value=(b/rate).toFixed(3);if(Number.isInteger(m))pitch.value=String(m);
+ if(extra){
+  dialog.querySelector('[data-reasons]').textContent='Đoạn có vocal chưa được gắn vào lời. Có thể là ad-lib, đuôi âm hoặc tiếng vang; không tự thêm chữ.';
+  const textLabel=document.createElement('label');textLabel.textContent='Từ / âm bạn nghe được';const textInput=document.createElement('input');textInput.name='extraText';textInput.required=true;textInput.maxLength=64;textInput.placeholder='Ví dụ: hmm…';textLabel.appendChild(textInput);
+  const afterLabel=document.createElement('label');afterLabel.textContent='Thêm sau từ';const afterSelect=document.createElement('select');afterSelect.name='afterWordId';const first=document.createElement('option');first.value='';first.textContent='Trước từ đầu tiên';afterSelect.appendChild(first);
+  for(const [index,w] of lyricFlowWords(project.lyricsDocument).entries()){const option=document.createElement('option');option.value=w.id;option.textContent=`${index+1}. ${w.text}`;afterSelect.appendChild(option);const sample=window.ScoreLyricReview.sample(w);if(sample!=null&&sample<=a)afterSelect.value=w.id}
+  afterLabel.appendChild(afterSelect);form.prepend(textLabel,afterLabel);
+  const skip=document.createElement('button');skip.type='button';skip.textContent='Bỏ qua đoạn này';skip.onclick=async()=>{if(saving)return;stop();saving=true;const result=await submitArrangementCommand('resolve_vocal_extra',{action:'dismiss',extraId:extra.id});saving=false;if(result)close();else status.textContent=state._lastSaveError?.message||'Chưa lưu được.'};form.querySelector('footer').appendChild(skip);
+ }
+ let saving=false,listening=false;
+ const stop=()=>{if(listening)audio.pause();listening=false;audio.removeEventListener('timeupdate',stopAtEnd)};
+ const stopAtEnd=()=>{if(audio.currentTime>=audioTimeAtScoreSample(Math.round(Number(end.value)*rate),project))stop()};
+ const close=()=>{if(saving)return;stop();dialog.close();dialog.remove()};
+ dialog.querySelector('[data-close]').onclick=close;dialog.querySelector('[data-stop]').onclick=stop;
+ dialog.addEventListener('cancel',event=>{event.preventDefault();close()});dialog.addEventListener('keydown',event=>event.stopPropagation());
+ dialog.querySelector('[data-listen]').onclick=async()=>{stop();if(!start.value||!end.value||Number(end.value)<=Number(start.value)){status.textContent='Nhập mốc bắt đầu và kết thúc để nghe.';return}try{audio.currentTime=Math.max(0,audioTimeAtScoreSample(Math.round(Number(start.value)*rate),project));listening=true;audio.addEventListener('timeupdate',stopAtEnd);await audio.play();status.textContent='Đang nghe audio gốc.'}catch(error){stop();status.textContent=error.message}};
+ form.onsubmit=async event=>{event.preventDefault();if(saving||!start.value||!end.value||!pitch.value)return;stop();saving=true;const button=form.querySelector('[type=submit]');button.disabled=true;status.textContent='Đang lưu…';
+  const payload={wordId:word.id,startSample:Math.round(Number(start.value)*rate),endSample:Math.round(Number(end.value)*rate),midi:Number(pitch.value)};if(extra)Object.assign(payload,{extraId:extra.id,action:'accept',text:form.elements.extraText.value,afterWordId:form.elements.afterWordId.value});
+  const result=await submitArrangementCommand(extra?'resolve_vocal_extra':'resolve_draft_word',payload);
+  saving=false;button.disabled=false;if(result)close();else status.textContent=state._lastSaveError?.message||'Chưa lưu được. Kiểm tra vị trí và thử lại.';
+ };
+ document.body.append(dialog);dialog.showModal();start.focus();
+}
 function openLyricWordPopup(syl,x,y){
+  if(state.project?.project?.editorMode==='words_draft'){openDraftWordReview(syl);return}
   openInlineEditor(x,y,{title:'Lyrics word',fields:[{label:'Word / syllable',key:'text',value:syl.text}],extraActions:[
     {label:'Break +1 note',title:'Shift this word and all following words forward by one existing note',run:()=>breakLyricsBeforeWord(syl)},
     {label:'+ Add word',title:'Insert one word after this word and assign it to an existing note',run:()=>promptAddLyricWordAfter(syl,x,y)}
@@ -4612,7 +4765,7 @@ $('#scoreEditMode').onclick=()=>setEditorMode('edit');
 $('#lyricsAutoShiftMode').onclick=()=>setLyricShiftMode(true);
 $('#lyricsSingleMode').onclick=()=>setLyricShiftMode(false);
 setLyricShiftMode(state.autoShiftLyrics);
-document.addEventListener('dblclick',e=>{if(state.editorMode==='view'&&e.target.closest('.paper')){e.preventDefault();e.stopImmediatePropagation()}},true);
+document.addEventListener('dblclick',e=>{if(state.editorMode==='view'&&e.target.closest('.paper')&&!e.target.closest('.paper-head,.tempo-mark')){e.preventDefault();e.stopImmediatePropagation()}},true);
 document.addEventListener('contextmenu',e=>{if(state.editorMode==='view'&&e.target.closest('.paper')){e.preventDefault();e.stopImmediatePropagation()}},true);
 $('#zoomSelect').onchange=e=>{state.scoreScale=+e.target.value||.9;renderScore();renderPageFoot();closeAppMenus()};
 $('#scoreShell').addEventListener('scroll',()=>{if(state._pageStatusFrame)return;state._pageStatusFrame=requestAnimationFrame(()=>{state._pageStatusFrame=0;renderPageFoot()})},{passive:true});
@@ -4621,28 +4774,11 @@ $('#exportXmlBtn').onclick=exportXmlServer;
 $('#transposeBtn').onclick=e=>openTransposePopup(e.clientX-200,e.clientY+10);
 $('#addChordBtn').onclick=()=>{if(!state.project)return toast('Open audio first');const p=state.project,sr=p.source.sampleRate||44100,start=Math.round(audio.currentTime*sr),note=nearestChordNote(p,start,measureIndexAtSample(start,buildMeasures(p)));if(!note)return toast('Add MIDI notes before creating a chord event');pushCommand('Add chord flow event',()=>{p.project.chords.push({id:uuid(),startSample:note.startSample,anchorNoteId:note.id,symbol:'C',source:'USER_EDIT',confidence:1,authoritative:true,manualPosition:true});p.project.chords=normalizeChordFlow(p.project.chords)});toast('Added chord on the nearest MIDI note; double-click to edit')};
 $('#addDynamicBtn').onclick=()=>{if(!state.project)return toast('Open audio first');const sr=state.project.source.sampleRate,start=Math.round(audio.currentTime*sr);pushCommand('Add dynamics',()=>{state.project.project.dynamics.push({id:uuid(),startSample:start,marking:'mp'})});toast('Đã thêm mp — double-click để sửa')};
-$('#songTitle').addEventListener('dblclick',e=>{
-  if(!state.project)return;
-  openInlineEditor(e.clientX,e.clientY,{title:'Tiêu đề',
-    fields:[{label:'Tên bài hát',key:'title',value:state.project.project.title||''}],
-    hint:'Enter áp dụng · Esc hủy.',
-    onApply:v=>pushCommand('Edit title',()=>{state.project.project.title=v.title||'Untitled'})});
-});
-$('#songSubtitle').addEventListener('dblclick',e=>{
-  if(!state.project)return;
-  openInlineEditor(e.clientX,e.clientY,{title:'Tiêu đề phụ',
-    fields:[{label:'Tiêu đề phụ',key:'subtitle',value:state.project.project.subtitle||''}],
-    hint:'Enter áp dụng · Esc hủy.',
-    onApply:v=>pushCommand('Edit subtitle',()=>{state.project.project.subtitle=v.subtitle||''})});
-});
-$('#songCredits').addEventListener('dblclick',e=>{
-  if(!state.project)return;
-  openInlineEditor(e.clientX,e.clientY,{title:'Người sáng tác',
-    fields:[{label:'Nhạc sĩ sáng tác',key:'composer',value:state.project.project.composer||''},
-            {label:'Người viết lời',key:'lyricist',value:state.project.project.lyricist||''}],
-    hint:'Enter áp dụng · Esc hủy.',
-    onApply:v=>pushCommand('Edit credits',()=>{state.project.project.composer=v.composer||'';state.project.project.lyricist=v.lyricist||''})});
-});
+for(const [id,field] of [['#songTitle','title'],['#songSubtitle','subtitle'],['#songCredits','composer'],['#scoreMeta','bpm']]){
+ const node=$(id);node.tabIndex=0;node.setAttribute('role','button');node.setAttribute('aria-label',node.title);
+ node.addEventListener('dblclick',()=>openSheetInfo(field));
+ node.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();event.stopPropagation();openSheetInfo(field)}});
+}
 function closeEditPopup(){const el=$('#editPopup');if(el)el.style.display='none'}
 window.addEventListener('beforeprint',()=>{
  if(!state.project)return;
@@ -4658,6 +4794,10 @@ window.addEventListener('beforeprint',()=>{
  const width=source.viewBox.baseVal.width;
  for(let pg=0;pg<geometry.pageHeights.length;pg++){
   const clone=paper.cloneNode(true),svg=clone.querySelector('#scoreSvg');
+  // Print clones lose #scoreSvg below. Freeze the preview's text typography so
+  // ID-scoped screen rules cannot fall back to smaller default print lyrics.
+  const previewText=[...source.querySelectorAll('text')],printedText=[...svg.querySelectorAll('text')];
+  for(let i=0;i<previewText.length;i++){const style=getComputedStyle(previewText[i]);for(const property of ['font-family','font-size','font-weight','font-style','letter-spacing'])printedText[i].style.setProperty(property,style.getPropertyValue(property),'important')}
   clone.querySelector('.page-foot')?.remove();clone.querySelector('.score-empty')?.remove();
   if(pg>0)clone.querySelector('.paper-head')?.remove();
   const start=geometry.pageStarts[pg]||0,height=geometry.pageHeights[pg];
@@ -4685,6 +4825,9 @@ window.addEventListener('afterprint',()=>{
    assert real content (piano-roll blocks, export-after-edit, syllable
    sync) instead of only 'canvas present' / 'string present'. */
 window.__ss={get project(){return state.project},get state(){return state},projectToAnalysisResponse};
-initScoreFontControls();requestAnimationFrame(tick);renderAll();void initSessionWorkspace();
+function refreshScoreFontMetrics(){lyricWidthCache.clear();state._scoreTimeWarp=null;if(state.project&&state.mainView==='transcription'&&!document.body.classList.contains('printing')){renderScore();renderPageFoot()}}
+// Never retain fallback-font widths in the page breaks used for preview/print.
+document.fonts.addEventListener('loadingdone',refreshScoreFontMetrics);
+initScoreFontControls();void Promise.all([document.fonts.load('48px Bravura'),document.fonts.load('13px Splentinex')]).then(refreshScoreFontMetrics).catch(error=>console.warn('Score font preload failed',error));requestAnimationFrame(tick);renderAll();void initSessionWorkspace();
 })();
 </script></body></html>

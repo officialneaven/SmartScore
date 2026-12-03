@@ -1,0 +1,16 @@
+{
+  "checks": [
+    "context actions disabled with reason",
+    "inspector guards at 16:9,16:10,16:11,11:10",
+    "pitch edit saves; chords unchanged",
+    "explicit text edit keeps word and note IDs",
+    "reload preserves strict links and repeated-word durations",
+    "API rejects overlap atomically"
+  ],
+  "pageErrors": [],
+  "realSessionWrites": 0,
+  "fixtureSession": "8d741446-51f0-4a9c-9651-33dd50d1b99a",
+  "notes": 3,
+  "words": 3,
+  "revision": 4
+}

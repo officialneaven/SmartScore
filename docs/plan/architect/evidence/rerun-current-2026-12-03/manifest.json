@@ -1,0 +1,80 @@
+{
+  "batch": "current-ctc-v2-2026-12-03",
+  "entries": [
+    {
+      "sessionId": "9c328c96-75bd-4fb7-b6a5-be51392887c9",
+      "name": "Chiều Buông FINAL",
+      "expectedRevision": 12,
+      "status": "applied",
+      "snapshotDigest": "499d588d203a0d753325b3d7c40ea55a78620d9b403ef77339ea81fbec486f7a",
+      "backupHash": "a62db0028eab36ab994fb95ff3c835b2ad9cd0c28c22dfc8506ae17e2a8f84f0",
+      "words": 270,
+      "notes": 263,
+      "pending": 7,
+      "protectedManualNotes": 0,
+      "manualAnchorConflicts": 0,
+      "revision": 13
+    },
+    {
+      "sessionId": "d310d2fe-6497-440e-a0fb-978172f09187",
+      "name": "Tiến Lên Nào, Việt Nam FINAL",
+      "expectedRevision": 82,
+      "status": "applied",
+      "snapshotDigest": "2677e5aa5bdc7be73603de471033d428e576262e4d7f047138b3cb5c85b330c2",
+      "backupHash": "94a9c6616c3140c39e221dc4618c625038788cf712705a7e703a414328cef1f5",
+      "words": 449,
+      "notes": 447,
+      "pending": 2,
+      "protectedManualNotes": 342,
+      "manualAnchorConflicts": 0,
+      "revision": 83
+    },
+    {
+      "sessionId": "1427f09f-c443-4e74-8d92-344ee8b7eecd",
+      "name": "Cứ Mãi Thế Thôi FINAL",
+      "expectedRevision": 10,
+      "status": "applied",
+      "snapshotDigest": "813adcd31cbd596921a106547f0f794e4d6800eeec6d90f05c0626e9fa81ee5c",
+      "backupHash": "0d21d8fbb252c90cb5fca517bae1cce5d384b943302001523c8e9cdf7733917b",
+      "words": 366,
+      "notes": 363,
+      "pending": 3,
+      "protectedManualNotes": 2,
+      "manualAnchorConflicts": 0,
+      "revision": 11
+    },
+    {
+      "sessionId": "64a3b6ed-a56a-4dcf-bcbc-6164b486fda0",
+      "name": "Bông Hoa Mới FINAL",
+      "expectedRevision": 2,
+      "status": "applied",
+      "snapshotDigest": "d74f2a2af14d41d7ea168c2746c81c0205784fb7af9c5613014c58d82bae0164",
+      "backupHash": "7ad890b0e61d4b0c0b824e46fd517fc986161836f593680acd9543d9108323e6",
+      "words": 550,
+      "notes": 539,
+      "pending": 11,
+      "protectedManualNotes": 0,
+      "manualAnchorConflicts": 0,
+      "revision": 3
+    },
+    {
+      "sessionId": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+      "name": "Bông Hoa Mới Acapella",
+      "expectedRevision": 654,
+      "status": "applied",
+      "snapshotDigest": "8a0c6a026f3a042ff65999670002844cfff18101ec70100302a0550b8647169f",
+      "backupHash": "bb9d60e0c1b3b21a8601197f3fcded7c52cb81000fb33e5c08e23337c5bd1e31",
+      "words": 559,
+      "notes": 546,
+      "pending": 13,
+      "protectedManualNotes": 0,
+      "manualAnchorConflicts": 0,
+      "revision": 655
+    }
+  ],
+  "skipped": {
+    "sessionId": "c9b2cb49-2ed4-459c-a6a1-2a58cb68ed90",
+    "revision": 3,
+    "digest": "65726007046a8ed5e95a7f2bfc2fee7da866ad97bb45ca1016a1a9df9da6cc78"
+  }
+}

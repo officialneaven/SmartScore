@@ -2,6 +2,11 @@
 #audioFlowWave{position:absolute;left:86px;top:0}
 #audioChordFlow .audio-flow-chip{min-width:1px;top:8px}
 #audioChordFlow .audio-flow-chip.needs-review{border-style:dashed}
+
+/* View is the printed score preview; review colors remain in Edit/Piano Roll. */
+body[data-score-mode="view"] #scoreSvg :is(.music-symbol,.key-symbol,.note .head,text.lyric,.chord-text,.tempo-mark,.dynamic-mark){fill:#17191d!important;filter:none!important}
+body[data-score-mode="view"] #scoreSvg .note .head{stroke:#17191d!important}
+body[data-score-mode="view"] #scoreSvg .review-dot{display:none!important}
 .timeline-bar-guide{position:absolute;top:0;bottom:0;width:1px;background:#36536b55;pointer-events:none;z-index:1}
 .timing-fix-line,.timing-word-line{position:absolute;top:0;bottom:0;width:2px;background:#facc15;pointer-events:none;z-index:6}
 .timing-word-line{width:1px;background:#c084fc}
@@ -68,6 +73,26 @@ body[data-embed="true"][data-session-screen="detail"] .workspace-view-tabs{paddi
 }
 
 /* Scoped actions live beside notes/waveform; the header contains workspace actions. */
+:root{--lyrics-body-height:84px;--lyrics-ink:#dbe7f3;--lyrics-muted:#91a5bd;--lyrics-warning:#f6d6a1;--lyrics-border:#30435b}
+.audio-lyrics-text{flex:0 0 auto;margin-top:8px;border:1px solid var(--lyrics-border);border-radius:7px;background:#0b1525;color:var(--lyrics-ink);font-size:12px;overflow:hidden}
+.audio-lyrics-text[hidden]{display:none}
+.audio-lyrics-text header{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:6px 10px;border-bottom:1px solid var(--lyrics-border);font-size:12px}
+.audio-lyrics-text header strong{font-size:12px}.audio-lyrics-help{margin-left:auto;color:var(--lyrics-muted)}
+#audioLyricsCounts{color:var(--lyrics-warning)}
+#audioVocalExtras{padding:3px 7px;border:1px solid #725d3c;border-radius:4px;background:#302716;color:var(--lyrics-warning);font:inherit;cursor:pointer}
+#audioVocalExtras[hidden]{display:none}
+.audio-pending-lane[hidden]{display:none}
+.audio-pending-note{top:8px;height:27px;min-width:4px;padding:2px 4px;border:1px dashed #e4b756;background:#302716;color:#ffe3aa;cursor:pointer}
+@media screen and (min-width:900px){body[data-embed="true"][data-main-view="notation"] #audioFlowPage[data-pending-slots="true"] .audio-flow-lanes{grid-template-rows:34px 47px minmax(200px,1fr)49px 112px}}
+#audioLyricsPhrases{height:var(--lyrics-body-height);overflow:auto;overscroll-behavior:contain;padding:5px 10px;scrollbar-width:thin;scrollbar-color:#354b64 #0b1524}
+.audio-lyrics-phrase{display:flex;align-items:baseline;gap:8px;margin:2px 0;line-height:24px}
+.audio-lyrics-section{flex:0 0 100px;color:var(--lyrics-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.audio-lyrics-phrase-words{min-width:0}
+.audio-lyrics-word{display:inline-block;border:0;border-radius:3px;padding:1px 4px;margin:0 1px 2px 0;background:transparent;color:var(--lyrics-ink);font:inherit;line-height:22px;cursor:pointer}
+.audio-lyrics-word[data-kind="timing"]{color:var(--lyrics-warning);text-decoration:underline dashed;text-underline-offset:4px}
+.audio-lyrics-word[data-kind="pitch"],.audio-lyrics-word[data-kind="review"]{color:var(--lyrics-warning);background:#302716}
+.audio-lyrics-word:hover,.audio-lyrics-word.selected{background:#0d4856;color:#effcff}
+.audio-lyrics-word:focus-visible,#audioLyricsPhrases:focus-visible{outline:2px solid #22d3ee;outline-offset:-2px}
 .editor-meta-line{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap;font-size:12px}
 .editor-meta-line #audioFlowMeta{flex:none}
 body[data-session-screen="detail"] .editor-meta-line #saveStatus{display:block;flex:none;max-width:none;overflow:visible;font-size:12px;white-space:nowrap}
@@ -108,3 +133,40 @@ body[data-session-screen="detail"] .audio-flow-review{padding:0;border:0;backgro
 .note-lyrics-dialog label{display:grid;gap:6px;margin-bottom:var(--lyrics-gap)}.note-lyrics-dialog [hidden]{display:none!important}
 .note-lyrics-dialog select,.note-lyrics-dialog input{box-sizing:border-box;width:100%;min-width:0;min-height:36px;padding:7px 9px;border:1px solid var(--lyrics-border);border-radius:6px;background:#0b1422;color:#e2e8f0;font:inherit}
 .note-lyrics-dialog button{min-height:34px;padding:6px 12px;border:1px solid var(--lyrics-border);border-radius:6px;background:#16263b;color:#e2e8f0;font:inherit;cursor:pointer}.note-lyrics-dialog button.primary{background:#087f96;border-color:#22d3ee;color:white}.note-lyrics-dialog button:disabled{opacity:.55;cursor:wait}.note-lyrics-dialog footer{justify-content:flex-end;margin-top:16px}.note-lyrics-dialog .note-lyrics-error{color:#fbbf24;min-height:18px}.note-lyrics-dialog :focus-visible{outline:2px solid #22d3ee;outline-offset:2px}
+
+/* Sheet actions follow the established dark workspace / white paper palette. */
+:root{--sheet-info-width:540px;--sheet-info-gap:12px}
+.sheet-actions{display:none;align-items:center;gap:var(--editor-control-gap);margin-left:auto;flex:0 0 auto;order:10}
+body[data-main-view="transcription"] .sheet-actions{display:flex}
+.sheet-actions button{min-height:var(--editor-control-height);padding:6px 10px;border:1px solid #334155;border-radius:6px;background:#101c2d;color:#dbe7f3;font:12px/1.4 "Be Vietnam Pro",sans-serif;cursor:pointer;white-space:nowrap}
+.sheet-actions button.primary{background:#087f96;border-color:#22b8cf;color:#fff}
+.sheet-actions button:focus-visible{outline:2px solid #22d3ee;outline-offset:2px}
+.sheet-actions button:disabled{opacity:.5;cursor:wait}
+.sheet-info-dialog{width:var(--sheet-info-width)}
+.sheet-info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sheet-info-gap)}
+.sheet-info-dialog header [data-close]{padding:0;min-width:32px;font-size:18px}
+.sheet-info-dialog .note-lyrics-error{margin:0}
+.paper-head .song-credits{max-width:100%;overflow-wrap:anywhere}
+@media print{.sheet-actions,.sheet-info-dialog{display:none!important}}
+
+/* Credits must retain the same ink and typography in preview and print. */
+.paper-head .song-subtitle,.paper-head .song-credits{color:#17191d!important;font-family:var(--score-text-font,Georgia,serif)}
+
+/* One page surface includes the first-page heading; no floating header card. */
+:root{--sheet-heading-top:14px;--sheet-heading-bottom:12px}
+body[data-session-screen="detail"] .paper-head{position:relative;z-index:1;margin:0;padding:var(--sheet-heading-top) 0 var(--sheet-heading-bottom);border:0!important;border-radius:0;background:transparent;box-shadow:none}
+.paper-head [role="button"]{cursor:text}
+.paper-head [role="button"]:focus-visible{outline:1px dashed #0891b2;outline-offset:4px}
+@media print{body[data-session-screen="detail"] #printPages .paper .paper-head{border:0!important;box-shadow:none!important;background:transparent!important}.paper-head [role="button"]{outline:none!important}}
+
+/* Shared page margins and a centered engraving region for preview and PDF. */
+:root{--sheet-margin-x:24px;--sheet-margin-top:28px;--sheet-margin-bottom:28px;--sheet-heading-top:0px;--sheet-heading-bottom:8px}
+body[data-session-screen="detail"] .paper{padding:var(--sheet-margin-top) var(--sheet-margin-x) var(--sheet-margin-bottom)}
+body[data-session-screen="detail"] .paper-head{padding-inline:var(--sheet-content-inset,0%)}
+.paper-head .sheet-tempo{color:#17191d;font-family:var(--score-text-font,Georgia,serif);margin-top:3px}
+.paper-head .song-subtitle:empty{display:none!important}
+@media print{
+ body[data-session-screen="detail"] #printPages .paper-head .subtitle{display:block!important}
+ body[data-session-screen="detail"] #printPages .paper{padding:var(--sheet-margin-top) var(--sheet-margin-x) var(--sheet-margin-bottom)!important}
+ body[data-session-screen="detail"] #printPages .paper .paper-head{margin:0!important;padding:var(--sheet-heading-top) var(--sheet-content-inset,0%) var(--sheet-heading-bottom)!important}
+}

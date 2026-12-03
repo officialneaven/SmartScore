@@ -26,6 +26,14 @@ class ProjectCommandsTest(unittest.TestCase):
         return self.store.apply_command(self.session, revision, command_id,
             {'type': 'update_note', 'payload': {'noteId': 'n1', 'changes': changes or {'midi': 62}}})
 
+    def test_text_mirrors_preserve_exact_utf8_bytes_and_repair_newline_mismatch(self):
+        path=Path(self.temp.name)/'lyrics.md';text='[Verse]\nEm hát\r\nHmmm'
+        path.write_bytes(text.replace('\n','\r\n').encode('utf-8'))
+        self.store._atomic_text(path,text)
+        self.assertEqual(path.read_bytes(),text.encode('utf-8'))
+        self.store._atomic_text(path,text)
+        self.assertEqual(path.read_bytes(),text.encode('utf-8'))
+
     def test_retry_and_conflict(self):
         result = self.command()
         self.assertEqual(result, self.command())
@@ -113,6 +121,32 @@ class ProjectCommandsTest(unittest.TestCase):
             self.store.apply_command(self.session, 1, 'bad-link', {'type':'replace_project','payload':snapshot})
         self.assertEqual(error.exception.status_code, 422)
         self.assertEqual(self.store.get(self.session)['project']['revision'],1)
+
+    def test_strict_words_requires_one_note_per_word(self):
+        project = self.store.get(self.session)['project']
+        project['project']['editorMode'] = 'strict'
+        project['lyricsDocument'] = {'syllables': [{'id': 'w1', 'text': 'Em', 'attachedNoteIds': ['n1']}]}
+        result = self.store.apply_command(self.session, 1, 'strict-ok', {'type': 'replace_project', 'payload': project})
+        self.assertEqual(result['revision'], 2)
+        self.assertEqual(result['project']['notes'][0]['id'], 'n1')
+
+        project['lyricsDocument']['syllables'].append({'id': 'w2', 'text': 'Sẽ', 'attachedNoteIds': ['n1']})
+        with self.assertRaises(SessionStoreError) as caught:
+            self.store.apply_command(self.session, 2, 'strict-count', {'type': 'replace_project', 'payload': project})
+        self.assertEqual(caught.exception.status_code, 422)
+        self.assertEqual(self.store.get(self.session)['project']['revision'], 2)
+
+        project['lyricsDocument']['syllables'] = [
+            {'id': 'w1', 'text': 'Em', 'attachedNoteIds': ['n1']},
+            {'id': 'w2', 'text': 'Sẽ', 'attachedNoteIds': ['n2']},
+        ]
+        project['notes'] = [
+            {'id': 'n1', 'startSample': 100, 'endSample': 500, 'midi': 60},
+            {'id': 'n2', 'startSample': 200, 'endSample': 600, 'midi': 62},
+        ]
+        with self.assertRaises(SessionStoreError) as caught:
+            self.store.apply_command(self.session, 2, 'strict-overlap', {'type': 'replace_project', 'payload': project})
+        self.assertEqual(caught.exception.status_code, 422)
 
     def test_two_writers_only_one_commits(self):
         def write(key):

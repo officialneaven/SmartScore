@@ -1,0 +1,13 @@
+{
+  "checks": [
+    "all words visible with zero notes; no guessed timing or pitch defaults",
+    "explicit timing/pitch creates one USER_EDIT note; playback works",
+    "overlap rejected and dialog remains open",
+    "reload retains corrected note and remaining pending word",
+    "failure visible; retry same session, new job, no fabricated draft",
+    "lyrics reader preserves text; empty, broken and unsupported files reject"
+  ],
+  "pageErrors": [],
+  "fixtureSession": "c0708c1b-5cc4-41cc-9896-49a9fb267bea",
+  "realSourceSessionWrites": 0
+}

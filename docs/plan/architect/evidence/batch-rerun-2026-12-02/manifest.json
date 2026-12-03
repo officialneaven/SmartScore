@@ -1,0 +1,149 @@
+{
+  "batch": "rerun-2026-12-02",
+  "backups": {
+    "d310d2fe-6497-440e-a0fb-978172f09187": {
+      "path": "E:\\WorkHold\\KiAm\\ScoreLocal_V5_2_macOS\\local_data\\batch-rerun-2026-12-02\\backups\\d310d2fe-6497-440e-a0fb-978172f09187.json",
+      "sha256": "8d428cb0cfe8c1f7628dccad435c12052b908d81258d09de4bea18d4ba8f151f",
+      "revision": 62,
+      "notes": 670,
+      "words": 451
+    },
+    "c9b2cb49-2ed4-459c-a6a1-2a58cb68ed90": {
+      "path": "E:\\WorkHold\\KiAm\\ScoreLocal_V5_2_macOS\\local_data\\batch-rerun-2026-12-02\\backups\\c9b2cb49-2ed4-459c-a6a1-2a58cb68ed90.json",
+      "sha256": "aeb59ca920c3e455c68fee0942d31086d68f0fecd5af657d607d4ef7d74a3176",
+      "revision": 3,
+      "notes": 587,
+      "words": 535
+    },
+    "9c328c96-75bd-4fb7-b6a5-be51392887c9": {
+      "path": "E:\\WorkHold\\KiAm\\ScoreLocal_V5_2_macOS\\local_data\\batch-rerun-2026-12-02\\backups\\9c328c96-75bd-4fb7-b6a5-be51392887c9.json",
+      "sha256": "de40333a076cd2da3ea2694e3d8bcdb07defa2b0fd040cb39cd9f102b413f1d9",
+      "revision": 3,
+      "notes": 500,
+      "words": 270
+    },
+    "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3": {
+      "path": "E:\\WorkHold\\KiAm\\ScoreLocal_V5_2_macOS\\local_data\\batch-rerun-2026-12-02\\backups\\02b7bf72-eae1-4e69-9ec2-5f68c2c668c3.json",
+      "sha256": "b9fc227ef5660226dffbb3f3648de7add6dfd32fdec077e447b8b9279d61fd5c",
+      "revision": 652,
+      "notes": 553,
+      "words": 559
+    }
+  },
+  "entries": [
+    {
+      "sessionId": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+      "name": "Bông Hoa Mới Acapella",
+      "new": false,
+      "status": "completed",
+      "runId": "19cd54fd-b0ed-4b47-97c4-a6f1b77f979e",
+      "expectedRevision": 652,
+      "finalFile": null,
+      "stage": "completed",
+      "message": "304 nốt / 559 từ; 255 từ chờ",
+      "inputHashes": {
+        "audio": "12b6c344a53aa8328a75135a248284e067575631ba16ce95418ced43390fc3a6",
+        "lyrics": "90f5b74b8142261edec9b0047d13b8406782c5b92d210bd510fe132ac4942539"
+      },
+      "revision": 653,
+      "notes": 304,
+      "words": 559,
+      "totalTokens": 559,
+      "pendingWords": 255,
+      "reviewWords": 348
+    },
+    {
+      "sessionId": "9c328c96-75bd-4fb7-b6a5-be51392887c9",
+      "name": "Chiều Buông FINAL",
+      "new": false,
+      "status": "completed",
+      "runId": "29f047f9-c394-4bd6-9d69-37cd982a9876",
+      "expectedRevision": 3,
+      "finalFile": "Chieu Buong- ANHTUtran.wav",
+      "stage": "completed",
+      "message": "162 nốt / 270 từ; 108 từ chờ",
+      "inputHashes": {
+        "audio": "f26e9743e2da5ca4f7c1e2469c8709124b91ba6598a7ae276334a1768361be82",
+        "lyrics": "e09517a91d805f0aab0e7963eca2eb4e203da3b00c021e9a028438a5203f93f4"
+      },
+      "revision": 4,
+      "notes": 162,
+      "words": 270,
+      "totalTokens": 270,
+      "pendingWords": 108,
+      "reviewWords": 158
+    },
+    {
+      "sessionId": "d310d2fe-6497-440e-a0fb-978172f09187",
+      "name": "Tiến Lên Nào, Việt Nam FINAL",
+      "new": false,
+      "status": "completed",
+      "runId": "7c411d6f-ec22-4504-bba4-39304cb4f506",
+      "expectedRevision": 62,
+      "finalFile": "Tiến Lên Nào, Việt Nam FINAL.wav",
+      "stage": "completed",
+      "message": "243 nốt / 449 từ; 206 từ chờ",
+      "inputHashes": {
+        "audio": "2e40ae7cf36e507e34f4fc6ef42972a9935290ebceb6edb0bb16976a4eb7684d",
+        "lyrics": "aaedc320ee98a8ddd04469651f21007281f634c61169dc04beba248220027ba6"
+      },
+      "revision": 63,
+      "notes": 243,
+      "words": 449,
+      "totalTokens": 451,
+      "pendingWords": 206,
+      "reviewWords": 269
+    },
+    {
+      "name": "Bông Hoa Mới FINAL",
+      "new": true,
+      "status": "completed",
+      "runId": "f61193b0-b02e-457f-bdf7-5f979ee16998",
+      "audio": "Bông Hoa Mới - ANHTUtran.wav",
+      "pdf": "LYRICS_ BÔNG HOA MỚI.pdf",
+      "sessionId": "64a3b6ed-a56a-4dcf-bcbc-6164b486fda0",
+      "expectedRevision": 0,
+      "stage": "completed",
+      "message": "279 nốt / 550 từ; 271 từ chờ",
+      "inputHashes": {
+        "audio": "c26c3c89bfea7743f2930f1483bf95f5f5594e5adc6c4b12944443f3aeb7720b",
+        "lyrics": "0ac46c1fcd9c1a05665dcbfeeba540132cd8ed3dd27765dd7dc8b62a1fa49177"
+      },
+      "revision": 1,
+      "notes": 279,
+      "words": 550,
+      "totalTokens": 553,
+      "pendingWords": 271,
+      "reviewWords": 358
+    },
+    {
+      "name": "Cứ Mãi Thế Thôi FINAL",
+      "new": true,
+      "status": "completed",
+      "runId": "0280e4c7-2078-418c-8713-dfd98cb17661",
+      "audio": "Cứ Mãi Thế Thôi - ANHTUtran.wav",
+      "pdf": "LYRICS_ CMTT.pdf",
+      "sessionId": "1427f09f-c443-4e74-8d92-344ee8b7eecd",
+      "expectedRevision": 0,
+      "stage": "completed",
+      "message": "190 nốt / 366 từ; 176 từ chờ",
+      "inputHashes": {
+        "audio": "5adeb73a666adaffa1fc3e70aabb42564bd3af8c46162da91747383e7bd9aeb2",
+        "lyrics": "ac98f033ba48348097b624f71327aeac4a975dd33d2e4207009241322cc79146"
+      },
+      "revision": 1,
+      "notes": 190,
+      "words": 366,
+      "totalTokens": 366,
+      "pendingWords": 176,
+      "reviewWords": 242
+    }
+  ],
+  "skipped": [
+    {
+      "id": "c9b2cb49-2ed4-459c-a6a1-2a58cb68ed90",
+      "name": "Mùa Muốn Yêu FINAL",
+      "reason": "User previously skipped; no authoritative lyrics/PDF"
+    }
+  ]
+}

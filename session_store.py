@@ -92,12 +92,12 @@ class LocalSessionStore:
     def _atomic_text(path: Path, value: str) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         try:
-            if path.read_text(encoding="utf-8") == value:
+            if path.read_bytes() == value.encode("utf-8"):
                 return
         except OSError:
             pass
         temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
-        temporary.write_text(value, encoding="utf-8")
+        temporary.write_bytes(value.encode("utf-8"))
         os.replace(temporary, path)
 
     @staticmethod
@@ -667,6 +667,7 @@ class LocalSessionStore:
                         "updatedAt": row["updated_at"],
                         "projectTitle": row["project_title"],
                         "noteCount": len((project or {}).get("notes") or []),
+                        "automaticDraft": bool((project or {}).get("autoTranscription")),
                         "finalized": bool(project and (project.get("finalization") or {}).get("contentHash") == self._score_content_hash(project)),
                         "validationStatus": validation.get("status") or "UNKNOWN",
                         "timingMismatchCount": validation.get("timingMismatchCount") or 0,
@@ -867,7 +868,41 @@ class LocalSessionStore:
                     from chord_arrangement import repair_legacy_blank_states
                     original = json.loads(json.dumps(project))
                     repaired = repair_legacy_blank_states(project)
-                    if command.get("type") == "replace_project":
+                    if command.get('type') == 'apply_auto_transcription':
+                        payload=command.get('payload') or {}
+                        if project.get('notes') or project.get('autoTranscription'):
+                            raise SessionStoreError('Phiên đã có bản nhạc; không ghi đè chỉnh sửa.',409)
+                        expected=payload.get('expectedInputs')
+                        actual={r['kind']:r['sha256'] for r in conn.execute("SELECT kind,sha256 FROM session_inputs WHERE kind IN ('audio','lyrics')")}
+                        if not isinstance(expected,dict) or set(expected)!={'audio','lyrics'} or actual!=expected:
+                            raise SessionStoreError('Audio hoặc lyrics đã thay đổi; hãy chạy lại.',409)
+                        candidate=payload.get('project')
+                        if not isinstance(candidate,dict) or (candidate.get('project') or {}).get('editorMode')!='words_draft':
+                            raise SessionStoreError('Thiếu bản nháp words-first.',422)
+                        if (candidate.get('source') or {}).get('sha256')!=actual['audio']:
+                            raise SessionStoreError('Audio hash không khớp bản nháp.',409)
+                        if hashlib.sha256(candidate.get('lyricsText','').encode('utf-8')).hexdigest()!=actual['lyrics']:
+                            raise SessionStoreError('Lời bản nháp khác lời người dùng.',409)
+                        project=self._validate_editor_snapshot(project,candidate)
+                    elif command.get('type') == 'resolve_draft_word':
+                        from automatic_score import resolve_word
+                        try:resolve_word(project,command.get('payload'));project=self._validate_editor_snapshot(project,project)
+                        except (ValueError,TypeError,KeyError) as error:raise SessionStoreError(str(error),422) from error
+                    elif command.get('type') == 'resolve_vocal_extra':
+                        from automatic_score import resolve_vocal_extra
+                        try:resolve_vocal_extra(project,command.get('payload'));project=self._validate_editor_snapshot(project,project)
+                        except (ValueError,TypeError,KeyError) as error:raise SessionStoreError(str(error),422) from error
+                    elif command.get('type') == 'restore_project_version':
+                        target = (command.get('payload') or {}).get('revision')
+                        if type(target) is not int or target < 0:
+                            raise SessionStoreError('Choose a saved revision to restore', 422)
+                        saved = conn.execute('SELECT project_json FROM project_versions WHERE revision=?', (target,)).fetchone()
+                        if not saved:
+                            saved = conn.execute("SELECT json_extract(result_json, '$.project') FROM project_commands WHERE revision=?", (target,)).fetchone()
+                        if not saved:
+                            raise SessionStoreError('Saved version not found', 404)
+                        project = self._validate_editor_snapshot(project, json.loads(saved[0]))
+                    elif command.get("type") == "replace_project":
                         candidate = json.loads(json.dumps(command.get("payload")))
                         if isinstance(candidate, dict):
                             repaired += repair_legacy_blank_states(candidate, persisted=original)
@@ -908,6 +943,9 @@ class LocalSessionStore:
                         if not isinstance(command.get('payload'), dict) or command['payload'].get('reviewed') is not True:
                             raise SessionStoreError('Confirm that you have reviewed the score before saving the final version', 422)
                         project = self._validate_editor_snapshot(project, project)
+                        if (project.get('project') or {}).get('editorMode')=='words_draft' and any(
+                                w.get('kind')!='PLACEHOLDER' and not w.get('attachedNoteIds') for w in project['lyricsDocument']['syllables']):
+                            raise SessionStoreError('Còn từ chưa có mốc hoặc cao độ. Rà các từ chờ trước khi lưu bản cuối.',422)
                         notes = sorted(project['notes'], key=lambda note: note['startSample'])
                         if not notes:
                             raise SessionStoreError('Add notes before saving a final version', 422)
@@ -925,6 +963,12 @@ class LocalSessionStore:
                             raise SessionStoreError(str(error), 422) from error
                     else:
                         self._apply_note_update(project, command)
+                    if (original.get('project') or {}).get('editorMode') in ('strict','words_draft') and command.get('type') != 'restore_project_version':
+                        if (project.get('project') or {}).get('editorMode') != original['project']['editorMode']:
+                            raise SessionStoreError('Không thể bỏ chế độ 1 từ–1 nốt khi lưu. Dùng phục hồi phiên bản nếu cần quay lại.', 422)
+                    if (project.get('project') or {}).get('editorMode') in ('strict','words_draft'):
+                        # All command paths, including generic update_note, must pass.
+                        self._validate_strict_words(project)
                     if repaired:
                         conn.execute("INSERT INTO project_migrations VALUES (?,?,?,?,?)",
                                      (command_id, 'chord-is-blank-v1', revision, self._now(),
@@ -1012,12 +1056,70 @@ class LocalSessionStore:
             validate_chord_slots(candidate)
         except (ValueError, TypeError) as error:
             raise SessionStoreError(str(error), 422) from error
+        strict = (candidate.get("project") or {}).get("editorMode") in ('strict','words_draft')
+        if strict:
+            LocalSessionStore._validate_strict_words(candidate)
         result = json.loads(json.dumps(candidate))
         # Final status may only be granted by the reviewed finalize command.
         result.pop('finalization', None)
         if current.get('finalization'):
             result['finalization'] = json.loads(json.dumps(current['finalization']))
         return result
+
+    @staticmethod
+    def _validate_strict_words(candidate: dict[str, Any]) -> None:
+        """Words-first strict contract: one spoken word maps to exactly one note, no overlap."""
+        from refined_output import _lyrics_in_source_order
+        notes = candidate.get("notes") or []
+        all_words = (candidate.get('lyricsDocument') or {}).get('syllables') or []
+        if any(not isinstance(w, dict) or not isinstance(w.get('id'), str) or not w['id'] for w in all_words):
+            raise SessionStoreError('Strict words contract failed: invalid word ID', 422)
+        if len({w['id'] for w in all_words}) != len(all_words):
+            raise SessionStoreError('Strict words contract failed: duplicate word IDs', 422)
+        words = [w for w in _lyrics_in_source_order(candidate) if w.get('kind') != 'PLACEHOLDER']
+        draft=(candidate.get('project') or {}).get('editorMode')=='words_draft'
+        if any(w.get('attachedNoteIds') for w in all_words if w.get('kind') == 'PLACEHOLDER'):
+            raise SessionStoreError('Strict words contract failed: placeholder cannot own a note', 422)
+        if len(notes)>len(words) or not draft and len(notes)!=len(words):
+            raise SessionStoreError(
+                f"Strict words contract failed: {len(words)} spoken words require {len(words)} notes, found {len(notes)}", 422)
+        by_id = {}
+        for note in notes:
+            if (not isinstance(note, dict) or not isinstance(note.get('id'), str) or not note['id']
+                    or note['id'] in by_id or any(type(note.get(k)) is not int for k in ('startSample', 'endSample', 'midi'))
+                    or not 0 <= note['midi'] <= 127):
+                raise SessionStoreError('Strict words contract failed: invalid or duplicate note', 422)
+            by_id[note['id']] = note
+        ordered = sorted(notes, key=lambda n: (n['startSample'], n['endSample']))
+        previous = None
+        for note in ordered:
+            if note.get("endSample", 0) <= note.get("startSample", 0):
+                raise SessionStoreError(f"Strict words contract failed: note {note.get('id')} has non-positive duration", 422)
+            if previous is not None and note.get("startSample", 0) < previous.get("endSample", 0):
+                raise SessionStoreError("Strict words contract failed: notes overlap in strict mode", 422)
+            previous = note
+        owners = set()
+        previous_end = None
+        for word in words:
+            links = word.get("attachedNoteIds") or []
+            if draft and not links:
+                review=word.get('review') or {}
+                if review.get('status')!='pending' or not review.get('reasons'):
+                    raise SessionStoreError('Từ chưa có nốt phải có trạng thái chờ và lý do cần rà.',422)
+                continue
+            if not isinstance(links, list) or len(links) != 1 or not isinstance(links[0], str):
+                raise SessionStoreError(
+                    f"Strict words contract failed: word {word.get('id')} must attach exactly one note, got {len(links)}", 422)
+            if links[0] not in by_id or links[0] in owners:
+                raise SessionStoreError('Strict words contract failed: missing note or shared ownership', 422)
+            owners.add(links[0]); note = by_id[links[0]]
+            if previous_end is not None and note['startSample'] < previous_end:
+                raise SessionStoreError('Strict words contract failed: note order differs from source lyrics', 422)
+            previous_end = note['endSample']
+            if (note.get('lyricSyllableId') not in (None, word['id'])
+                    or note.get('lyricSyllableIds', [word['id']]) != [word['id']]):
+                raise SessionStoreError('Strict words contract failed: inconsistent note-to-word link', 422)
+        if len(owners)!=len(notes):raise SessionStoreError('Bản nháp có nốt không thuộc từ nào.',422)
 
     @staticmethod
     def _validate_bar_tags(project: dict[str, Any]) -> None:
@@ -1114,6 +1216,13 @@ class LocalSessionStore:
         lyrics_digest = hashlib.sha256(lyrics.encode("utf-8")).hexdigest() if isinstance(lyrics, str) else None
         with closing(self._connect(db_path)) as conn:
             conn.execute("BEGIN IMMEDIATE")
+            current_row = conn.execute('SELECT project_json FROM session_info WHERE session_id=?', (session_id,)).fetchone()
+            current = json.loads(current_row[0]) if current_row[0] else {}
+            strict_current = (current.get('project') or {}).get('editorMode') in ('strict','words_draft')
+            if strict_current and (project_copy.get('project') or {}).get('editorMode') != current['project']['editorMode']:
+                raise SessionStoreError('Use saved-version recovery to leave strict words mode', 422)
+            if strict_current or (project_copy.get('project') or {}).get('editorMode') in ('strict','words_draft'):
+                self._validate_editor_snapshot(current, project_copy)
             requires_base_revision = bool(conn.execute("SELECT 1 FROM project_commands LIMIT 1").fetchone())
             if requires_base_revision or expected_revision is not None:
                 current_row = conn.execute("SELECT project_json FROM session_info WHERE session_id = ?",

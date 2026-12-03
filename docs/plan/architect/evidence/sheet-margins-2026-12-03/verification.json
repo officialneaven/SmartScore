@@ -1,0 +1,29 @@
+{
+  "checks": [
+    "four PC ratios; cancel makes no write",
+    "invalid BPM blocked; network failure retains form; retry saves without note/word changes",
+    "reload persists metadata; shared/separate author credits render",
+    "double-click title/subtitle/credits/BPM focuses its field; keyboard Enter opens editor",
+    "PDF button invokes print; actual PDF has preview page count and Vietnamese title/subtitle/credits; no export write"
+  ],
+  "heading": {
+    "inside": true,
+    "border": "0px",
+    "shadow": "none"
+  },
+  "margins": {
+    "left": 92.12945556640625,
+    "right": 92.1295166015625,
+    "creditRight": 1104.875,
+    "staffRight": 1104.8699951171875
+  },
+  "pageErrors": [],
+  "pdfPages": 4,
+  "parity": {
+    "pages": 4,
+    "equal": true,
+    "credits": "Nhạc: ANHTUtran\nLời: Người viết lời",
+    "previewUnchanged": true
+  },
+  "realSessionWrites": 0
+}

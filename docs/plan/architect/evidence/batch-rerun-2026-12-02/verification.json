@@ -1,0 +1,81 @@
+{
+  "checks": [
+    {
+      "name": "Bông Hoa Mới Acapella",
+      "sessionId": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+      "revision": 653,
+      "words": 559,
+      "tokens": 559,
+      "notes": 304,
+      "pending": 255,
+      "review": 348,
+      "audioDecoded": true,
+      "playback": true,
+      "editorReviewDialog": true,
+      "readonly": true
+    },
+    {
+      "name": "Chiều Buông FINAL",
+      "sessionId": "9c328c96-75bd-4fb7-b6a5-be51392887c9",
+      "revision": 6,
+      "words": 270,
+      "tokens": 270,
+      "notes": 162,
+      "pending": 108,
+      "review": 158,
+      "audioDecoded": true,
+      "playback": true,
+      "editorReviewDialog": true,
+      "readonly": true
+    },
+    {
+      "name": "Tiến Lên Nào, Việt Nam FINAL",
+      "sessionId": "d310d2fe-6497-440e-a0fb-978172f09187",
+      "revision": 63,
+      "words": 449,
+      "tokens": 451,
+      "notes": 243,
+      "pending": 206,
+      "review": 269,
+      "audioDecoded": true,
+      "playback": true,
+      "editorReviewDialog": true,
+      "readonly": true
+    },
+    {
+      "name": "Bông Hoa Mới FINAL",
+      "sessionId": "64a3b6ed-a56a-4dcf-bcbc-6164b486fda0",
+      "revision": 1,
+      "words": 550,
+      "tokens": 553,
+      "notes": 279,
+      "pending": 271,
+      "review": 358,
+      "audioDecoded": true,
+      "playback": true,
+      "editorReviewDialog": true,
+      "readonly": true
+    },
+    {
+      "name": "Cứ Mãi Thế Thôi FINAL",
+      "sessionId": "1427f09f-c443-4e74-8d92-344ee8b7eecd",
+      "revision": 1,
+      "words": 366,
+      "tokens": 366,
+      "notes": 190,
+      "pending": 176,
+      "review": 242,
+      "audioDecoded": true,
+      "playback": true,
+      "editorReviewDialog": true,
+      "readonly": true
+    }
+  ],
+  "skippedUnchanged": {
+    "id": "c9b2cb49-2ed4-459c-a6a1-2a58cb68ed90",
+    "name": "Mùa Muốn Yêu FINAL",
+    "reason": "User previously skipped; no authoritative lyrics/PDF"
+  },
+  "pageErrors": [],
+  "verificationWrites": 0
+}

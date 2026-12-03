@@ -1,0 +1,28 @@
+{
+  "sessionId": "1427f09f-c443-4e74-8d92-344ee8b7eecd",
+  "revision": 13,
+  "chords": 96,
+  "symbols": [
+    "",
+    "Am7",
+    "B7",
+    "Bm",
+    "Bm7",
+    "D",
+    "Em",
+    "Em7"
+  ],
+  "layout": {
+    "bpm": "♩=80",
+    "credits": "Nhạc và lời: ANHTUtran",
+    "sameRow": true,
+    "gapToStaff": 50.47633361816406,
+    "previewChordCount": 96
+  },
+  "parity": {
+    "equal": true,
+    "pages": 4
+  },
+  "browserWrites": [],
+  "pageErrors": []
+}

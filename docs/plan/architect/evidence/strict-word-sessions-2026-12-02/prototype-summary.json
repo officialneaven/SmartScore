@@ -1,0 +1,85 @@
+{
+  "sessions": [
+    {
+      "sessionId": "02b7bf72-eae1-4e69-9ec2-5f68c2c668c3",
+      "expectedRevision": 652,
+      "sourceHash": "12b6c344a53aa8328a75135a248284e067575631ba16ce95418ced43390fc3a6",
+      "snapshotDigest": "dc7363e5709a9f3409525080d2b443d2345e8b33103a28b255e41db59dd6812f",
+      "lyricsDigest": "86fd5c76bf433ab7304a1dbc8b229e1ca36d029642d26ff026b51259689d98df",
+      "modelRevision": "50a30dadb3ec98a0d4cdb1eb1ea315aff538f7c2",
+      "algorithm": "vi-ctc-locked-transcript/v1",
+      "modelLicense": "CC-BY-NC-4.0; evaluation only",
+      "status": "proposal_only",
+      "sessionWrites": 0,
+      "userConfirmedPronunciations": {
+        "33f0c5b1-3474-4e07-8c47-f105f73844dd": "năm",
+        "04b511e7-1e74-4822-aa59-534f6a15ba5c": "sáu"
+      },
+      "proposedNonSpokenTokens": [],
+      "words": 559,
+      "unresolved": 312,
+      "pitchUnresolved": 255,
+      "review": 247,
+      "requiresListening": true,
+      "readyToApply": false,
+      "snapshotUnchangedVerified": true
+    },
+    {
+      "sessionId": "9c328c96-75bd-4fb7-b6a5-be51392887c9",
+      "expectedRevision": 3,
+      "sourceHash": "f26e9743e2da5ca4f7c1e2469c8709124b91ba6598a7ae276334a1768361be82",
+      "snapshotDigest": "aa8f80eb737e97f73be6cdf3a728b9fffca867dd5f2bffc41536f03849cb9cef",
+      "lyricsDigest": "8b1187529bf858a1c98b8364c0cb7fd51d03060143e6af2c10468700aaa9b06f",
+      "modelRevision": "50a30dadb3ec98a0d4cdb1eb1ea315aff538f7c2",
+      "algorithm": "vi-ctc-locked-transcript/v1",
+      "modelLicense": "CC-BY-NC-4.0; evaluation only",
+      "status": "proposal_only",
+      "sessionWrites": 0,
+      "userConfirmedPronunciations": {},
+      "proposedNonSpokenTokens": [],
+      "words": 270,
+      "unresolved": 165,
+      "pitchUnresolved": 108,
+      "review": 105,
+      "requiresListening": true,
+      "readyToApply": false,
+      "snapshotUnchangedVerified": true
+    },
+    {
+      "sessionId": "d310d2fe-6497-440e-a0fb-978172f09187",
+      "expectedRevision": 62,
+      "sourceHash": "2e40ae7cf36e507e34f4fc6ef42972a9935290ebceb6edb0bb16976a4eb7684d",
+      "snapshotDigest": "ce67abe44b35058107f21de7e538fe32cab78156c669742cf287aebff2f292d4",
+      "lyricsDigest": "5c7717c9b14b6dad722e71162063f671ddd1174b81e5e9456ef4e0d6b1846970",
+      "modelRevision": "50a30dadb3ec98a0d4cdb1eb1ea315aff538f7c2",
+      "algorithm": "vi-ctc-locked-transcript/v1",
+      "modelLicense": "CC-BY-NC-4.0; evaluation only",
+      "status": "proposal_only",
+      "sessionWrites": 0,
+      "userConfirmedPronunciations": {},
+      "proposedNonSpokenTokens": [
+        {
+          "wordId": "a70bcb5d-ddd2-4916-bede-a8a566267b35",
+          "text": "(",
+          "kind": "PLACEHOLDER"
+        },
+        {
+          "wordId": "45e33da1-5341-4580-9737-ed65928eb813",
+          "text": ")",
+          "kind": "PLACEHOLDER"
+        }
+      ],
+      "words": 449,
+      "unresolved": 258,
+      "pitchUnresolved": 206,
+      "review": 191,
+      "requiresListening": true,
+      "readyToApply": false,
+      "snapshotUnchangedVerified": true
+    }
+  ],
+  "sessionWrites": 0,
+  "skipped": [
+    "Mùa Muốn Yêu"
+  ]
+}

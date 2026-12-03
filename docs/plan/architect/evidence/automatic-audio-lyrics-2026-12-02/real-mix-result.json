@@ -1,0 +1,25 @@
+{
+  "job": {
+    "id": "61dc1788-3a32-4500-8639-3c835d43a848",
+    "sessionId": "9616dede-3f98-417e-89aa-84dd8d3af393",
+    "status": "completed",
+    "progress": 100,
+    "stage": "completed",
+    "message": "Bản kí âm nháp đã sẵn sàng.",
+    "mode": "AUDIO",
+    "expectedRevision": 0,
+    "inputHashes": {
+      "audio": "d086dcf05319636b8ced6325c90b49e80bd332156152e1cc0fc65528fba9e458",
+      "lyrics": "d1c5c8fcca44b53eb112177b924beae01855af3e65b0fef9da19a5846557fcd3"
+    },
+    "fingerprint": "cd0aaae4b3d8da8175044bd2a4ef214d19c7445c0625e0b25ef669a620c02b91",
+    "revision": 1,
+    "notes": 10,
+    "words": 24,
+    "pendingWords": 14
+  },
+  "sourceWords": 24,
+  "keptWords": 24,
+  "sourceSessionWrites": 0,
+  "pipeline": "BS-RoFormer -> local pinned CTC -> word-window measured pitch -> atomic draft"
+}

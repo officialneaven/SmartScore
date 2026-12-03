@@ -58,6 +58,15 @@ class RefinedAlignmentTest(unittest.TestCase):
                           validation['sharedNoteWords'][0]['words']],
                          ['word-1', 'word-2'])
 
+    def test_words_draft_does_not_snap_engraved_word_attack_to_barline(self):
+        project={'source':{'sampleRate':1000,'duration':5},'analysis':{'manualBpm':120,'meter':'4/4'},
+                 'project':{'editorMode':'words_draft','tempoMap':[{'startSample':0,'bpm':120}]},
+                 'notes':[{'id':'n','startSample':1997,'endSample':2200,'midi':60}],
+                 'lyricsDocument':{'syllables':[{'id':'w','text':'Em','targetSample':1997,'attachedNoteIds':['n']}]}}
+        refined=build_refined_output(project)
+        fragments=refined['notation']['noteFragments']
+        self.assertEqual(min(n['startSample'] for n in fragments),1997)
+
     def test_audio_without_notes_is_not_ready(self):
         project = {'id': 'no-notes', 'source': {'sampleRate': 1000,
                                                'duration': 4}}

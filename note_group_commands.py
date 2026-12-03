@@ -16,6 +16,8 @@ def apply_note_group(project, payload):
     if len(selected) != len(wanted):
         raise ValueError('Some selected notes no longer exist')
     action = payload.get('action')
+    if (project.get('project') or {}).get('editorMode') in ('strict', 'words_draft') and action in {'split', 'duplicate', 'merge', 'delete', 'extend'}:
+        raise ValueError('Chế độ 1 từ–1 nốt: không tách, nhân, gộp, xóa nốt hoặc nối thêm nốt vào từ. Hãy sửa lời có chủ ý.')
     metadata = project.setdefault('project', {})
     notation = metadata.setdefault('notationOverrides', {})
     if action == 'delete':
