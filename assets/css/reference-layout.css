@@ -170,3 +170,5 @@ body[data-session-screen="detail"] .paper-head{padding-inline:var(--sheet-conten
  body[data-session-screen="detail"] #printPages .paper{padding:var(--sheet-margin-top) var(--sheet-margin-x) var(--sheet-margin-bottom)!important}
  body[data-session-screen="detail"] #printPages .paper .paper-head{margin:0!important;padding:var(--sheet-heading-top) var(--sheet-content-inset,0%) var(--sheet-heading-bottom)!important}
 }
+
+.midi-monitor-sound{border-top:1px solid #26374c;padding:10px 0;display:grid;gap:8px}.midi-monitor-sound label{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:8px}.midi-monitor-sound select,.midi-monitor-sound button{min-height:32px;max-width:100%;padding:3px 8px;background:#15263a;border:1px solid #475569;border-radius:6px;color:#e2e8f0;font:inherit}.midi-monitor-sound>div{display:flex;gap:8px}.midi-monitor-sound p{margin:0;overflow-wrap:anywhere}.midi-monitor-sound p[data-state="error"]{color:#fbbf24}

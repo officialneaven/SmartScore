@@ -11,6 +11,8 @@ const browserRules = {
 };
 
 export default [
+  { ignores: ['assets/vendor/piano-worklet.js'] },
+  { files: ['assets/js/piano-processor.mjs'], languageOptions: { sourceType:'module', globals: {AudioWorkletProcessor:'readonly',registerProcessor:'readonly',sampleRate:'readonly',currentTime:'readonly'} }, rules:browserRules },
   {
     files: ['index.html', 'assets/**/*.js'],
     plugins: { html },

@@ -132,3 +132,13 @@ Kiểm khi triển khai: npmci/test:lint/lint, Python command/migration/exportte
 ## Checkpoint triển khai 29-11-2026 (sau yêu cầu Continue)
 
 P1/P2: đã triểnkhai volume5mức/lớp, giữsettings/reload/portable và hashbảncuối; metadata mộtline,5PCsizes;21JS/24Python/browsertest10nhóm pass. Thêm bảo vệnhápphụchồi vàsaveACK khôngghiđèeditmới. Chưa đủevidence cho mọifailurecase/headroom/loudness vànghebằngtai nênkhônggọi toànP6đạt. P3/P4/P5/P7 vẫn mở, SF2chưaphát. User bổsung lỗi nhận dạngchords vànốt10ms: xem `2026-11-29-acoustic-quality-repair.md` để tiếptục, cócheckpoint3phiênvàregressions. Không bỏ các yêu cầu ANCHOR/PIANO/STREAM ởtrên.
+
+
+## Checkpoint 04-12-2026 — piano đã phát bằng SF2
+
+P5 đã triển khai engine/bank local cho monitor và Inspector/chord audition;
+36 JS +14 Python tests và9 nhóm browser/PCM pass,4PC ảnh đã xem. Bank
+Full Grand Piano/Grand, không đưa SF2 vào Git. Có hash/preset portable,
+loading/error/relink và cleanup future notes/release tails. Chi tiết và giới hạn
+nghe A/B: [plan P5](2026-12-04-piano-soundfont.md).
+P3/P4 signed anchor vẫn chưa triển khai; P6 chưa hoàn tất phần preroll/export.

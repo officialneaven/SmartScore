@@ -56,8 +56,10 @@ class PortableTest(unittest.TestCase):
     def test_monitor_settings_roundtrip_preserves_final_music_hash(self):
         before = self.store.get(self.sid)['project']
         digest = self.store._score_content_hash(before)
-        settings = {'version':1, 'layers':{'source':True,'notes':True,'chords':False},
-                    'levels':{'source':80,'notes':40,'chords':20},'speed':.75}
+        settings = {'version':2, 'layers':{'source':True,'notes':True,'chords':False},
+                    'levels':{'source':80,'notes':40,'chords':20},'speed':.75,
+                    'piano':{'id':'a'*64,'name':'Local piano',
+                             'preset':{'name':'Grand','program':0,'bankMSB':0,'bankLSB':0}}}
         before['auditionSettings'] = settings
         result = self.store.apply_command(self.sid, before['revision'], 'monitor-settings',
                                          {'type':'replace_project','payload':before})

@@ -68,12 +68,14 @@ from export_musicxml import build_musicxml
 from export_midi import build_midi
 from session_store import session_store, SessionStoreError
 from db_store import db_store
+from piano_banks import PianoBanks, MAX_BANK_BYTES
 
 ROOT = Path(__file__).resolve().parent
 WORK = Path(os.environ.get('SCORE_ENGINE_DATA_DIR', ROOT / 'local_data'))
 MODELS = Path(os.environ.get('SCORELOCAL_MODELS_DIR', ROOT / 'models'))
 WORK.mkdir(exist_ok=True)
 MODELS.mkdir(exist_ok=True)
+piano_banks = PianoBanks(ROOT.parent / 'soundfont', WORK / 'soundfonts')
 
 
 def _analysis_job(session_id: str = '') -> tuple[Path, bool]:
@@ -1644,6 +1646,30 @@ def get_local_session_input(session_id: str, kind: str):
 @app.get('/')
 def index():
     return FileResponse(ROOT / 'index.html')
+
+
+@app.get('/api/piano/banks')
+def list_piano_banks():
+    return {'banks': piano_banks.list()}
+
+
+@app.get('/api/piano/banks/{bank_id}')
+def get_piano_bank(bank_id: str):
+    try:
+        return FileResponse(piano_banks.file(bank_id), media_type='application/octet-stream')
+    except FileNotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.post('/api/piano/banks')
+async def import_piano_bank(file: UploadFile = File(...)):
+    try:
+        data = await file.read(MAX_BANK_BYTES + 1)
+        return await run_in_threadpool(piano_banks.import_bank, data, file.filename)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    finally:
+        await file.close()
 
 
 app.mount('/static/assets', StaticFiles(directory=ROOT / 'assets'), name='assets')

@@ -1,0 +1,63 @@
+{
+  "checks": [
+    "Scheduled SF2 attack measured in the worklet, under 25 ms after note-on",
+    "Real SF2 A4 PCM around 440 Hz; gain 100→20 reduces sustained signal",
+    "Stop removes future note-ons; old note-off does not cut a repeated pitch",
+    "Parallel note/chord PCM, layer mute, pause, backward seek and half speed preserve pitch and silence tails",
+    "Chord/Inspector preview resumes a suspended context, produces SF2 PCM and all-stop clears its release",
+    "Missing bank fails visibly without oscillator fallback; relink by hash/preset restores readiness",
+    "Corrupt SF2 produces an explicit processor-load error",
+    "Inspector Together uses SF2 and source-clock end at half speed, without premature timeout",
+    "Four PC ratios; real session and musical data unchanged; no attempted session writes"
+  ],
+  "pcm": {
+    "attack": {
+      "scheduled": 0.4728344671201814,
+      "onset": 0.4728571428571428,
+      "delayMs": 0.022675736961408344
+    },
+    "full": {
+      "peak": 0.025972677394747734,
+      "rms": 0.009811846845403371,
+      "hz": 441.4306640625
+    },
+    "level20": {
+      "peak": 0.0018078029388561845,
+      "rms": 0.0009018620768228834,
+      "hz": 441.4306640625
+    },
+    "mixed": {
+      "notes": {
+        "peak": 0.008273590356111526,
+        "rms": 0.0034555376690297455,
+        "hz": 441.4306640625
+      },
+      "chords": {
+        "peak": 0.029834628105163574,
+        "rms": 0.008665322857994045,
+        "hz": 328.38134765625
+      },
+      "voices": 5
+    },
+    "resumed": {
+      "pcm": {
+        "peak": 0.01135040819644928,
+        "rms": 0.004463995185288193,
+        "hz": 441.4306640625
+      },
+      "duration": 10
+    }
+  },
+  "errors": [],
+  "realSessionWrites": 0,
+  "bank": {
+    "id": "c397abd7bf434073fe7ccc3619eeceaa0e42c3aa1d8c935afd02da554b19fe4f",
+    "name": "Full Grand Piano",
+    "preset": {
+      "name": "Grand",
+      "program": 0,
+      "bankMSB": 0,
+      "bankLSB": 0
+    }
+  }
+}

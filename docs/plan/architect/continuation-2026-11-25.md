@@ -940,3 +940,29 @@ a span status, not an action.35JS/npmci/lintpass. Read-only CMTT v13 80/98bars,
 preview/print SVG+type parity pass;9PDF pages rendered/inspected,0writes/errors.
 [Evidence](evidence/hide-wordless-bars-2026-12-03/hidden-bars-verification.json).
 No session/model changes or commit/push. Framework SHA256 unchanged.
+
+
+#### Local sampled piano monitor — 04-12-2026
+
+[Plan](../../../CodeGPT_plan/2026-12-04-piano-soundfont.md). Continued P5:
+local Full Grand Piano SF2/Grand for monitor notes/chords and Inspector/chord
+preview. Content-addressed catalogue/import,64MB limit, local bank stays out of
+Git/portable. auditionSettings v2 carries bank hash/preset; final music hash
+unchanged. Missing/corrupt bank fails visibly and can be relinked, no oscillator
+fallback. Core4.4.13 + esbuild0.25.12 pinned; generated worklet/licenses committed
+with source when committing. CSP permits wasm compilation only, not JS eval.
+
+App-owned sample-clock queue cancels future events + release tails on stop,
+seek/rate/mute; repeated-pitch tokens avoid stale note-off. Separate note/chord/
+preview gains; normal note-off retains piano release. Inspector Together now
+aligns to source time and stops by media clock, including0.5x. Source audio,
+notes/words/chords/timestamps untouched. Backend8769/frontend5174 started.
+
+npmci/build:piano,36JS +14Python tests,lint/compile pass. Browser9groups/realPCM,
+A4~441.43Hz FFT,attack+0.023ms within graph (not device latency),pause/seek/rate,
+missing/corrupt/relink,4PC screenshots inspected;0browsererrors/real-session
+writes,CMTTv13 unchanged. [Evidence](evidence/piano-soundfont-2026-12-04/verification.json).
+No independent QA/listening-quality certification, no PDF rerender needed.
+Existing cross-spawn advisory remains. No commit/push yet. Next: signed timeline
+P3/P4 mapping/negative anchor, then preroll export; full P6 remains open.
+Framework SHA256 unchanged:8685883571e3225a3fdbb855fae385b04e6f3924d54340e2ba777b48bb62cc6a.

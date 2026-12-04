@@ -2,3 +2,5 @@
 *.safetensors filter=lfs diff=lfs merge=lfs -text
 *.bin filter=lfs diff=lfs merge=lfs -text
 .pt filter=lfs diff=lfs merge=lfs -text
+# Preserve generated template-literal whitespace and the verified bundle hash.
+assets/vendor/piano-worklet.js text eol=lf whitespace=-blank-at-eol

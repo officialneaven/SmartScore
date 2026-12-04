@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "lint": "eslint --max-warnings=0 index.html \"assets/**/*.js\" \"frontend/src/**/*.{js,jsx,ts,tsx}\" \"desktop/src/**/*.{js,jsx,ts,tsx}\"",
+    "build:piano": "node tools/build-piano.mjs",
+    "lint": "eslint --max-warnings=0 index.html \"assets/**/*.{js,mjs}\" \"frontend/src/**/*.{js,jsx,ts,tsx}\" \"desktop/src/**/*.{js,jsx,ts,tsx}\"",
     "test:lint": "node --test tools/lint/*.test.mjs"
   },
   "engines": {
@@ -11,6 +12,7 @@
   },
   "devDependencies": {
     "@typescript-eslint/parser": "8.74.0",
+    "esbuild": "0.25.12",
     "eslint": "9.39.5",
     "eslint-plugin-html": "8.2.1",
     "eslint-plugin-react-hooks": "5.2.0",
@@ -18,6 +20,7 @@
     "typescript": "5.9.3"
   },
   "dependencies": {
+    "spessasynth_core": "4.4.13",
     "spessasynth_lib": "4.4.11"
   }
 }
